@@ -1,0 +1,46 @@
+include:
+  - project: unblu/template-pipelines
+    ref: main
+    file: /workflow/default.yml
+  - project: unblu/template-pipelines
+    ref: main
+    file: /arte/build.yml
+  - project: unblu/template-pipelines
+    ref: main
+    file: /gradle/build.yml
+
+image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
+
+build sbom app:
+  stage: build
+  image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
+  script:     
+    - export FETCH_LICENSE=true
+    - cdxgen -t js -o bom-app.json .
+  artifacts:
+    paths:
+      - bom-app.json
+    expire_in: 1 day              
+
+# build aria (using pnpm):
+build app:
+  stage: build
+  image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
+  script:
+    - npm install -g pnpm
+    - pnpm install
+    - pnpm build
+  artifacts:
+    paths:
+      - node_modules/
+
+push artifact repository:
+  stage: build
+  needs: ["arte build init", "build sbom app", "build sbom java client"]
+  image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
+  script: 
+    - echo $UCLI
+    - alias ucli=$UCLI
+    - ucli --version
+    - ucli ci push package --name=aria --bom=bom-app.json --type=application --format=npm --classification=product --functionality=primary --purl=pkg:npm/com.unblu/aria
+    - ucli ci push runnable --name=publishDependencyTrack --description="Publish SBOMs to Dependency Track" --src=releng/ar-runnables/dtrack --triggers=RELEASE_CANDIDATE --type=publication     

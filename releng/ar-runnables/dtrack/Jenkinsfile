@@ -1,0 +1,64 @@
+@Library('unblu@release/3.0.x') _
+
+import com.unblu.ar.*
+import com.unblu.jenkins.*
+
+Unblu.runBuild(this) {
+    Unblu unblu = Unblu.get(this)
+    stage name: "publishVersionDependencyTrack"
+    def scmVars
+
+    node {
+        deleteDir()
+
+        unblu.initExecution(this);
+
+        String workspace = pwd()
+
+        dir("packages") {
+
+            sh "mkdir -p target/packages"
+
+            echo "listing packages"
+            String[] packageNames = unblu.repository.listPackages(unblu.build);
+            echo "package-count: " + packageNames.length
+            echo "packages: " + packageNames
+
+            for (packageName in packageNames) {
+                echo "package $packageName"
+
+                Package pkg = unblu.repository.getContribution(unblu.build, Package.class, packageName);
+                unblu.repository.pull(pkg, unblu.createFile("target/packages/" + packageName));
+
+                def bomFilePath = "target/packages/" + packageName + "/" + pkg.getBomFileName()
+
+                withCredentials([
+                        string(credentialsId: 'dtrack-api-key', variable: 'DTRACK_API_KEY'),
+                ]) {
+                    // project name and version for dependency track
+                    def projectName = pkg.getProductName() + " " + packageName
+                    def projectVersion = unblu.build.getProductVersion()
+
+                    // bom as base64
+                    def encodedString = sh(script: "base64 -i $bomFilePath", returnStdout: true, returnStatus: false)
+
+                    // compose request payload (JSON)
+                    sh "echo '{' > target/packages/$packageName/payload.json"
+                    sh "echo '\"projectName\": \"$projectName\",' >> target/packages/$packageName/payload.json"
+                    sh "echo '\"projectVersion\": \"$projectVersion\",' >> target/packages/$packageName/payload.json"
+                    sh "echo '\"autoCreate\": true,' >> target/packages/$packageName/payload.json"
+                    sh "echo '\"bom\": \"$encodedString\"' >> target/packages/$packageName/payload.json"
+                    sh "echo '}' >> target/packages/$packageName/payload.json"
+
+                    // TODO project should be cloned from the corresponding branch project
+                    // however: figuring out the correct base project is difficult here
+                    // We should probably first move this logic to a2, u-gitlab-model, or m2 first
+
+                    // upload bom (lazy create project)
+                    sh "curl -v --location --request PUT 'https://dtrack.infra.unet.dev/api/v1/bom' --header 'Content-Type: application/json' --header 'X-Api-Key: $DTRACK_API_KEY' --data @target/packages/$packageName/payload.json"
+                }
+            }
+            deleteDir()
+        }
+    }
+}
