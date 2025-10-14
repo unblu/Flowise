@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+
+FROM_INPUT=$1
+TO_INPUT=$2
+
+FROM=${FROM_INPUT//\./\\.}
+TO=${TO_INPUT//\./\\.}
+
+## Debug:
+# echo "FROM_INPUT: >$FROM_INPUT<"
+# echo "TO_INPUT: >$TO_INPUT<"
+# echo "FROM: >$FROM<"
+# echo "TO: >$TO<"
+
+if [ -x "$(command -v gsed)" ]; then
+  # Mac OSX users should install gnu-sed using brew!
+  UNBLUSED='gsed'
+  echo "Using Mac gsed"
+else
+  UNBLUSED='sed'
+  echo "Using Linux's sed"
+fi
+
+if [ -z "$FROM" ] || [ -z "$TO" ]
+then
+    echo "Parameters missing!"
+    echo "Usage: ./version-set <FROM> <TO>"
+    echo "E.g.: ./version-set 5.0.0 5.0.1"
+    CURRENT_VERSION="$(./version)"
+    echo "Current version: $CURRENT_VERSION"
+else
+    echo "Bumping version from $FROM_INPUT to $TO_INPUT"
+    $UNBLUSED -i "s/\"version\": \"$FROM\"/\"version\": \"$TO\"/"  package.json
+fi
