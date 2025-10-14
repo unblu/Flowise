@@ -16,7 +16,6 @@ build sbom app:
   needs: ["build app"]
   image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
   script:
-    - npm install -g pnpm
     - export FETCH_LICENSE=true
     - mv pnpm-lock.yaml pnpm-lock.yaml.bak || true
     - cdxgen -t js -o bom-app.json .
