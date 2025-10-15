@@ -8,18 +8,21 @@ include:
   - project: unblu/template-pipelines
     ref: main
     file: /gradle/build.yml
+  - project: unblu/template-pipelines
+    ref: main
+    file: /image/builder.yml
 
 image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
 
 build sbom app:
   stage: build
-  needs: ["build app"]
+  needs: []
   image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
   script:
+    - npm install -g pnpm
+    - pnpm install --frozen-lockfile
     - export FETCH_LICENSE=true
-    - mv pnpm-lock.yaml pnpm-lock.yaml.bak || true
-    - cdxgen -t js -o bom-app.json .
-    - mv pnpm-lock.yaml.bak pnpm-lock.yaml || true
+    - cdxgen -t js -o bom-app.json --exclude "**/pnpm-lock.yaml" .
   artifacts:
     paths:
       - bom-app.json
