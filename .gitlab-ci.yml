@@ -16,6 +16,7 @@ build sbom app:
   needs: []
   image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
   script:
+    - export NODE_OPTIONS="--max-old-space-size=4096"
     - npm install -g pnpm
     - pnpm install --frozen-lockfile
     - export FETCH_LICENSE=true
@@ -30,6 +31,7 @@ build app:
   stage: build
   image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
   script:
+    - export NODE_OPTIONS="--max-old-space-size=4096"
     - npm install -g pnpm
     - pnpm install
     - pnpm build
