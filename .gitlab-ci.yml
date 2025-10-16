@@ -4,9 +4,6 @@ include:
     file: /workflow/default.yml
   - project: unblu/template-pipelines
     ref: main
-    file: /arte/build.yml
-  - project: unblu/template-pipelines
-    ref: main
     file: /gradle/build.yml
   - project: unblu/template-pipelines
     ref: main
@@ -42,7 +39,7 @@ build app:
 
 push artifact repository:
   stage: build
-  needs: ["arte build init", "build sbom app", "build app"]
+  needs: ["build sbom app", "build app"]
   image: europe-docker.pkg.dev/unblu-dev-environments/build-images/git-java17-node20
   script: 
     - echo $UCLI
