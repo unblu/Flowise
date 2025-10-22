@@ -8,7 +8,7 @@ export class ChatMessage implements IChatMessage {
     @PrimaryGeneratedColumn('uuid')
     id: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     role: MessageType
 
     @Index()
@@ -46,7 +46,7 @@ export class ChatMessage implements IChatMessage {
     @Column({ nullable: true, type: 'text' })
     action?: string | null
 
-    @Column()
+    @Column({ type: 'varchar' })
     chatType: string
 
     @Column({ type: 'varchar' })

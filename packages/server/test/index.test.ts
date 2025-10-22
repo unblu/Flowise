@@ -4,8 +4,7 @@ import { organizationUserRouteTest } from './routes/v1/organization-user.route.t
 import { userRouteTest } from './routes/v1/user.route.test'
 import { apiKeyTest } from './utils/api-key.util.test'
 
-// ⏱️ Extend test timeout to 6 minutes for long setups (increase as tests grow)
-jest.setTimeout(360000)
+// ⏱️ Test timeout is configured in vitest.config.ts (360000ms = 6 minutes)
 
 beforeAll(async () => {
     await Server.start()

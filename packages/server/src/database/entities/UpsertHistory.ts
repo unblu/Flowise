@@ -8,13 +8,13 @@ export class UpsertHistory implements IUpsertHistory {
     id: string
 
     @Index()
-    @Column()
+    @Column({ type: 'varchar' })
     chatflowid: string
 
-    @Column()
+    @Column({ type: 'text' })
     result: string
 
-    @Column()
+    @Column({ type: 'text' })
     flowData: string
 
     @CreateDateColumn()

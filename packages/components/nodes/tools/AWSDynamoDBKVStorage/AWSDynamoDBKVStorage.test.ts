@@ -1,17 +1,19 @@
+import { vi } from 'vitest'
+
 // Mock AWS SDK DynamoDB client
-jest.mock('@aws-sdk/client-dynamodb', () => {
-    const mockSend = jest.fn()
+vi.mock('@aws-sdk/client-dynamodb', () => {
+    const mockSend = vi.fn()
 
     // Create mock constructors that capture inputs
-    const PutItemCommandMock = jest.fn((input) => ({ input, _type: 'PutItemCommand' }))
-    const QueryCommandMock = jest.fn((input) => ({ input, _type: 'QueryCommand' }))
+    const PutItemCommandMock = vi.fn((input) => ({ input, _type: 'PutItemCommand' }))
+    const QueryCommandMock = vi.fn((input) => ({ input, _type: 'QueryCommand' }))
 
     return {
-        DynamoDBClient: jest.fn().mockImplementation(() => ({
+        DynamoDBClient: vi.fn().mockImplementation(() => ({
             send: mockSend
         })),
-        DescribeTableCommand: jest.fn(),
-        ListTablesCommand: jest.fn(),
+        DescribeTableCommand: vi.fn(),
+        ListTablesCommand: vi.fn(),
         PutItemCommand: PutItemCommandMock,
         QueryCommand: QueryCommandMock,
         __mockSend: mockSend
@@ -19,13 +21,13 @@ jest.mock('@aws-sdk/client-dynamodb', () => {
 })
 
 // Mock AWS credentials utility
-jest.mock('../../../src/awsToolsUtils', () => ({
+vi.mock('../../../src/awsToolsUtils', () => ({
     AWS_REGIONS: [
         { label: 'US East (N. Virginia)', name: 'us-east-1' },
         { label: 'US West (Oregon)', name: 'us-west-2' }
     ],
     DEFAULT_AWS_REGION: 'us-east-1',
-    getAWSCredentials: jest.fn(() =>
+    getAWSCredentials: vi.fn(() =>
         Promise.resolve({
             accessKeyId: 'test-access-key',
             secretAccessKey: 'test-secret-key',
@@ -35,15 +37,15 @@ jest.mock('../../../src/awsToolsUtils', () => ({
 }))
 
 // Mock getBaseClasses function
-jest.mock('../../../src/utils', () => ({
-    getBaseClasses: jest.fn(() => ['Tool', 'StructuredTool'])
+vi.mock('../../../src/utils', () => ({
+    getBaseClasses: vi.fn(() => ['Tool', 'StructuredTool'])
 }))
 
 describe('AWSDynamoDBKVStorage', () => {
     let AWSDynamoDBKVStorage_Tools: any
-    let mockSend: jest.Mock
-    let PutItemCommandMock: jest.Mock
-    let QueryCommandMock: jest.Mock
+    let mockSend: any
+    let PutItemCommandMock: any
+    let QueryCommandMock: any
 
     // Helper function to create a node instance
     const createNode = () => new AWSDynamoDBKVStorage_Tools()
@@ -61,11 +63,11 @@ describe('AWSDynamoDBKVStorage', () => {
 
     beforeEach(async () => {
         // Clear all mocks before each test
-        jest.clearAllMocks()
+        vi.clearAllMocks()
 
         // Get the mock functions
-        const dynamoDBModule = require('@aws-sdk/client-dynamodb')
-        mockSend = dynamoDBModule.__mockSend
+        const dynamoDBModule = await import('@aws-sdk/client-dynamodb')
+        mockSend = (dynamoDBModule as any).__mockSend
         PutItemCommandMock = dynamoDBModule.PutItemCommand
         QueryCommandMock = dynamoDBModule.QueryCommand
 
@@ -183,9 +185,9 @@ describe('AWSDynamoDBKVStorage', () => {
 
         it('should handle AWS credentials error', async () => {
             const node = createNode()
-            const { getAWSCredentials } = require('../../../src/awsToolsUtils')
+            const { getAWSCredentials } = await import('../../../src/awsToolsUtils')
 
-            getAWSCredentials.mockRejectedValueOnce(new Error('AWS Access Key not found'))
+            ;(getAWSCredentials as any).mockRejectedValueOnce(new Error('AWS Access Key not found'))
 
             const nodeData = { inputs: { region: 'us-east-1' } }
 
@@ -464,9 +466,9 @@ describe('AWSDynamoDBKVStorage', () => {
             [{ accessKeyId: 'test-key', secretAccessKey: 'test-secret' }, 'without session token']
         ])('should work %s', async (credentials, _description) => {
             const node = createNode()
-            const { getAWSCredentials } = require('../../../src/awsToolsUtils')
+            const { getAWSCredentials } = await import('../../../src/awsToolsUtils')
 
-            getAWSCredentials.mockResolvedValueOnce(credentials)
+            ;(getAWSCredentials as any).mockResolvedValueOnce(credentials)
             mockSend.mockResolvedValueOnce({})
 
             const nodeData = createNodeData()

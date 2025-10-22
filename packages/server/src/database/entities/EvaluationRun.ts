@@ -6,7 +6,7 @@ export class EvaluationRun implements IEvaluationRun {
     @PrimaryGeneratedColumn('uuid')
     id: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     evaluationId: string
 
     @Column({ type: 'text' })

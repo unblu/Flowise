@@ -80,6 +80,10 @@
         "dev": "vite",
         "start": "vite",
         "build": "vite build",
+        "test": "vitest run --passWithNoTests",
+        "test:watch": "vitest",
+        "test:ui": "vitest --ui",
+        "test:coverage": "vitest run --coverage",
         "clean": "rimraf build",
         "nuke": "rimraf build node_modules .turbo"
     },
@@ -107,6 +111,8 @@
         "@testing-library/react": "^14.0.0",
         "@testing-library/user-event": "^12.8.3",
         "@vitejs/plugin-react": "^4.2.0",
+        "@vitest/ui": "^3.2.4",
+        "jsdom": "^22.1.0",
         "pretty-quick": "^3.1.3",
         "react-scripts": "^5.0.1",
         "rimraf": "^5.0.5",
@@ -114,6 +120,7 @@
         "typescript": "^5.4.5",
         "vite": "^5.0.2",
         "vite-plugin-pwa": "^0.17.0",
-        "vite-plugin-react-js-support": "^1.0.7"
+        "vite-plugin-react-js-support": "^1.0.7",
+        "vitest": "^3.2.4"
     }
 }

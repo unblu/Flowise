@@ -7,19 +7,19 @@ export class Lead implements ILead {
     @PrimaryGeneratedColumn('uuid')
     id: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     name?: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     email?: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     phone?: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     chatflowid: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     chatId: string
 
     @CreateDateColumn()

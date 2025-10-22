@@ -8,13 +8,13 @@ export class Evaluator implements IEvaluator {
     @PrimaryGeneratedColumn('uuid')
     id: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     name: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     type: string
 
-    @Column()
+    @Column({ type: 'text' })
     config: string
 
     @CreateDateColumn()

@@ -12,25 +12,25 @@ export class Evaluation implements IEvaluation {
     @Column({ type: 'text' })
     additionalConfig: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     name: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     evaluationType: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     chatflowId: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     chatflowName: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     datasetId: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     datasetName: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     status: string
 
     @UpdateDateColumn()
