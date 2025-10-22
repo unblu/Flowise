@@ -46,6 +46,19 @@ export default defineConfig(async ({ mode }) => {
             proxy,
             port: process.env.VITE_PORT ?? 8080,
             host: process.env.VITE_HOST
+        },
+        test: {
+            globals: true,
+            environment: 'jsdom',
+            setupFiles: ['./src/test/setup.ts'],
+            include: ['src/**/*.{test,spec}.{js,jsx,ts,tsx}'],
+            exclude: ['node_modules', 'build', 'dist'],
+            coverage: {
+                provider: 'v8',
+                reporter: ['text', 'json', 'html'],
+                include: ['src/**'],
+                exclude: ['src/**/*.{test,spec}.{js,jsx,ts,tsx}', 'src/test/**']
+            }
         }
     }
 })

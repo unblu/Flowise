@@ -7,13 +7,13 @@ export class Tool implements ITool {
     @PrimaryGeneratedColumn('uuid')
     id: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     name: string
 
     @Column({ type: 'text' })
     description: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     color: string
 
     @Column({ nullable: true })

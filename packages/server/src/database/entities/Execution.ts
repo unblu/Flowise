@@ -10,7 +10,7 @@ export class Execution implements IExecution {
     @Column({ type: 'text' })
     executionData: string
 
-    @Column()
+    @Column({ type: 'varchar' })
     state: ExecutionState
 
     @Index()
@@ -27,15 +27,13 @@ export class Execution implements IExecution {
     @Column({ nullable: true })
     isPublic?: boolean
 
-    @Column({ type: 'timestamp' })
     @CreateDateColumn()
     createdDate: Date
 
-    @Column({ type: 'timestamp' })
     @UpdateDateColumn()
     updatedDate: Date
 
-    @Column()
+    @Column({ nullable: true, type: 'datetime' })
     stoppedDate: Date
 
     @ManyToOne(() => ChatFlow)

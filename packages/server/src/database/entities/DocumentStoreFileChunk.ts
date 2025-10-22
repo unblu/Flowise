@@ -14,7 +14,7 @@ export class DocumentStoreFileChunk implements IDocumentStoreFileChunk {
     @Column({ type: 'uuid' })
     storeId: string
 
-    @Column()
+    @Column({ type: 'int' })
     chunkNo: number
 
     @Column({ nullable: false, type: 'text' })
