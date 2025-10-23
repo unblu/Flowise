@@ -20,10 +20,18 @@ export const init = async (): Promise<void> => {
     }
     switch (process.env.DATABASE_TYPE) {
         case 'sqlite':
-            homePath = process.env.DATABASE_PATH ?? flowisePath
+            // Support in-memory database for testing
+            let dbPath: string
+            if (process.env.DATABASE_PATH === ':memory:') {
+                dbPath = ':memory:'
+            } else {
+                homePath = process.env.DATABASE_PATH ?? flowisePath
+                dbPath = path.resolve(homePath, 'database.sqlite')
+            }
+            logger.info(`[DataSource] Using SQLite database: ${dbPath}`)
             appDataSource = new DataSource({
                 type: 'sqlite',
-                database: path.resolve(homePath, 'database.sqlite'),
+                database: dbPath,
                 synchronize: false,
                 migrationsRun: false,
                 entities: Object.values(entities),
@@ -88,10 +96,18 @@ export const init = async (): Promise<void> => {
             })
             break
         default:
-            homePath = process.env.DATABASE_PATH ?? flowisePath
+            // Support in-memory database for testing
+            let defaultDbPath: string
+            if (process.env.DATABASE_PATH === ':memory:') {
+                defaultDbPath = ':memory:'
+            } else {
+                homePath = process.env.DATABASE_PATH ?? flowisePath
+                defaultDbPath = path.resolve(homePath, 'database.sqlite')
+            }
+            logger.info(`[DataSource] Using default SQLite database: ${defaultDbPath}`)
             appDataSource = new DataSource({
                 type: 'sqlite',
-                database: path.resolve(homePath, 'database.sqlite'),
+                database: defaultDbPath,
                 synchronize: false,
                 migrationsRun: false,
                 entities: Object.values(entities),

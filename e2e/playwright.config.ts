@@ -12,6 +12,9 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './tests',
 
+  /* Global setup - runs once before all tests */
+  globalSetup: require.resolve('./global-setup.ts'),
+
   /* Run tests in files in parallel */
   fullyParallel: true,
 
@@ -75,12 +78,28 @@ export default defineConfig({
   ],
 
   /* Run your local dev server before starting the tests */
-  webServer: {
-    command: 'cd .. && pnpm dev',
-    url: 'http://localhost:8080',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  },
+  webServer: [
+    // Start Backend Server with in-memory database for tests
+    {
+      command: 'cd ../packages/server && pnpm dev',
+      url: 'http://localhost:3000',
+      reuseExistingServer: false,
+      timeout: 120 * 1000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: {
+        DATABASE_PATH: ':memory:',
+        DATABASE_TYPE: 'sqlite',
+      },
+    },
+    // Start Frontend UI
+    {
+      command: 'cd ../packages/ui && pnpm dev',
+      url: 'http://localhost:8080',
+      reuseExistingServer: false,
+      timeout: 120 * 1000,
+      stdout: 'ignore',
+      stderr: 'ignore',
+    },
+  ],
 })

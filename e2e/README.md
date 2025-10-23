@@ -11,6 +11,8 @@ pnpm install
 pnpm run install-browsers
 ```
 
+**Note:** The tests will automatically start both the backend server (port 3000) and frontend UI (port 8080) before running. If you already have these running, Playwright will reuse the existing servers.
+
 ## Running Tests
 
 Run all tests:

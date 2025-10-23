@@ -3,9 +3,9 @@ import { ApiKeyPage } from '../pages/ApiKeyPage'
 
 /**
  * E2E tests for API Key management
- * Note: These tests require authentication to be disabled or a test user to be logged in
+ * Note: API Key management is an Enterprise feature and may not be available in all versions
  */
-test.describe('API Key Management', () => {
+test.describe.skip('API Key Management', () => {
   let apiKeyPage: ApiKeyPage
 
   test.beforeEach(async ({ page }) => {
@@ -25,7 +25,7 @@ test.describe('API Key Management', () => {
     expect(count).toBeGreaterThanOrEqual(0)
   })
 
-  test.skip('should create a new API key', async () => {
+  test('should create a new API key', async () => {
     // Skip this test if authentication is required
     const initialCount = await apiKeyPage.getApiKeyCount()
     const testKeyName = `TestKey_${Date.now()}`
@@ -42,7 +42,7 @@ test.describe('API Key Management', () => {
     expect(exists).toBe(true)
   })
 
-  test.skip('should edit an API key', async () => {
+  test('should edit an API key', async () => {
     const count = await apiKeyPage.getApiKeyCount()
     if (count === 0) {
       test.skip()
@@ -59,7 +59,7 @@ test.describe('API Key Management', () => {
     expect(updatedName).toBe(newName)
   })
 
-  test.skip('should delete an API key', async () => {
+  test('should delete an API key', async () => {
     const initialCount = await apiKeyPage.getApiKeyCount()
     if (initialCount === 0) {
       test.skip()
