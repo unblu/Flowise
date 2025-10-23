@@ -9,8 +9,8 @@ import { apiKeyTest } from './utils/api-key.util.test'
 beforeAll(async () => {
     await Server.start()
 
-    // ⏳ Wait 3 minutes for full server and database init (esp. on lower end hardware)
-    await new Promise((resolve) => setTimeout(resolve, 3 * 60 * 1000))
+    // ⏳ Wait 10 seconds for full server and database init
+    await new Promise((resolve) => setTimeout(resolve, 10 * 1000))
 })
 
 afterAll(async () => {
