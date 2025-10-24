@@ -104,3 +104,6 @@
 ## S/MIME message
 *.smime
 *.vsix
+e2e/test-results/
+e2e/screenshots/
+e2e/playwright-report/
