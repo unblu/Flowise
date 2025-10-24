@@ -3,7 +3,8 @@ import dotenv from 'dotenv'
 import path from 'path'
 import logger from '../utils/logger'
 
-dotenv.config({ path: path.join(__dirname, '..', '..', '.env'), override: true })
+// Load .env file - don't override existing env vars
+dotenv.config({ path: path.join(__dirname, '..', '..', '.env') })
 
 enum EXIT_CODE {
     SUCCESS = 0,

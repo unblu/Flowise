@@ -82,6 +82,16 @@ export const initializeDBClientAndStore: any = () => {
             const expressSession = require('express-session')
             const sqlSession = require('connect-sqlite3')(expressSession)
             let flowisePath = path.join(getUserHome(), '.flowise')
+
+            // For in-memory database (E2E tests), use :memory: as database name
+            if (process.env.DATABASE_PATH === ':memory:') {
+                return new sqlSession({
+                    db: ':memory:',
+                    table: 'login_sessions'
+                })
+            }
+
+            // For file-based database
             const homePath = process.env.DATABASE_PATH ?? flowisePath
             return new sqlSession({
                 db: 'database.sqlite',
