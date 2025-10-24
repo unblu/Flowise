@@ -57,7 +57,6 @@ importers:
       eslint-config-react-app:
         specifier: ^7.0.1
         version: 7.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2)
-        version: 7.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2)
       eslint-plugin-jsx-a11y:
         specifier: ^6.6.1
         version: 6.8.0(eslint@8.57.0)
@@ -182,7 +181,6 @@ importers:
       '@getzep/zep-cloud':
         specifier: ~1.0.7
         version: 1.0.7(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978))
-        version: 1.0.7(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978))
       '@getzep/zep-js':
         specifier: ^0.9.0
         version: 0.9.0
@@ -218,7 +216,6 @@ importers:
         version: 0.0.7(encoding@0.1.13)(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4))
       '@langchain/community':
         specifier: ^0.3.47
-        version: 0.3.49(66267b2e791b8f024406c31d6c3fe5ab)
         version: 0.3.49(66267b2e791b8f024406c31d6c3fe5ab)
       '@langchain/core':
         specifier: 0.3.61
@@ -264,7 +261,6 @@ importers:
         version: 0.0.1(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))
       '@mem0/community':
         specifier: ^0.0.1
-        version: 0.0.1(0764723f32c635b80b4f3be28f3505e5)
         version: 0.0.1(0764723f32c635b80b4f3be28f3505e5)
       '@mendable/firecrawl-js':
         specifier: ^1.18.2
@@ -331,7 +327,7 @@ importers:
         version: 4.3.2(bufferutil@4.0.8)(utf-8-validate@6.0.4)
       axios:
         specifier: 1.12.0
-        version: 1.12.0(debug@4.3.4)
+        version: 1.12.0(debug@4.4.1)
       cheerio:
         specifier: ^1.0.0-rc.12
         version: 1.0.0-rc.12
@@ -407,13 +403,11 @@ importers:
       langchain:
         specifier: ^0.3.5
         version: 0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)
-        version: 0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)
       langfuse:
         specifier: 3.3.4
         version: 3.3.4
       langfuse-langchain:
         specifier: ^3.3.4
-        version: 3.3.4(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978))
         version: 3.3.4(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978))
       langsmith:
         specifier: 0.1.6
@@ -514,7 +508,6 @@ importers:
       typeorm:
         specifier: ^0.3.6
         version: 0.3.20(ioredis@5.3.2)(mongodb@6.3.0(socks@2.8.1))(mysql2@3.11.4)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
-        version: 0.3.20(ioredis@5.3.2)(mongodb@6.3.0(socks@2.8.1))(mysql2@3.11.4)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       weaviate-ts-client:
         specifier: ^1.1.0
         version: 1.6.0(encoding@0.1.13)(graphql@16.8.1)
@@ -581,7 +574,6 @@ importers:
         version: 5.5.2
       vitest:
         specifier: ^3.2.4
-        version: 3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1)
         version: 3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1)
 
   packages/server:
@@ -669,7 +661,7 @@ importers:
         version: 0.4.1
       axios:
         specifier: 1.12.0
-        version: 1.12.0(debug@4.3.4)
+        version: 1.12.0(debug@4.4.1)
       bcryptjs:
         specifier: ^2.4.3
         version: 2.4.3
@@ -841,7 +833,6 @@ importers:
       typeorm:
         specifier: ^0.3.6
         version: 0.3.20(ioredis@5.4.2)(mysql2@3.11.4)(pg@8.11.3)(redis@4.7.0)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
-        version: 0.3.20(ioredis@5.4.2)(mysql2@3.11.4)(pg@8.11.3)(redis@4.7.0)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       uuid:
         specifier: ^9.0.1
         version: 9.0.1
@@ -912,7 +903,6 @@ importers:
       oclif:
         specifier: ^4.20.5
         version: 4.20.6(@types/node@24.9.1)
-        version: 4.20.6(@types/node@24.9.1)
       rimraf:
         specifier: ^5.0.5
         version: 5.0.5
@@ -928,7 +918,6 @@ importers:
       ts-node:
         specifier: ^10.7.0
         version: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
-        version: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
       tsc-watch:
         specifier: ^6.0.4
         version: 6.0.4(typescript@5.5.2)
@@ -940,7 +929,6 @@ importers:
         version: 1.5.8(@swc/core@1.4.6)(rollup@4.45.0)
       vitest:
         specifier: ^3.2.4
-        version: 3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1)
         version: 3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1)
 
   packages/ui:
@@ -1028,7 +1016,7 @@ importers:
         version: 4.21.24(@babel/runtime@7.26.10)(@codemirror/autocomplete@6.14.0(@codemirror/language@6.10.1)(@codemirror/state@6.4.1)(@codemirror/view@6.26.3)(@lezer/common@1.2.1))(@codemirror/language@6.10.1)(@codemirror/lint@6.5.0)(@codemirror/search@6.5.6)(@codemirror/state@6.4.1)(@codemirror/theme-one-dark@6.1.2)(@codemirror/view@6.26.3)(codemirror@6.0.1(@lezer/common@1.2.1))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
       axios:
         specifier: 1.12.0
-        version: 1.12.0(debug@4.3.4)
+        version: 1.12.0(debug@4.4.1)
       clsx:
         specifier: ^1.1.1
         version: 1.2.1
@@ -1043,7 +1031,6 @@ importers:
         version: 3.0.5
       flowise-embed-react:
         specifier: latest
-        version: 3.0.5(@types/node@24.9.1)(flowise-embed@3.0.5)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.71.1)(terser@5.29.1)(typescript@5.5.2)
         version: 3.0.5(@types/node@24.9.1)(flowise-embed@3.0.5)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.71.1)(terser@5.29.1)(typescript@5.5.2)
       flowise-react-json-view:
         specifier: '*'
@@ -1175,7 +1162,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^4.2.0
         version: 4.2.1(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))
-        version: 4.2.1(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))
       '@vitest/ui':
         specifier: ^3.2.4
         version: 3.2.4(vitest@3.2.4)
@@ -1187,7 +1173,6 @@ importers:
         version: 3.3.1(prettier@3.2.5)
       react-scripts:
         specifier: ^5.0.1
-        version: 5.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(@swc/core@1.4.6)(@types/babel__core@7.20.5)(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(eslint@8.57.0)(react@18.2.0)(sass@1.71.1)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(type-fest@4.40.1)(typescript@5.5.2)(utf-8-validate@6.0.4)
         version: 5.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(@swc/core@1.4.6)(@types/babel__core@7.20.5)(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(eslint@8.57.0)(react@18.2.0)(sass@1.71.1)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(type-fest@4.40.1)(typescript@5.5.2)(utf-8-validate@6.0.4)
       rimraf:
         specifier: ^5.0.5
@@ -1201,17 +1186,14 @@ importers:
       vite:
         specifier: ^5.0.2
         version: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
-        version: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       vite-plugin-pwa:
         specifier: ^0.17.0
-        version: 0.17.5(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))(workbox-build@7.0.0(@types/babel__core@7.20.5))(workbox-window@7.0.0)
         version: 0.17.5(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))(workbox-build@7.0.0(@types/babel__core@7.20.5))(workbox-window@7.0.0)
       vite-plugin-react-js-support:
         specifier: ^1.0.7
         version: 1.0.7
       vitest:
         specifier: ^3.2.4
-        version: 3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1)
         version: 3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1)
 
 packages:
@@ -7635,8 +7617,6 @@ packages:
   '@types/node@22.16.3':
     resolution: {integrity: sha512-sr4Xz74KOUeYadexo1r8imhRtlVXcs+j3XK3TcoiYk7B1t3YRVJgtaD3cwX73NYb71pmVuMLNRhJ9XKdoDB74g==}
 
-  '@types/node@24.9.1':
-    resolution: {integrity: sha512-QoiaXANRkSXK6p0Duvt56W208du4P9Uye9hWLWgGMDTEoKPhuenzNcC4vGUmrNkiOKTlIrBoyNQYNpSwfEZXSg==}
   '@types/node@24.9.1':
     resolution: {integrity: sha512-QoiaXANRkSXK6p0Duvt56W208du4P9Uye9hWLWgGMDTEoKPhuenzNcC4vGUmrNkiOKTlIrBoyNQYNpSwfEZXSg==}
 
@@ -15217,6 +15197,7 @@ packages:
     engines: {node: '>=0.6.0', teleport: '>=0.2.0'}
     deprecated: |-
       You or someone you depend on is using Q, the JavaScript Promise library that gave JavaScript developers strong feelings about promises. They can almost certainly migrate to the native JavaScript promise now. Thank you literally everyone for joining me in this bet against the odds. Be excellent to each other.
+
       (For a CapTP with native promises, see @endo/eventual-send and @endo/captp)
 
   qs@6.11.0:
@@ -17251,9 +17232,6 @@ packages:
 
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
-
-  undici-types@7.16.0:
-    resolution: {integrity: sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==}
 
   undici-types@7.16.0:
     resolution: {integrity: sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==}
@@ -22776,7 +22754,6 @@ snapshots:
     optional: true
 
   '@getzep/zep-cloud@1.0.7(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978))':
-  '@getzep/zep-cloud@1.0.7(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978))':
     dependencies:
       form-data: 4.0.4
       node-fetch: 2.7.0(encoding@0.1.13)
@@ -22785,7 +22762,6 @@ snapshots:
       zod: 3.23.8
     optionalDependencies:
       '@langchain/core': 0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4))
-      langchain: 0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)
       langchain: 0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)
     transitivePeerDependencies:
       - encoding
@@ -23067,17 +23043,13 @@ snapshots:
     optional: true
 
   '@inquirer/checkbox@4.1.9(@types/node@24.9.1)':
-  '@inquirer/checkbox@4.1.9(@types/node@24.9.1)':
     dependencies:
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/figures': 1.0.12
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
       ansi-escapes: 4.3.2
       yoctocolors-cjs: 2.1.2
     optionalDependencies:
-      '@types/node': 24.9.1
       '@types/node': 24.9.1
 
   '@inquirer/confirm@3.2.0':
@@ -23086,21 +23058,15 @@ snapshots:
       '@inquirer/type': 1.5.5
 
   '@inquirer/confirm@5.1.13(@types/node@24.9.1)':
-  '@inquirer/confirm@5.1.13(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
 
-  '@inquirer/core@10.1.14(@types/node@24.9.1)':
   '@inquirer/core@10.1.14(@types/node@24.9.1)':
     dependencies:
       '@inquirer/figures': 1.0.12
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
       ansi-escapes: 4.3.2
       cli-width: 4.1.0
@@ -23109,7 +23075,6 @@ snapshots:
       wrap-ansi: 6.2.0
       yoctocolors-cjs: 2.1.2
     optionalDependencies:
-      '@types/node': 24.9.1
       '@types/node': 24.9.1
 
   '@inquirer/core@9.2.1':
@@ -23128,27 +23093,19 @@ snapshots:
       yoctocolors-cjs: 2.1.2
 
   '@inquirer/editor@4.2.14(@types/node@24.9.1)':
-  '@inquirer/editor@4.2.14(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
       external-editor: 3.1.0
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
 
-  '@inquirer/expand@4.0.16(@types/node@24.9.1)':
   '@inquirer/expand@4.0.16(@types/node@24.9.1)':
     dependencies:
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       yoctocolors-cjs: 2.1.2
     optionalDependencies:
-      '@types/node': 24.9.1
       '@types/node': 24.9.1
 
   '@inquirer/figures@1.0.12': {}
@@ -23159,52 +23116,29 @@ snapshots:
       '@inquirer/type': 1.5.5
 
   '@inquirer/input@4.2.0(@types/node@24.9.1)':
-  '@inquirer/input@4.2.0(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
 
   '@inquirer/number@3.0.16(@types/node@24.9.1)':
-  '@inquirer/number@3.0.16(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
 
   '@inquirer/password@4.0.16(@types/node@24.9.1)':
-  '@inquirer/password@4.0.16(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
       ansi-escapes: 4.3.2
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
 
   '@inquirer/prompts@7.6.0(@types/node@24.9.1)':
-  '@inquirer/prompts@7.6.0(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/checkbox': 4.1.9(@types/node@24.9.1)
-      '@inquirer/confirm': 5.1.13(@types/node@24.9.1)
-      '@inquirer/editor': 4.2.14(@types/node@24.9.1)
-      '@inquirer/expand': 4.0.16(@types/node@24.9.1)
-      '@inquirer/input': 4.2.0(@types/node@24.9.1)
-      '@inquirer/number': 3.0.16(@types/node@24.9.1)
-      '@inquirer/password': 4.0.16(@types/node@24.9.1)
-      '@inquirer/rawlist': 4.1.4(@types/node@24.9.1)
-      '@inquirer/search': 3.0.16(@types/node@24.9.1)
-      '@inquirer/select': 4.2.4(@types/node@24.9.1)
       '@inquirer/checkbox': 4.1.9(@types/node@24.9.1)
       '@inquirer/confirm': 5.1.13(@types/node@24.9.1)
       '@inquirer/editor': 4.2.14(@types/node@24.9.1)
@@ -23217,31 +23151,22 @@ snapshots:
       '@inquirer/select': 4.2.4(@types/node@24.9.1)
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
 
   '@inquirer/rawlist@4.1.4(@types/node@24.9.1)':
-  '@inquirer/rawlist@4.1.4(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
       yoctocolors-cjs: 2.1.2
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
 
   '@inquirer/search@3.0.16(@types/node@24.9.1)':
-  '@inquirer/search@3.0.16(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/figures': 1.0.12
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       yoctocolors-cjs: 2.1.2
     optionalDependencies:
-      '@types/node': 24.9.1
       '@types/node': 24.9.1
 
   '@inquirer/select@2.5.0':
@@ -23253,17 +23178,13 @@ snapshots:
       yoctocolors-cjs: 2.1.2
 
   '@inquirer/select@4.2.4(@types/node@24.9.1)':
-  '@inquirer/select@4.2.4(@types/node@24.9.1)':
     dependencies:
       '@inquirer/core': 10.1.14(@types/node@24.9.1)
-      '@inquirer/core': 10.1.14(@types/node@24.9.1)
       '@inquirer/figures': 1.0.12
-      '@inquirer/type': 3.0.7(@types/node@24.9.1)
       '@inquirer/type': 3.0.7(@types/node@24.9.1)
       ansi-escapes: 4.3.2
       yoctocolors-cjs: 2.1.2
     optionalDependencies:
-      '@types/node': 24.9.1
       '@types/node': 24.9.1
 
   '@inquirer/type@1.5.5':
@@ -23275,9 +23196,7 @@ snapshots:
       mute-stream: 1.0.0
 
   '@inquirer/type@3.0.7(@types/node@24.9.1)':
-  '@inquirer/type@3.0.7(@types/node@24.9.1)':
     optionalDependencies:
-      '@types/node': 24.9.1
       '@types/node': 24.9.1
 
   '@ioredis/commands@1.2.0': {}
@@ -23320,21 +23239,19 @@ snapshots:
       slash: 3.0.0
 
   '@jest/core@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)':
-  '@jest/core@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)':
     dependencies:
       '@jest/console': 27.5.1
       '@jest/reporters': 27.5.1
       '@jest/test-result': 27.5.1
       '@jest/transform': 27.5.1
       '@jest/types': 27.5.1
-      '@types/node': 22.16.3
+      '@types/node': 24.9.1
       ansi-escapes: 4.3.2
       chalk: 4.1.2
       emittery: 0.8.1
       exit: 0.1.2
       graceful-fs: 4.2.11
       jest-changed-files: 27.5.1
-      jest-config: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest-config: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest-haste-map: 27.5.1
       jest-message-util: 27.5.1
@@ -23475,7 +23392,7 @@ snapshots:
     dependencies:
       '@types/istanbul-lib-coverage': 2.0.6
       '@types/istanbul-reports': 3.0.4
-      '@types/node': 22.16.3
+      '@types/node': 24.9.1
       '@types/yargs': 16.0.9
       chalk: 4.1.2
 
@@ -23493,7 +23410,7 @@ snapshots:
       '@jest/schemas': 29.6.3
       '@types/istanbul-lib-coverage': 2.0.6
       '@types/istanbul-reports': 3.0.4
-      '@types/node': 22.16.3
+      '@types/node': 24.9.1
       '@types/yargs': 17.0.32
       chalk: 4.1.2
 
@@ -23565,7 +23482,6 @@ snapshots:
       react-dom: 18.2.0(react@18.2.0)
 
   '@ladle/react@2.5.1(@types/node@24.9.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.71.1)(terser@5.29.1)(typescript@5.5.2)':
-  '@ladle/react@2.5.1(@types/node@24.9.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.71.1)(terser@5.29.1)(typescript@5.5.2)':
     dependencies:
       '@babel/code-frame': 7.26.2
       '@babel/core': 7.24.0
@@ -23580,7 +23496,6 @@ snapshots:
       '@babel/traverse': 7.25.9
       '@babel/types': 7.26.0
       '@ladle/react-context': 1.0.1(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
-      '@vitejs/plugin-react': 3.1.0(vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))
       '@vitejs/plugin-react': 3.1.0(vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))
       axe-core: 4.8.4
       boxen: 7.1.1
@@ -23603,8 +23518,6 @@ snapshots:
       react-dom: 18.2.0(react@18.2.0)
       react-frame-component: 5.2.6(prop-types@15.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
       react-inspector: 6.0.2(react@18.2.0)
-      vite: 4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
-      vite-tsconfig-paths: 4.3.1(typescript@5.5.2)(vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))
       vite: 4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       vite-tsconfig-paths: 4.3.1(typescript@5.5.2)(vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))
     transitivePeerDependencies:
@@ -23658,7 +23571,6 @@ snapshots:
       - openai
 
   '@langchain/community@0.3.49(66267b2e791b8f024406c31d6c3fe5ab)':
-  '@langchain/community@0.3.49(66267b2e791b8f024406c31d6c3fe5ab)':
     dependencies:
       '@browserbasehq/stagehand': 1.9.0(@playwright/test@1.49.1)(bufferutil@4.0.8)(deepmerge@4.3.1)(dotenv@16.4.5)(encoding@0.1.13)(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4))(utf-8-validate@6.0.4)(zod@3.22.4)
       '@ibm-cloud/watsonx-ai': 1.2.0
@@ -23670,7 +23582,6 @@ snapshots:
       flat: 5.0.2
       ibm-cloud-sdk-core: 5.1.0
       js-yaml: 4.1.0
-      langchain: 0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)
       langchain: 0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)
       langsmith: 0.3.34(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4))
       openai: 4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)
@@ -23687,7 +23598,6 @@ snapshots:
       '@browserbasehq/sdk': 2.0.0(encoding@0.1.13)
       '@datastax/astra-db-ts': 1.5.0
       '@elastic/elasticsearch': 8.12.2
-      '@getzep/zep-cloud': 1.0.7(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978))
       '@getzep/zep-cloud': 1.0.7(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978))
       '@getzep/zep-js': 0.9.0
       '@gomomento/sdk': 1.68.1(encoding@0.1.13)
@@ -23741,7 +23651,6 @@ snapshots:
       redis: 4.6.13
       replicate: 0.31.1
       srt-parser-2: 1.2.3
-      typeorm: 0.3.20(ioredis@5.3.2)(mongodb@6.3.0(socks@2.8.1))(mysql2@3.11.4)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       typeorm: 0.3.20(ioredis@5.3.2)(mongodb@6.3.0(socks@2.8.1))(mysql2@3.11.4)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       weaviate-client: 3.8.0(encoding@0.1.13)
       ws: 8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4)
@@ -24005,12 +23914,10 @@ snapshots:
       - supports-color
 
   '@mem0/community@0.0.1(0764723f32c635b80b4f3be28f3505e5)':
-  '@mem0/community@0.0.1(0764723f32c635b80b4f3be28f3505e5)':
     dependencies:
       '@langchain/community': 0.3.49(66267b2e791b8f024406c31d6c3fe5ab)
-      '@langchain/community': 0.3.49(66267b2e791b8f024406c31d6c3fe5ab)
       '@langchain/core': 0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4))
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       mem0ai: 2.1.16(@anthropic-ai/sdk@0.65.0(zod@3.22.4))(@google/genai@0.7.0(bufferutil@4.0.8)(encoding@0.1.13)(utf-8-validate@6.0.4))(@mistralai/mistralai@0.1.3(encoding@0.1.13))(@qdrant/js-client-rest@1.9.0(typescript@5.5.2))(@supabase/supabase-js@2.39.8(bufferutil@4.0.8)(utf-8-validate@6.0.4))(@types/jest@29.5.14)(@types/pg@8.11.2)(@types/sqlite3@3.1.11)(encoding@0.1.13)(groq-sdk@0.5.0(encoding@0.1.13))(neo4j-driver@5.27.0)(ollama@0.5.11)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))
       uuid: 9.0.1
       zod: 3.22.4
@@ -24166,7 +24073,7 @@ snapshots:
 
   '@mendable/firecrawl-js@1.25.1':
     dependencies:
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       typescript-event-target: 1.1.1
       zod: 3.24.2
       zod-to-json-schema: 3.24.1(zod@3.24.2)
@@ -24243,7 +24150,6 @@ snapshots:
   '@modelcontextprotocol/server-github@2025.1.23':
     dependencies:
       '@modelcontextprotocol/sdk': 1.0.1
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
       '@types/node-fetch': 2.6.12
       node-fetch: 3.3.2
@@ -24651,9 +24557,7 @@ snapshots:
       '@oclif/core': 4.0.7
 
   '@oclif/plugin-not-found@3.2.59(@types/node@24.9.1)':
-  '@oclif/plugin-not-found@3.2.59(@types/node@24.9.1)':
     dependencies:
-      '@inquirer/prompts': 7.6.0(@types/node@24.9.1)
       '@inquirer/prompts': 7.6.0(@types/node@24.9.1)
       '@oclif/core': 4.0.7
       ansis: 3.17.0
@@ -27360,7 +27264,6 @@ snapshots:
   '@types/cors@2.8.17':
     dependencies:
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
 
   '@types/crypto-js@4.2.2': {}
 
@@ -27601,7 +27504,6 @@ snapshots:
   '@types/jsdom@21.1.6':
     dependencies:
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
       '@types/tough-cookie': 4.0.5
       parse5: 7.1.2
 
@@ -27611,7 +27513,6 @@ snapshots:
 
   '@types/jsonwebtoken@9.0.6':
     dependencies:
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
 
   '@types/katex@0.16.7': {}
@@ -27660,7 +27561,6 @@ snapshots:
       '@aws-sdk/client-s3': 3.844.0
       '@types/multer': 1.4.11
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
     transitivePeerDependencies:
       - aws-crt
 
@@ -27679,12 +27579,10 @@ snapshots:
   '@types/node-fetch@2.6.12':
     dependencies:
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
       form-data: 4.0.4
 
   '@types/node-fetch@2.6.2':
     dependencies:
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
       form-data: 4.0.4
 
@@ -27707,26 +27605,21 @@ snapshots:
       undici-types: 6.21.0
 
   '@types/node@24.9.1':
-  '@types/node@24.9.1':
     dependencies:
-      undici-types: 7.16.0
       undici-types: 7.16.0
 
   '@types/nodemailer@6.4.15':
     dependencies:
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
 
   '@types/oauth@0.9.6':
     dependencies:
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
 
   '@types/object-hash@3.0.6': {}
 
   '@types/papaparse@5.3.15':
     dependencies:
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
 
   '@types/parse-json@4.0.2': {}
@@ -27782,13 +27675,11 @@ snapshots:
   '@types/pg@8.11.2':
     dependencies:
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
       pg-protocol: 1.6.0
       pg-types: 4.0.2
 
   '@types/pg@8.11.6':
     dependencies:
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
       pg-protocol: 1.7.1
       pg-types: 4.0.2
@@ -27870,7 +27761,6 @@ snapshots:
       '@types/http-errors': 2.0.4
       '@types/mime': 3.0.4
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
 
   '@types/shimmer@1.2.0': {}
 
@@ -27894,7 +27784,6 @@ snapshots:
     dependencies:
       '@types/cookiejar': 2.1.5
       '@types/methods': 1.1.4
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
       form-data: 4.0.4
 
@@ -27931,7 +27820,6 @@ snapshots:
   '@types/undertaker@1.2.11':
     dependencies:
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
       '@types/undertaker-registry': 1.0.4
       async-done: 1.3.2
 
@@ -27951,7 +27839,6 @@ snapshots:
     dependencies:
       '@types/glob-stream': 8.0.2
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
       '@types/vinyl': 2.0.11
 
   '@types/vinyl@2.0.11':
@@ -27969,7 +27856,6 @@ snapshots:
 
   '@types/ws@8.5.10':
     dependencies:
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
 
   '@types/yargs-parser@21.0.3': {}
@@ -28161,7 +28047,6 @@ snapshots:
   '@upstash/vector@1.1.5': {}
 
   '@vitejs/plugin-react@3.1.0(vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))':
-  '@vitejs/plugin-react@3.1.0(vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))':
     dependencies:
       '@babel/core': 7.24.0
       '@babel/plugin-transform-react-jsx-self': 7.23.3(@babel/core@7.24.0)
@@ -28169,11 +28054,9 @@ snapshots:
       magic-string: 0.27.0
       react-refresh: 0.14.0
       vite: 4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
-      vite: 4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
     transitivePeerDependencies:
       - supports-color
 
-  '@vitejs/plugin-react@4.2.1(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))':
   '@vitejs/plugin-react@4.2.1(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))':
     dependencies:
       '@babel/core': 7.24.0
@@ -28181,7 +28064,6 @@ snapshots:
       '@babel/plugin-transform-react-jsx-source': 7.23.3(@babel/core@7.24.0)
       '@types/babel__core': 7.20.5
       react-refresh: 0.14.0
-      vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
     transitivePeerDependencies:
       - supports-color
@@ -28195,13 +28077,11 @@ snapshots:
       tinyrainbow: 2.0.0
 
   '@vitest/mocker@3.2.4(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))':
-  '@vitest/mocker@3.2.4(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))':
     dependencies:
       '@vitest/spy': 3.2.4
       estree-walker: 3.0.3
       magic-string: 0.30.19
     optionalDependencies:
-      vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
 
   '@vitest/pretty-format@3.2.4':
@@ -28233,7 +28113,6 @@ snapshots:
       sirv: 3.0.2
       tinyglobby: 0.2.14
       tinyrainbow: 2.0.0
-      vitest: 3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1)
       vitest: 3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1)
 
   '@vitest/utils@3.2.4':
@@ -28615,7 +28494,7 @@ snapshots:
       '@crawlee/types': 3.8.1
       agentkeepalive: 4.5.0
       async-retry: 1.3.3
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       content-type: 1.0.5
       ow: 0.28.2
       tslib: 2.6.2
@@ -29661,7 +29540,6 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.5.5
       '@types/estree': 1.0.8
-      acorn: 8.15.0
       acorn: 8.15.0
       estree-walker: 3.0.3
       periscopic: 3.1.0
@@ -30968,7 +30846,6 @@ snapshots:
       eslint: 8.57.0
 
   eslint-config-react-app@7.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2):
-  eslint-config-react-app@7.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2):
     dependencies:
       '@babel/core': 7.24.0
       '@babel/eslint-parser': 7.23.10(@babel/core@7.24.0)(eslint@8.57.0)
@@ -30980,7 +30857,6 @@ snapshots:
       eslint: 8.57.0
       eslint-plugin-flowtype: 8.0.3(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(eslint@8.57.0)
       eslint-plugin-import: 2.29.1(@typescript-eslint/parser@5.62.0(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)
-      eslint-plugin-jest: 25.7.0(@typescript-eslint/eslint-plugin@5.62.0(@typescript-eslint/parser@5.62.0(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2)
       eslint-plugin-jest: 25.7.0(@typescript-eslint/eslint-plugin@5.62.0(@typescript-eslint/parser@5.62.0(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2)
       eslint-plugin-jsx-a11y: 6.8.0(eslint@8.57.0)
       eslint-plugin-react: 7.34.0(eslint@8.57.0)
@@ -31050,13 +30926,11 @@ snapshots:
       - supports-color
 
   eslint-plugin-jest@25.7.0(@typescript-eslint/eslint-plugin@5.62.0(@typescript-eslint/parser@5.62.0(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2):
-  eslint-plugin-jest@25.7.0(@typescript-eslint/eslint-plugin@5.62.0(@typescript-eslint/parser@5.62.0(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2):
     dependencies:
       '@typescript-eslint/experimental-utils': 5.62.0(eslint@8.57.0)(typescript@5.5.2)
       eslint: 8.57.0
     optionalDependencies:
       '@typescript-eslint/eslint-plugin': 5.62.0(@typescript-eslint/parser@5.62.0(eslint@8.57.0)(typescript@5.5.2))(eslint@8.57.0)(typescript@5.5.2)
-      jest: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
     transitivePeerDependencies:
       - supports-color
@@ -31862,9 +31736,7 @@ snapshots:
   flatted@3.3.3: {}
 
   flowise-embed-react@3.0.5(@types/node@24.9.1)(flowise-embed@3.0.5)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.71.1)(terser@5.29.1)(typescript@5.5.2):
-  flowise-embed-react@3.0.5(@types/node@24.9.1)(flowise-embed@3.0.5)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.71.1)(terser@5.29.1)(typescript@5.5.2):
     dependencies:
-      '@ladle/react': 2.5.1(@types/node@24.9.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.71.1)(terser@5.29.1)(typescript@5.5.2)
       '@ladle/react': 2.5.1(@types/node@24.9.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.71.1)(terser@5.29.1)(typescript@5.5.2)
       flowise-embed: 3.0.5
       react: 18.2.0
@@ -31885,7 +31757,7 @@ snapshots:
       '@babel/core': 7.24.0
       '@microsoft/fetch-event-source': 2.0.1
       '@ts-stack/markdown': 1.5.0
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       cors: 2.8.5
       cross-env: 7.0.3
       device-detector-js: 3.0.3
@@ -33419,9 +33291,7 @@ snapshots:
       - supports-color
 
   jest-cli@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4):
-  jest-cli@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4):
     dependencies:
-      '@jest/core': 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       '@jest/core': 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       '@jest/test-result': 27.5.1
       '@jest/types': 27.5.1
@@ -33429,7 +33299,6 @@ snapshots:
       exit: 0.1.2
       graceful-fs: 4.2.11
       import-local: 3.1.0
-      jest-config: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest-config: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest-util: 27.5.1
       jest-validate: 27.5.1
@@ -33442,7 +33311,6 @@ snapshots:
       - ts-node
       - utf-8-validate
 
-  jest-config@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4):
   jest-config@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4):
     dependencies:
       '@babel/core': 7.24.0
@@ -33470,7 +33338,6 @@ snapshots:
       slash: 3.0.0
       strip-json-comments: 3.1.1
     optionalDependencies:
-      ts-node: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
       ts-node: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
     transitivePeerDependencies:
       - bufferutil
@@ -33769,7 +33636,7 @@ snapshots:
   jest-util@29.7.0:
     dependencies:
       '@jest/types': 29.6.3
-      '@types/node': 22.16.3
+      '@types/node': 24.9.1
       chalk: 4.1.2
       ci-info: 3.9.0
       graceful-fs: 4.2.11
@@ -33785,11 +33652,9 @@ snapshots:
       pretty-format: 27.5.1
 
   jest-watch-typeahead@1.1.0(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)):
-  jest-watch-typeahead@1.1.0(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)):
     dependencies:
       ansi-escapes: 4.3.2
       chalk: 4.1.2
-      jest: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest-regex-util: 28.0.2
       jest-watcher: 28.1.3
@@ -33837,12 +33702,9 @@ snapshots:
       supports-color: 8.1.1
 
   jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4):
-  jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4):
     dependencies:
       '@jest/core': 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
-      '@jest/core': 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       import-local: 3.1.0
-      jest-cli: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest-cli: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
     transitivePeerDependencies:
       - bufferutil
@@ -34133,7 +33995,6 @@ snapshots:
   kuler@2.0.0: {}
 
   langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978):
-  langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978):
     dependencies:
       '@langchain/core': 0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4))
       '@langchain/openai': 0.3.13(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))
@@ -34157,10 +34018,9 @@ snapshots:
       '@langchain/groq': 0.1.2(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))
       '@langchain/mistralai': 0.2.0(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))
       '@langchain/ollama': 0.2.0(@langchain/core@0.3.61(openai@4.96.0(encoding@0.1.13)(ws@8.18.3(bufferutil@4.0.8)(utf-8-validate@6.0.4))(zod@3.22.4)))
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       cheerio: 1.0.0-rc.12
       handlebars: 4.7.8
-      typeorm: 0.3.20(ioredis@5.3.2)(mongodb@6.3.0(socks@2.8.1))(mysql2@3.11.4)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       typeorm: 0.3.20(ioredis@5.3.2)(mongodb@6.3.0(socks@2.8.1))(mysql2@3.11.4)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
     transitivePeerDependencies:
       - encoding
@@ -34174,9 +34034,7 @@ snapshots:
       mustache: 4.2.0
 
   langfuse-langchain@3.3.4(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)):
-  langfuse-langchain@3.3.4(langchain@0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)):
     dependencies:
-      langchain: 0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)
       langchain: 0.3.6(3a7603d8ba4ebddcb2cdcf46f39b6978)
       langfuse: 3.3.4
       langfuse-core: 3.3.4
@@ -34861,7 +34719,7 @@ snapshots:
       '@types/jest': 29.5.14
       '@types/pg': 8.11.2
       '@types/sqlite3': 3.1.11
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       groq-sdk: 0.5.0(encoding@0.1.13)
       neo4j-driver: 5.27.0
       ollama: 0.5.11
@@ -35775,7 +35633,6 @@ snapshots:
   obuf@1.1.2: {}
 
   oclif@4.20.6(@types/node@24.9.1):
-  oclif@4.20.6(@types/node@24.9.1):
     dependencies:
       '@aws-sdk/client-cloudfront': 3.844.0
       '@aws-sdk/client-s3': 3.844.0
@@ -35784,7 +35641,6 @@ snapshots:
       '@inquirer/select': 2.5.0
       '@oclif/core': 4.5.0
       '@oclif/plugin-help': 6.2.31
-      '@oclif/plugin-not-found': 3.2.59(@types/node@24.9.1)
       '@oclif/plugin-not-found': 3.2.59(@types/node@24.9.1)
       '@oclif/plugin-warn-if-update-available': 3.1.44
       ansis: 3.17.0
@@ -36097,7 +35953,7 @@ snapshots:
 
   passport-auth0@1.4.4:
     dependencies:
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       passport-oauth: 1.0.0
       passport-oauth2: 1.8.0
     transitivePeerDependencies:
@@ -36540,13 +36396,11 @@ snapshots:
       postcss-value-parser: 4.2.0
 
   postcss-load-config@4.0.2(postcss@8.4.39)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)):
-  postcss-load-config@4.0.2(postcss@8.4.39)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)):
     dependencies:
       lilconfig: 3.1.3
       yaml: 2.4.1
     optionalDependencies:
       postcss: 8.4.39
-      ts-node: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
       ts-node: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
 
   postcss-loader@6.2.1(postcss@8.4.35)(webpack@5.90.3(@swc/core@1.4.6)):
@@ -36856,7 +36710,7 @@ snapshots:
 
   posthog-node@3.6.3:
     dependencies:
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       rusha: 0.8.14
     transitivePeerDependencies:
       - debug
@@ -37117,7 +36971,6 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.0
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
       long: 5.3.2
 
@@ -37506,7 +37359,6 @@ snapshots:
       react: 18.2.0
 
   react-scripts@5.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(@swc/core@1.4.6)(@types/babel__core@7.20.5)(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(eslint@8.57.0)(react@18.2.0)(sass@1.71.1)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(type-fest@4.40.1)(typescript@5.5.2)(utf-8-validate@6.0.4):
-  react-scripts@5.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(@swc/core@1.4.6)(@types/babel__core@7.20.5)(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(eslint@8.57.0)(react@18.2.0)(sass@1.71.1)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(type-fest@4.40.1)(typescript@5.5.2)(utf-8-validate@6.0.4):
     dependencies:
       '@babel/core': 7.24.0
       '@pmmmwh/react-refresh-webpack-plugin': 0.5.11(react-refresh@0.11.0)(type-fest@4.40.1)(webpack-dev-server@4.15.1(bufferutil@4.0.8)(utf-8-validate@6.0.4)(webpack@5.90.3(@swc/core@1.4.6)))(webpack@5.90.3(@swc/core@1.4.6))
@@ -37525,16 +37377,13 @@ snapshots:
       dotenv-expand: 5.1.0
       eslint: 8.57.0
       eslint-config-react-app: 7.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2)
-      eslint-config-react-app: 7.0.1(@babel/plugin-syntax-flow@7.23.3(@babel/core@7.24.0))(@babel/plugin-transform-react-jsx@7.25.9(@babel/core@7.24.0))(eslint@8.57.0)(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))(typescript@5.5.2)
       eslint-webpack-plugin: 3.2.0(eslint@8.57.0)(webpack@5.90.3(@swc/core@1.4.6))
       file-loader: 6.2.0(webpack@5.90.3(@swc/core@1.4.6))
       fs-extra: 10.1.0
       html-webpack-plugin: 5.6.0(webpack@5.90.3(@swc/core@1.4.6))
       identity-obj-proxy: 3.0.0
       jest: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
-      jest: 27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4)
       jest-resolve: 27.5.1
-      jest-watch-typeahead: 1.1.0(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))
       jest-watch-typeahead: 1.1.0(jest@27.5.1(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))(utf-8-validate@6.0.4))
       mini-css-extract-plugin: 2.8.1(webpack@5.90.3(@swc/core@1.4.6))
       postcss: 8.4.35
@@ -37553,7 +37402,6 @@ snapshots:
       semver: 7.7.1
       source-map-loader: 3.0.2(webpack@5.90.3(@swc/core@1.4.6))
       style-loader: 3.3.4(webpack@5.90.3(@swc/core@1.4.6))
-      tailwindcss: 3.4.1(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       tailwindcss: 3.4.1(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       terser-webpack-plugin: 5.3.10(@swc/core@1.4.6)(webpack@5.90.3(@swc/core@1.4.6))
       webpack: 5.90.3(@swc/core@1.4.6)
@@ -38011,7 +37859,7 @@ snapshots:
 
   retry-axios@2.6.0(axios@1.12.0):
     dependencies:
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
 
   retry-request@7.0.2(encoding@0.1.13):
     dependencies:
@@ -38933,12 +38781,10 @@ snapshots:
   stripe@15.12.0:
     dependencies:
       '@types/node': 22.16.3
-      '@types/node': 22.16.3
       qs: 6.12.1
 
   stripe@17.3.1:
     dependencies:
-      '@types/node': 22.16.3
       '@types/node': 22.16.3
       qs: 6.13.0
 
@@ -39072,7 +38918,6 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.25
       '@types/estree': 1.0.8
       acorn: 8.15.0
-      acorn: 8.15.0
       aria-query: 5.3.0
       axobject-query: 4.0.0
       code-red: 1.0.4
@@ -39154,7 +38999,6 @@ snapshots:
   symbol-tree@3.2.4: {}
 
   tailwindcss@3.4.1(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)):
-  tailwindcss@3.4.1(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)):
     dependencies:
       '@alloc/quick-lru': 5.2.0
       arg: 5.0.2
@@ -39173,7 +39017,6 @@ snapshots:
       postcss: 8.4.39
       postcss-import: 15.1.0(postcss@8.4.39)
       postcss-js: 4.0.1(postcss@8.4.39)
-      postcss-load-config: 4.0.2(postcss@8.4.39)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       postcss-load-config: 4.0.2(postcss@8.4.39)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2))
       postcss-nested: 6.0.1(postcss@8.4.39)
       postcss-selector-parser: 6.0.15
@@ -39439,14 +39282,12 @@ snapshots:
   ts-interface-checker@0.1.13: {}
 
   ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2):
-  ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       '@tsconfig/node10': 1.0.9
       '@tsconfig/node12': 1.0.11
       '@tsconfig/node14': 1.0.3
       '@tsconfig/node16': 1.0.4
-      '@types/node': 24.9.1
       '@types/node': 24.9.1
       acorn: 8.11.3
       acorn-walk: 8.3.2
@@ -39619,7 +39460,6 @@ snapshots:
   typedarray@0.0.6: {}
 
   typeorm@0.3.20(ioredis@5.3.2)(mongodb@6.3.0(socks@2.8.1))(mysql2@3.11.4)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)):
-  typeorm@0.3.20(ioredis@5.3.2)(mongodb@6.3.0(socks@2.8.1))(mysql2@3.11.4)(pg@8.11.3)(redis@4.6.13)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)):
     dependencies:
       '@sqltools/formatter': 1.2.5
       app-root-path: 3.1.0
@@ -39644,11 +39484,9 @@ snapshots:
       redis: 4.6.13
       sqlite3: 5.1.7
       ts-node: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
-      ts-node: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
     transitivePeerDependencies:
       - supports-color
 
-  typeorm@0.3.20(ioredis@5.4.2)(mysql2@3.11.4)(pg@8.11.3)(redis@4.7.0)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)):
   typeorm@0.3.20(ioredis@5.4.2)(mysql2@3.11.4)(pg@8.11.3)(redis@4.7.0)(sqlite3@5.1.7)(ts-node@10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)):
     dependencies:
       '@sqltools/formatter': 1.2.5
@@ -39672,7 +39510,6 @@ snapshots:
       pg: 8.11.3
       redis: 4.7.0
       sqlite3: 5.1.7
-      ts-node: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
       ts-node: 10.9.2(@swc/core@1.4.6)(@types/node@24.9.1)(typescript@5.5.2)
     transitivePeerDependencies:
       - supports-color
@@ -39741,8 +39578,6 @@ snapshots:
   undici-types@5.26.5: {}
 
   undici-types@6.21.0: {}
-
-  undici-types@7.16.0: {}
 
   undici-types@7.16.0: {}
 
@@ -40103,13 +39938,11 @@ snapshots:
       replace-ext: 1.0.1
 
   vite-node@3.2.4(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1):
-  vite-node@3.2.4(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1):
     dependencies:
       cac: 6.7.14
       debug: 4.4.1(supports-color@8.1.1)
       es-module-lexer: 1.7.0
       pathe: 2.0.3
-      vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
     transitivePeerDependencies:
       - '@types/node'
@@ -40122,12 +39955,10 @@ snapshots:
       - terser
 
   vite-plugin-pwa@0.17.5(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))(workbox-build@7.0.0(@types/babel__core@7.20.5))(workbox-window@7.0.0):
-  vite-plugin-pwa@0.17.5(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))(workbox-build@7.0.0(@types/babel__core@7.20.5))(workbox-window@7.0.0):
     dependencies:
       debug: 4.3.4
       fast-glob: 3.3.2
       pretty-bytes: 6.1.1
-      vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       workbox-build: 7.0.0(@types/babel__core@7.20.5)
       workbox-window: 7.0.0
@@ -40142,19 +39973,16 @@ snapshots:
       - supports-color
 
   vite-tsconfig-paths@4.3.1(typescript@5.5.2)(vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)):
-  vite-tsconfig-paths@4.3.1(typescript@5.5.2)(vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)):
     dependencies:
       debug: 4.4.1(supports-color@8.1.1)
       globrex: 0.1.2
       tsconfck: 3.0.3(typescript@5.5.2)
     optionalDependencies:
       vite: 4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
-      vite: 4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
     transitivePeerDependencies:
       - supports-color
       - typescript
 
-  vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1):
   vite@4.5.2(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1):
     dependencies:
       esbuild: 0.18.20
@@ -40162,12 +39990,10 @@ snapshots:
       rollup: 4.45.0
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
       fsevents: 2.3.3
       sass: 1.71.1
       terser: 5.29.1
 
-  vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1):
   vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1):
     dependencies:
       esbuild: 0.19.12
@@ -40175,17 +40001,14 @@ snapshots:
       rollup: 4.45.0
     optionalDependencies:
       '@types/node': 24.9.1
-      '@types/node': 24.9.1
       fsevents: 2.3.3
       sass: 1.71.1
       terser: 5.29.1
 
   vitest@3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1):
-  vitest@3.2.4(@types/debug@4.1.12)(@types/node@24.9.1)(@vitest/ui@3.2.4)(jsdom@22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4))(sass@1.71.1)(terser@5.29.1):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/expect': 3.2.4
-      '@vitest/mocker': 3.2.4(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))
       '@vitest/mocker': 3.2.4(vite@5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1))
       '@vitest/pretty-format': 3.2.4
       '@vitest/runner': 3.2.4
@@ -40206,12 +40029,9 @@ snapshots:
       tinyrainbow: 2.0.0
       vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       vite-node: 3.2.4(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
-      vite: 5.1.6(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
-      vite-node: 3.2.4(@types/node@24.9.1)(sass@1.71.1)(terser@5.29.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/debug': 4.1.12
-      '@types/node': 24.9.1
       '@types/node': 24.9.1
       '@vitest/ui': 3.2.4(vitest@3.2.4)
       jsdom: 22.1.0(bufferutil@4.0.8)(canvas@2.11.2(encoding@0.1.13))(utf-8-validate@6.0.4)
@@ -40540,7 +40360,7 @@ snapshots:
 
   wikipedia@2.1.2:
     dependencies:
-      axios: 1.12.0(debug@4.3.4)
+      axios: 1.12.0(debug@4.4.1)
       infobox-parser: 3.6.4
     transitivePeerDependencies:
       - debug
