@@ -1,6 +1,7 @@
 FROM registry.access.redhat.com/ubi9/nodejs-20:latest
 
 USER root
+RUN useradd --home-dir /usr/local --no-create-home -u 2036 flowise
 
 # Install runtime dependencies
 RUN dnf install -y --setopt=install_weak_deps=False \
@@ -32,6 +33,8 @@ EXPOSE ${WORKER_PORT}
 # Lightweight entrypoint to dispatch to the selected Flowise command
 COPY flowise-entrypoint.sh /usr/local/bin/flowise-entrypoint
 RUN chmod +x /usr/local/bin/flowise-entrypoint
+
+USER flowise
 
 ENTRYPOINT ["/usr/local/bin/flowise-entrypoint"]
 
