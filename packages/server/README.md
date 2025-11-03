@@ -34,16 +34,150 @@ npx flowise start --PORT=3000 --DEBUG=true
 
 ## 📖 Tests
 
-We use [Cypress](https://github.com/cypress-io) for our e2e testing. If you want to run the test suite in dev mode please follow this guide:
+Flowise has comprehensive test coverage across all packages using Vitest for unit tests and Playwright for E2E testing.
+
+### Prerequisites
+
+- Node.js 18.15.0+, 20.x, 22.x, or 24.x (LTS recommended)
+- The project uses `.nvmrc` to automatically switch to the correct Node version
+
+### Running All Tests
+
+From the project root, you can run tests across all packages:
+
+```sh
+cd Flowise
+
+# Run all tests once (server, UI, components)
+pnpm test
+
+# Run all tests in watch mode
+pnpm test:watch
+
+# Run all tests with interactive UI
+pnpm test:ui
+
+# Run all tests with coverage
+pnpm test:coverage
+```
+
+### Backend (Server) Tests
+
+We use [Vitest](https://vitest.dev/) for backend unit and integration tests. The test suite covers API routes, services, and utilities with an in-memory SQLite database.
 
 ```sh
 cd Flowise/packages/server
-pnpm install
-./node_modules/.bin/cypress install
-pnpm build
-#Only for writting new tests on local dev -> pnpm run cypress:open
-pnpm run e2e
+
+# Run backend tests once
+pnpm test
+
+# Watch mode (re-runs on changes)
+pnpm test:watch
+
+# Interactive UI
+pnpm test:ui
+
+# With coverage report
+pnpm test:coverage
 ```
+
+**Test Configuration:**
+- Framework: Vitest
+- Database: In-memory SQLite (`:memory:`)
+- Test timeout: 6 minutes per test
+- Test files: Organized in `test/index.test.ts`
+- Config: `vitest.config.mts`
+
+### Frontend (UI) Tests
+
+The UI package uses [Vitest](https://vitest.dev/) with React Testing Library for component testing.
+
+```sh
+cd Flowise/packages/ui
+
+# Run UI tests
+pnpm test
+
+# Watch mode
+pnpm test:watch
+
+# Interactive UI
+pnpm test:ui
+
+# Coverage report
+pnpm test:coverage
+```
+
+### Components Tests
+
+Component library tests use [Vitest](https://vitest.dev/) to test individual node components.
+
+```sh
+cd Flowise/packages/components
+
+# Run component tests
+pnpm test
+
+# Watch mode
+pnpm test:watch
+
+# Interactive UI
+pnpm test:ui
+
+# Coverage report
+pnpm test:coverage
+```
+
+### E2E Tests
+
+We use [Playwright](https://playwright.dev/) for end-to-end testing. These tests run against a real browser and test the entire application flow.
+
+**From project root:**
+
+```sh
+cd Flowise
+
+# Run all E2E tests
+pnpm e2e
+
+# Run with Playwright UI (recommended for debugging)
+pnpm e2e:ui
+
+# Run in headed mode (see browser)
+pnpm e2e:headed
+
+# Debug mode (step through tests)
+pnpm e2e:debug
+```
+
+**Directly from E2E package:**
+
+```sh
+cd Flowise/e2e
+
+# Run on all browsers (chromium, firefox, webkit)
+pnpm test
+
+# Run on specific browser
+pnpm test:chromium
+pnpm test:firefox
+pnpm test:webkit
+
+# Interactive UI mode
+pnpm test:ui
+
+# Headed mode
+pnpm test:headed
+
+# Debug mode
+pnpm test:debug
+```
+
+**E2E Test Configuration:**
+- Framework: Playwright
+- Browsers: Chromium, Firefox, WebKit
+- Config: `playwright.config.ts`
+- Tests: Located in `e2e/tests/`
 
 ## 📖 Documentation
 

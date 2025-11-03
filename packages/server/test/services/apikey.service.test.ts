@@ -1,13 +1,26 @@
 import { StatusCodes } from 'http-status-codes'
 import apikeyService from '../../src/services/apikey'
 import { generateAPIKey } from '../../src/utils/apiKey'
-import { workspaceId } from '../helpers/testHelpers'
+import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../fixtures'
+import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 
 export function apiKeyServiceTest() {
     describe('API Key Service', () => {
+        const fixtureManager = new FixtureManager('API Key Service')
         let testApiKeyId: string
         let testApiKey: string
-        const testWorkspaceId = workspaceId
+        const testWorkspaceId = BASE_TEST_IDS.workspaceId
+
+        beforeAll(async () => {
+            const appServer = getRunningExpressApp()
+            fixtureManager.initialize(appServer.AppDataSource)
+            fixtureManager.register('base', baseFixture)
+            await fixtureManager.setupAll()
+        })
+
+        afterAll(async () => {
+            await fixtureManager.cleanupAll()
+        })
 
         describe('createApiKey', () => {
             it('should create a new API key', async () => {
@@ -17,13 +30,15 @@ export function apiKeyServiceTest() {
                 expect(Array.isArray(result)).toBe(true)
                 expect(result.length).toBeGreaterThan(0)
 
-                const createdKey = result[0]
-                expect(createdKey.keyName).toBe('Test Key')
-                expect(createdKey.apiKey).toBeDefined()
-                expect(createdKey.apiSecret).toBeDefined()
+                // Find the newly created key by name since service returns all keys
+                const createdKey = result.find((k) => k.keyName === 'Test Key')
+                expect(createdKey).toBeDefined()
+                expect(createdKey!.keyName).toBe('Test Key')
+                expect(createdKey!.apiKey).toBeDefined()
+                expect(createdKey!.apiSecret).toBeDefined()
 
-                testApiKeyId = createdKey.id
-                testApiKey = createdKey.apiKey
+                testApiKeyId = createdKey!.id
+                testApiKey = createdKey!.apiKey
             })
 
             it('should auto-generate valid API key format', async () => {
@@ -51,15 +66,33 @@ export function apiKeyServiceTest() {
             })
 
             it('should auto-create key if none exist and flag is true', async () => {
-                const newWorkspaceId = 'new-workspace-' + Date.now()
-                const result = await apikeyService.getAllApiKeys(newWorkspaceId, true)
+                // Save existing keys
+                const existingKeys = await apikeyService.getAllApiKeys(testWorkspaceId, false)
+                const savedKeys = Array.isArray(existingKeys) ? [...existingKeys] : []
+
+                // Delete all existing keys for the test
+                if (Array.isArray(existingKeys)) {
+                    for (const key of existingKeys) {
+                        await apikeyService.deleteApiKey(key.id, testWorkspaceId)
+                    }
+                }
+
+                // Now test auto-creation
+                const result = await apikeyService.getAllApiKeys(testWorkspaceId, true)
 
                 expect(Array.isArray(result)).toBe(true)
                 expect(result.length).toBeGreaterThan(0)
                 expect(result[0].keyName).toBe('DefaultKey')
 
-                // Clean up
-                await apikeyService.deleteApiKey(result[0].id, newWorkspaceId)
+                // Clean up the auto-created key
+                await apikeyService.deleteApiKey(result[0].id, testWorkspaceId)
+
+                // Restore original test key for subsequent tests
+                const restoredKeys = await apikeyService.createApiKey('Test Key', testWorkspaceId)
+                if (restoredKeys && restoredKeys.length > 0) {
+                    testApiKeyId = restoredKeys[0].id
+                    testApiKey = restoredKeys[0].apiKey
+                }
             })
         })
 

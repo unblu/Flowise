@@ -1,12 +1,25 @@
 import { StatusCodes } from 'http-status-codes'
 import credentialsService from '../../src/services/credentials'
 import { Credential } from '../../src/database/entities/Credential'
-import { workspaceId } from '../helpers/testHelpers'
+import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../fixtures'
+import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 
 export function credentialsServiceTest() {
     describe('Credentials Service', () => {
+        const fixtureManager = new FixtureManager('Credentials Service')
         let testCredentialId: string
-        const testWorkspaceId = workspaceId
+        const testWorkspaceId = BASE_TEST_IDS.workspaceId
+
+        beforeAll(async () => {
+            const appServer = getRunningExpressApp()
+            fixtureManager.initialize(appServer.AppDataSource)
+            fixtureManager.register('base', baseFixture)
+            await fixtureManager.setupAll()
+        })
+
+        afterAll(async () => {
+            await fixtureManager.cleanupAll()
+        })
 
         describe('createCredential', () => {
             it('should create a new credential', async () => {

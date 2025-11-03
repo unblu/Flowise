@@ -4,14 +4,26 @@ import chatflowsService from '../../src/services/chatflows'
 import { ChatflowErrorMessage, validateChatflowType } from '../../src/services/chatflows'
 import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 import { InternalFlowiseError } from '../../src/errors/internalFlowiseError'
-import { workspaceId, organizationId } from '../helpers/testHelpers'
+import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../fixtures'
 
 export function chatflowsServiceTest() {
     describe('Chatflows Service', () => {
+        const fixtureManager = new FixtureManager('Chatflows Service')
         let testChatflowId: string
-        const testWorkspaceId = workspaceId
-        const testOrgId = organizationId
+        const testWorkspaceId = BASE_TEST_IDS.workspaceId
+        const testOrgId = BASE_TEST_IDS.organizationId
         const testSubscriptionId = 'test-subscription-id'
+
+        beforeAll(async () => {
+            const appServer = getRunningExpressApp()
+            fixtureManager.initialize(appServer.AppDataSource)
+            fixtureManager.register('base', baseFixture)
+            await fixtureManager.setupAll()
+        })
+
+        afterAll(async () => {
+            await fixtureManager.cleanupAll()
+        })
 
         // Helper function to create a basic chatflow object
         const createTestChatflow = (overrides?: Partial<ChatFlow>): ChatFlow => {

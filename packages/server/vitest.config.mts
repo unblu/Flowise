@@ -21,7 +21,7 @@ export default defineConfig({
     test: {
         globals: true,
         environment: 'node',
-        include: ['test/**/*.test.ts'],
+        include: ['test/index.test.ts'],
         exclude: ['node_modules', 'dist'],
         testTimeout: 360000, // 6 minutes (like Jest)
         hookTimeout: 360000,
@@ -29,6 +29,13 @@ export default defineConfig({
         coverage: {
             provider: 'v8',
             reporter: ['text', 'json', 'html']
+        },
+        // Set environment variables for tests
+        env: {
+            NODE_ENV: 'test',
+            DATABASE_TYPE: 'sqlite',
+            DATABASE_PATH: ':memory:',
+            FLOWISE_SECRETKEY_OVERWRITE: 'test-secret-key-min-32-characters-long'
         }
     },
     resolve: {
