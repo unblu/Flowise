@@ -2,8 +2,15 @@
     "name": "flowise-components",
     "version": "3.0.8",
     "description": "Flowiseai Components",
-    "main": "dist/src/index",
+    "main": "dist/src/index.js",
     "types": "dist/src/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/src/index.d.ts",
+            "import": "./dist/src/index.js",
+            "require": "./dist/src/index.js"
+        }
+    },
     "scripts": {
         "build": "tsc && gulp",
         "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",

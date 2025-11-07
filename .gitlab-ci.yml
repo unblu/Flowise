@@ -1,4 +1,29 @@
 include:
   - project: unblu/template-pipelines
     ref: main
-    file: /image/builder.yml
+    file: /image/kaniko-template.yml
+  - local: .gitlab-ci/templates/test.yml
+  - local: .gitlab-ci/templates/docker-build.yml
+
+stages:
+  - test
+  - publish
+
+variables:
+  DOCKER_VERSION: "27.3.1"
+  DOCKER_BUILD_DIR: $CI_PROJECT_DIR/docker/ubi
+  IMAGE_TAG: $CI_COMMIT_REF_SLUG:$CI_COMMIT_SHORT_SHA
+
+test:vitest:
+  extends: .test
+
+publish:api:
+  extends: .publish_base
+  variables:
+    COMPONENT: "api"
+
+publish:worker:
+  extends: .publish_base
+  variables:
+    COMPONENT: "worker"
+

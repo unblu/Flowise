@@ -1,0 +1,25 @@
+# Docker build and push template
+.docker_build:
+  stage: publish
+  image: docker:${DOCKER_VERSION}
+  services:
+    - docker:${DOCKER_VERSION}-dind
+  before_script:
+    - apk add --no-cache bash
+    - echo -n "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+  tags:
+    - docker
+    - large
+
+# Base template for publish jobs
+.publish_base:
+  stage: publish
+  when: manual
+  extends: .docker_build
+  needs:
+    - test:vitest
+  script:
+    - cd $DOCKER_BUILD_DIR
+    - IMAGE_NAME="$CI_REGISTRY_IMAGE/${COMPONENT}/$IMAGE_TAG" bash "build-${COMPONENT}.sh"
+    - docker push "$CI_REGISTRY_IMAGE/${COMPONENT}/$IMAGE_TAG"
+

@@ -18,6 +18,11 @@ RUN test -f /usr/local/lib/node_modules/flowise/bin/run && \
     ln -sf /usr/local/lib/node_modules/flowise/bin/run /usr/local/bin/flowise && \
     chmod +x /usr/local/bin/flowise
 
+# Fix permissions for flowise user to write logs and temporary files
+RUN mkdir -p /usr/local/lib/node_modules/flowise/logs && \
+    chown -R flowise:flowise /usr/local/lib/node_modules/flowise && \
+    chmod -R u+w /usr/local/lib/node_modules/flowise
+
 # Select command at build- or run-time: "start" (API) or "worker"
 ARG FLOWISE_COMMAND=start
 ENV FLOWISE_COMMAND=${FLOWISE_COMMAND}
@@ -32,7 +37,19 @@ EXPOSE ${WORKER_PORT}
 
 # Lightweight entrypoint to dispatch to the selected Flowise command
 COPY flowise-entrypoint.sh /usr/local/bin/flowise-entrypoint
-RUN chmod +x /usr/local/bin/flowise-entrypoint
+RUN chmod +rx /usr/local/bin/flowise-entrypoint
+
+# Fix permissions for healthcheck directory
+RUN chown -R flowise:flowise /app/healthcheck && \
+    chmod -R u+r /app/healthcheck
+
+# Create and fix permissions for flowise user directories
+RUN mkdir -p /usr/local/.flowise && \
+    chown flowise:flowise /usr/local/.flowise && \
+    chmod u+rw /usr/local/.flowise
+
+# Set HOME environment variable for flowise
+ENV HOME=/usr/local
 
 USER flowise
 
