@@ -33,7 +33,7 @@ export class Execution implements IExecution {
     @UpdateDateColumn()
     updatedDate: Date
 
-    @Column({ nullable: true, type: 'datetime' })
+    @Column({ nullable: true, type: 'timestamp' })
     stoppedDate: Date
 
     @ManyToOne(() => ChatFlow)

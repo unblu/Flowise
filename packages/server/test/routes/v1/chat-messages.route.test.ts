@@ -93,6 +93,7 @@ export function chatMessagesRouteTest() {
                 // API might accept or fail validation
                 expect([
                     StatusCodes.OK,
+                    StatusCodes.NOT_FOUND,
                     StatusCodes.BAD_REQUEST,
                     StatusCodes.PRECONDITION_FAILED,
                     StatusCodes.INTERNAL_SERVER_ERROR

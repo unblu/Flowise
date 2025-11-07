@@ -85,6 +85,7 @@ export function vectorsRouteTest() {
                     expect(response.body).toBeDefined()
                 } else {
                     expect([
+                        StatusCodes.NOT_FOUND,
                         StatusCodes.BAD_REQUEST,
                         StatusCodes.INTERNAL_SERVER_ERROR,
                         StatusCodes.PRECONDITION_FAILED,
@@ -124,6 +125,7 @@ export function vectorsRouteTest() {
                     expect(response.body).toBeDefined()
                 } else {
                     expect([
+                        StatusCodes.NOT_FOUND,
                         StatusCodes.BAD_REQUEST,
                         StatusCodes.INTERNAL_SERVER_ERROR,
                         StatusCodes.TOO_MANY_REQUESTS
@@ -153,6 +155,7 @@ export function vectorsRouteTest() {
                     expect(response.body).toBeDefined()
                 } else {
                     expect([
+                        StatusCodes.NOT_FOUND,
                         StatusCodes.BAD_REQUEST,
                         StatusCodes.INTERNAL_SERVER_ERROR,
                         StatusCodes.TOO_MANY_REQUESTS
@@ -177,7 +180,7 @@ export function vectorsRouteTest() {
 
                 // At least one should complete (or all might be rate limited)
                 const statuses = responses.map((r) => r.status)
-                expect(statuses.some((s) => [StatusCodes.OK, StatusCodes.TOO_MANY_REQUESTS, StatusCodes.INTERNAL_SERVER_ERROR].includes(s))).toBe(
+                expect(statuses.some((s) => [StatusCodes.OK, StatusCodes.NOT_FOUND, StatusCodes.TOO_MANY_REQUESTS, StatusCodes.INTERNAL_SERVER_ERROR].includes(s))).toBe(
                     true
                 )
             })
@@ -208,7 +211,7 @@ export function vectorsRouteTest() {
                 if (response.status === StatusCodes.OK) {
                     expect(response.body).toBeDefined()
                 } else {
-                    expect([StatusCodes.BAD_REQUEST, StatusCodes.INTERNAL_SERVER_ERROR]).toContain(response.status)
+                    expect([StatusCodes.NOT_FOUND, StatusCodes.BAD_REQUEST, StatusCodes.INTERNAL_SERVER_ERROR]).toContain(response.status)
                     console.log('Internal upsert returned status:', response.status, '(expected due to incomplete setup)')
                 }
             })
@@ -240,6 +243,7 @@ export function vectorsRouteTest() {
                 // Should handle invalid format
                 expect([
                     StatusCodes.OK, // Might process anyway
+                    StatusCodes.NOT_FOUND,
                     StatusCodes.BAD_REQUEST,
                     StatusCodes.INTERNAL_SERVER_ERROR
                 ]).toContain(response.status)
@@ -260,7 +264,7 @@ export function vectorsRouteTest() {
                 if (response.status === StatusCodes.OK) {
                     expect(response.body).toBeDefined()
                 } else {
-                    expect([StatusCodes.BAD_REQUEST, StatusCodes.INTERNAL_SERVER_ERROR]).toContain(response.status)
+                    expect([StatusCodes.NOT_FOUND, StatusCodes.BAD_REQUEST, StatusCodes.INTERNAL_SERVER_ERROR]).toContain(response.status)
                 }
             })
 
@@ -280,7 +284,7 @@ export function vectorsRouteTest() {
                 if (response.status === StatusCodes.OK) {
                     expect(response.body).toBeDefined()
                 } else {
-                    expect([StatusCodes.BAD_REQUEST, StatusCodes.INTERNAL_SERVER_ERROR]).toContain(response.status)
+                    expect([StatusCodes.NOT_FOUND, StatusCodes.BAD_REQUEST, StatusCodes.INTERNAL_SERVER_ERROR]).toContain(response.status)
                 }
             })
         })

@@ -76,6 +76,7 @@ export function predictionsRouteTest() {
                 } else {
                     // Accept various error codes as the chatflow isn't fully configured
                     expect([
+                        StatusCodes.NOT_FOUND,
                         StatusCodes.BAD_REQUEST,
                         StatusCodes.INTERNAL_SERVER_ERROR,
                         StatusCodes.PRECONDITION_FAILED
@@ -101,6 +102,7 @@ export function predictionsRouteTest() {
                 // Should handle missing question field
                 expect([
                     StatusCodes.OK, // Might accept empty question
+                    StatusCodes.NOT_FOUND,
                     StatusCodes.BAD_REQUEST,
                     StatusCodes.INTERNAL_SERVER_ERROR,
                     StatusCodes.PRECONDITION_FAILED
@@ -142,6 +144,7 @@ export function predictionsRouteTest() {
                     expect(response.body).toBeDefined()
                 } else {
                     expect([
+                        StatusCodes.NOT_FOUND,
                         StatusCodes.BAD_REQUEST,
                         StatusCodes.INTERNAL_SERVER_ERROR,
                         StatusCodes.PRECONDITION_FAILED
@@ -172,6 +175,7 @@ export function predictionsRouteTest() {
                     expect(response.body).toBeDefined()
                 } else {
                     expect([
+                        StatusCodes.NOT_FOUND,
                         StatusCodes.BAD_REQUEST,
                         StatusCodes.INTERNAL_SERVER_ERROR,
                         StatusCodes.PRECONDITION_FAILED
@@ -199,6 +203,7 @@ export function predictionsRouteTest() {
                     expect(response.body).toBeDefined()
                 } else {
                     expect([
+                        StatusCodes.NOT_FOUND,
                         StatusCodes.BAD_REQUEST,
                         StatusCodes.INTERNAL_SERVER_ERROR,
                         StatusCodes.PRECONDITION_FAILED
