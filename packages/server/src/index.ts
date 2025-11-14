@@ -20,6 +20,7 @@ import errorHandlerMiddleware from './middlewares/errors'
 import { WHITELIST_URLS } from './utils/constants'
 import { initializeJwtCookieMiddleware, verifyToken } from './enterprise/middleware/passport'
 import { IdentityManager } from './IdentityManager'
+import { unbluAuthMiddleware, isUnbluAuthEnabled } from './middlewares/unbluAuth'
 import { SSEStreamer } from './utils/SSEStreamer'
 import { validateAPIKey } from './utils/validateKey'
 import { LoggedInUser } from './enterprise/Interface.Enterprise'
@@ -230,7 +231,11 @@ export class App {
                         next()
                     } else if (req.headers['x-request-from'] === 'internal') {
                         verifyToken(req, res, next)
+                    } else if (isUnbluAuthEnabled()) {
+                        // Use Unblu JWT-based authentication when enabled
+                        unbluAuthMiddleware(req, res, next)
                     } else {
+                        // Default API key authentication (original behavior)
                         // Only check license validity for non-open-source platforms
                         if (this.identityManager && this.identityManager.getPlatformType() !== Platform.OPEN_SOURCE) {
                             if (!this.identityManager.isLicenseValid()) {
