@@ -658,17 +658,6 @@
             ]
         },
         {
-            "name": "chatAlibabaTongyi",
-            "models": [
-                {
-                    "label": "qwen-plus",
-                    "name": "qwen-plus",
-                    "input_cost": 0.0016,
-                    "output_cost": 0.0064
-                }
-            ]
-        },
-        {
             "name": "chatGoogleVertexAI",
             "models": [
                 {
@@ -851,125 +840,6 @@
                 { "label": "us-west2", "name": "us-west2" },
                 { "label": "us-west3", "name": "us-west3" },
                 { "label": "us-west4", "name": "us-west4" }
-            ]
-        },
-        {
-            "name": "groqChat",
-            "models": [
-                {
-                    "label": "openai/gpt-oss-20b",
-                    "name": "openai/gpt-oss-20b"
-                },
-                {
-                    "label": "openai/gpt-oss-120b",
-                    "name": "openai/gpt-oss-120b"
-                },
-                {
-                    "label": "meta-llama/llama-4-maverick-17b-128e-instruct",
-                    "name": "meta-llama/llama-4-maverick-17b-128e-instruct"
-                },
-                {
-                    "label": "meta-llama/llama-4-scout-17b-16e-instruct",
-                    "name": "meta-llama/llama-4-scout-17b-16e-instruct"
-                },
-                {
-                    "label": "coumpound-beta",
-                    "name": "compound-beta"
-                },
-                {
-                    "label": "compound-beta-mini",
-                    "name": "compound-beta-mini"
-                },
-                {
-                    "label": "deepseek-r1-distill-llama-70b",
-                    "name": "deepseek-r1-distill-llama-70b"
-                },
-                {
-                    "label": "llama-3.3-70b-versatile",
-                    "name": "llama-3.3-70b-versatile"
-                },
-                {
-                    "label": "llama-3.3-70b-specdec",
-                    "name": "llama-3.3-70b-specdec"
-                },
-                {
-                    "label": "llama-3.2-1b-preview",
-                    "name": "llama-3.2-1b-preview"
-                },
-                {
-                    "label": "llama-3.2-3b-preview",
-                    "name": "llama-3.2-3b-preview"
-                },
-                {
-                    "label": "llama-3.2-11b-text-preview",
-                    "name": "llama-3.2-11b-text-preview"
-                },
-                {
-                    "label": "llama-3.2-90b-text-preview",
-                    "name": "llama-3.2-90b-text-preview"
-                },
-                {
-                    "label": "llama-3.1-8b-instant",
-                    "name": "llama-3.1-8b-instant"
-                },
-                {
-                    "label": "gemma-2-9b-it",
-                    "name": "gemma-2-9b-it"
-                },
-                {
-                    "label": "llama3-70b-8192",
-                    "name": "llama3-70b-8192"
-                },
-                {
-                    "label": "llama3-8b-8192",
-                    "name": "llama3-8b-8192"
-                },
-                {
-                    "label": "mixtral-saba-24b",
-                    "name": "mixtral-saba-24b"
-                },
-                {
-                    "label": "qwen-qwq-32b",
-                    "name": "qwen-qwq-32b"
-                },
-                {
-                    "label": "allam-2-7b",
-                    "name": "allam-2-7b"
-                }
-            ]
-        },
-        {
-            "name": "chatCohere",
-            "models": [
-                {
-                    "label": "command-a",
-                    "name": "command-a",
-                    "input_cost": 0.0025,
-                    "output_cost": 0.01
-                },
-                {
-                    "label": "command-r-plus",
-                    "name": "command-r-plus",
-                    "input_cost": 0.0025,
-                    "output_cost": 0.01
-                }
-            ]
-        },
-        {
-            "name": "deepseek",
-            "models": [
-                {
-                    "label": "deepseek-chat",
-                    "name": "deepseek-chat",
-                    "input_cost": 0.00027,
-                    "output_cost": 0.0011
-                },
-                {
-                    "label": "deepseek-reasoner",
-                    "name": "deepseek-reasoner",
-                    "input_cost": 0.00055,
-                    "output_cost": 0.00219
-                }
             ]
         },
         {
@@ -1285,47 +1155,6 @@
                     "name": "gpt-3.5-turbo-16k-0613",
                     "input_cost": 0.000003,
                     "output_cost": 0.000004
-                }
-            ]
-        },
-        {
-            "name": "chatPerplexity",
-            "models": [
-                {
-                    "label": "sonar",
-                    "name": "sonar",
-                    "input_cost": 1e-6,
-                    "output_cost": 1e-6
-                },
-                {
-                    "label": "sonar-pro",
-                    "name": "sonar-pro",
-                    "input_cost": 3e-6,
-                    "output_cost": 1.5e-5
-                },
-                {
-                    "label": "sonar-reasoning",
-                    "name": "sonar-reasoning",
-                    "input_cost": 1e-6,
-                    "output_cost": 5e-6
-                },
-                {
-                    "label": "sonar-reasoning-pro",
-                    "name": "sonar-reasoning-pro",
-                    "input_cost": 2e-6,
-                    "output_cost": 8e-6
-                },
-                {
-                    "label": "sonar-deep-research",
-                    "name": "sonar",
-                    "input_cost": 2e-6,
-                    "output_cost": 8e-6
-                },
-                {
-                    "label": "r1-1776",
-                    "name": "r1-1776",
-                    "input_cost": 2e-6,
-                    "output_cost": 8e-6
                 }
             ]
         },
@@ -1739,35 +1568,6 @@
                     "name": "gpt-5-chat-latest",
                     "input_cost": 0.00000125,
                     "output_cost": 0.00001
-                }
-            ]
-        },
-        {
-            "name": "cohere",
-            "models": [
-                {
-                    "label": "command",
-                    "name": "command"
-                },
-                {
-                    "label": "command-light",
-                    "name": "command-light"
-                },
-                {
-                    "label": "command-nightly",
-                    "name": "command-nightly"
-                },
-                {
-                    "label": "command-light-nightly",
-                    "name": "command-light-nightly"
-                },
-                {
-                    "label": "base",
-                    "name": "base"
-                },
-                {
-                    "label": "base-light",
-                    "name": "base-light"
                 }
             ]
         },
