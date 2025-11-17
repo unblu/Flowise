@@ -3,46 +3,14 @@ import AzureSSO from '../enterprise/sso/AzureSSO'
 import GithubSSO from '../enterprise/sso/GithubSSO'
 import GoogleSSO from '../enterprise/sso/GoogleSSO'
 
+// Whitelist for endpoints that do not require JWT authentication
+// Most endpoints now require Unblu JWT or API Key authentication
+// Only health checks and SSO flows remain whitelisted
 export const WHITELIST_URLS = [
-    '/api/v1/verify/apikey/',
-    '/api/v1/chatflows/apikey/',
-    '/api/v1/public-chatflows',
-    '/api/v1/public-chatbotConfig',
-    '/api/v1/public-executions',
-    '/api/v1/prediction/',
-    '/api/v1/vector/upsert/',
-    '/api/v1/node-icon/',
-    '/api/v1/components-credentials-icon/',
-    '/api/v1/chatflows-streaming',
-    '/api/v1/chatflows-uploads',
-    '/api/v1/openai-assistants-file/download',
-    '/api/v1/feedback',
-    '/api/v1/leads',
-    '/api/v1/get-upload-file',
-    '/api/v1/ip',
+    // Health check endpoints (for monitoring/load balancers)
     '/api/v1/ping',
     '/api/v1/version',
-    '/api/v1/attachments',
-    '/api/v1/metrics',
-    '/api/v1/nvidia-nim',
-    '/api/v1/auth/resolve',
-    '/api/v1/auth/login',
-    '/api/v1/auth/refreshToken',
-    '/api/v1/settings',
-    '/api/v1/account/logout',
-    '/api/v1/account/verify',
-    '/api/v1/account/register',
-    '/api/v1/account/resend-verification',
-    '/api/v1/account/forgot-password',
-    '/api/v1/account/reset-password',
-    '/api/v1/account/basic-auth',
-    '/api/v1/loginmethod',
-    '/api/v1/pricing',
-    '/api/v1/user/test',
-    '/api/v1/oauth2-credential/callback',
-    '/api/v1/oauth2-credential/refresh',
-    '/api/v1/text-to-speech/generate',
-    '/api/v1/text-to-speech/abort',
+    // SSO authentication endpoints (must be accessible for login flows)
     AzureSSO.LOGIN_URI,
     AzureSSO.LOGOUT_URI,
     AzureSSO.CALLBACK_URI,

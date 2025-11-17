@@ -6,32 +6,32 @@ export function organizationUserRouteTest() {
     describe('Organization User Route', () => {
         const route = '/api/v1/user'
 
-        describe(`GET ${route}/test successful without user status`, () => {
-            const statusCode = StatusCodes.OK
-            const message = 'Hello World'
+        describe(`GET ${route}/test requires authentication`, () => {
+            const statusCode = StatusCodes.UNAUTHORIZED
 
-            it(`should return a ${statusCode} status and message of ${message}`, async () => {
+            it(`should return a ${statusCode} status without authentication`, async () => {
                 await supertest(getRunningExpressApp().app)
                     .get(`${route + '/test'}`)
                     .expect(statusCode)
                     .then((response) => {
                         const body = response.body
-                        expect(body.message).toEqual(message)
+                        expect(body.error).toBeDefined()
+                        expect(body.error).toContain('Unauthorized')
                     })
             })
         })
 
-        describe(`POST ${route}/test successful without user status`, () => {
-            const statusCode = StatusCodes.OK
-            const message = 'Hello World'
+        describe(`POST ${route}/test requires authentication`, () => {
+            const statusCode = StatusCodes.UNAUTHORIZED
 
-            it(`should return a ${statusCode} status and message of ${message}`, async () => {
+            it(`should return a ${statusCode} status without authentication`, async () => {
                 await supertest(getRunningExpressApp().app)
-                    .get(`${route + '/test'}`)
+                    .post(`${route + '/test'}`)
                     .expect(statusCode)
                     .then((response) => {
                         const body = response.body
-                        expect(body.message).toEqual(message)
+                        expect(body.error).toBeDefined()
+                        expect(body.error).toContain('Unauthorized')
                     })
             })
         })
