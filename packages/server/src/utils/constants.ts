@@ -5,11 +5,30 @@ import GoogleSSO from '../enterprise/sso/GoogleSSO'
 
 // Whitelist for endpoints that do not require JWT authentication
 // Most endpoints now require Unblu JWT or API Key authentication
-// Only health checks and SSO flows remain whitelisted
+// Only health checks, auth endpoints, and SSO flows remain whitelisted
 export const WHITELIST_URLS = [
     // Health check endpoints (for monitoring/load balancers)
     '/api/v1/ping',
     '/api/v1/version',
+    // Settings and auth endpoints (required for login/UI initialization)
+    '/api/v1/settings',
+    '/api/v1/auth',
+    '/api/v1/auth/permissions',
+    '/api/v1/auth/sso-success',
+    '/api/v1/node-icon',
+    '/api/v1/components-credentials-icon',
+    // Login method endpoints (required for login page to determine available login methods)
+    '/api/v1/loginmethod',
+    '/api/v1/loginmethod/default',
+    // Account authentication endpoints (must be accessible for login/register flows)
+    '/api/v1/account/register',
+    '/api/v1/account/login',
+    '/api/v1/account/logout',
+    '/api/v1/account/verify',
+    '/api/v1/account/resend-verification',
+    '/api/v1/account/forgot-password',
+    '/api/v1/account/reset-password',
+    '/api/v1/account/basic-auth',
     // SSO authentication endpoints (must be accessible for login flows)
     AzureSSO.LOGIN_URI,
     AzureSSO.LOGOUT_URI,
