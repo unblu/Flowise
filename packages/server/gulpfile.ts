@@ -1,7 +1,5 @@
-import { dest, src } from 'gulp'
-
-function copyEmailTemplates() {
-    return src(['src/enterprise/emails/*.hbs']).pipe(dest('dist/enterprise/emails'))
+// Gulpfile intentionally empty - no build tasks needed
+// Previously copied email templates, but email functionality has been removed
+export default function emptyTask(done: () => void) {
+    done()
 }
-
-exports.default = copyEmailTemplates

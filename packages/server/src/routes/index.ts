@@ -57,16 +57,15 @@ import validationRouter from './validation'
 import agentflowv2GeneratorRouter from './agentflowv2-generator'
 import textToSpeechRouter from './text-to-speech'
 
-import authRouter from '../enterprise/routes/auth'
-import auditRouter from '../enterprise/routes/audit'
-import userRouter from '../enterprise/routes/user.route'
-import organizationRouter from '../enterprise/routes/organization.route'
-import roleRouter from '../enterprise/routes/role.route'
-import organizationUserRoute from '../enterprise/routes/organization-user.route'
-import workspaceRouter from '../enterprise/routes/workspace.route'
-import workspaceUserRouter from '../enterprise/routes/workspace-user.route'
-import accountRouter from '../enterprise/routes/account.route'
-import loginMethodRouter from '../enterprise/routes/login-method.route'
+import authRouter from '../unblu/routes/auth'
+import auditRouter from '../unblu/routes/audit'
+import userRouter from '../unblu/routes/user.route'
+import organizationRouter from '../unblu/routes/organization.route'
+import roleRouter from '../unblu/routes/role.route'
+import organizationUserRoute from '../unblu/routes/organization-user.route'
+import workspaceRouter from '../unblu/routes/workspace.route'
+import workspaceUserRouter from '../unblu/routes/workspace-user.route'
+import accountRouter from '../unblu/routes/account.route'
 import { IdentityManager } from '../IdentityManager'
 
 const router = express.Router()
@@ -136,7 +135,6 @@ router.use('/organizationuser', organizationUserRoute)
 router.use('/workspace', workspaceRouter)
 router.use('/workspaceuser', workspaceUserRouter)
 router.use('/account', accountRouter)
-router.use('/loginmethod', loginMethodRouter)
 router.use('/logs', IdentityManager.checkFeatureByPlan('feat:logs'), logsRouter)
 router.use('/files', IdentityManager.checkFeatureByPlan('feat:files'), filesRouter)
 

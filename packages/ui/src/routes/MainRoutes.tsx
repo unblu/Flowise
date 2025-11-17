@@ -67,8 +67,6 @@ const RolesPage = Loadable(lazy(() => import('@/views/roles')))
 const LoginActivityPage = Loadable(lazy(() => import('@/views/auth/loginActivity')))
 const Workspaces = Loadable(lazy(() => import('@/views/workspace')))
 const WorkspaceDetails = Loadable(lazy(() => import('@/views/workspace/WorkspaceUsers')))
-const SSOConfig = Loadable(lazy(() => import('@/views/auth/ssoConfig')))
-const SSOSuccess = Loadable(lazy(() => import('@/views/auth/ssoSuccess')))
 
 // ==============================|| MAIN ROUTING ||============================== //
 
@@ -343,18 +341,6 @@ const MainRoutes = {
                     <WorkspaceDetails />
                 </RequireAuth>
             )
-        },
-        {
-            path: '/sso-config',
-            element: (
-                <RequireAuth permission={'sso:manage'} display={'feat:sso-config'}>
-                    <SSOConfig />
-                </RequireAuth>
-            )
-        },
-        {
-            path: '/sso-success',
-            element: <SSOSuccess />
         }
     ]
 }

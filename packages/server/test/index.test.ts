@@ -74,9 +74,9 @@ describe('Routes Test', () => {
         const appServer = getRunningExpressApp()
         const dataSource = appServer.AppDataSource
 
-        const { User } = await import('../src/enterprise/database/entities/user.entity')
-        const { Role, GeneralRole } = await import('../src/enterprise/database/entities/role.entity')
-        const { WorkspaceUser } = await import('../src/enterprise/database/entities/workspace-user.entity')
+        const { User } = await import('../src/unblu/database/entities/user.entity')
+        const { Role, GeneralRole } = await import('../src/unblu/database/entities/role.entity')
+        const { WorkspaceUser } = await import('../src/unblu/database/entities/workspace-user.entity')
 
         // Check user exists
         const user = await dataSource.getRepository(User).findOne({ where: { email: 'test@example.com' } })

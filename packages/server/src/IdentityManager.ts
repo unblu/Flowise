@@ -11,40 +11,26 @@
  */
 
 import axios from 'axios'
-import express, { Application, NextFunction, Request, Response } from 'express'
+import express, { NextFunction, Request, Response } from 'express'
 import * as fs from 'fs'
 import { StatusCodes } from 'http-status-codes'
 import jwt from 'jsonwebtoken'
 import path from 'path'
-import { LoginMethodStatus } from './enterprise/database/entities/login-method.entity'
-import { ErrorMessage, LoggedInUser } from './enterprise/Interface.Enterprise'
-import { Permissions } from './enterprise/rbac/Permissions'
-import { LoginMethodService } from './enterprise/services/login-method.service'
-import { OrganizationService } from './enterprise/services/organization.service'
-import Auth0SSO from './enterprise/sso/Auth0SSO'
-import AzureSSO from './enterprise/sso/AzureSSO'
-import GithubSSO from './enterprise/sso/GithubSSO'
-import GoogleSSO from './enterprise/sso/GoogleSSO'
-import SSOBase from './enterprise/sso/SSOBase'
+import { ErrorMessage, LoggedInUser } from './unblu/Interface.Enterprise'
+import { Permissions } from './unblu/rbac/Permissions'
 import { InternalFlowiseError } from './errors/internalFlowiseError'
 import { Platform, UserPlan } from './Interface'
 import { StripeManager } from './StripeManager'
 import { UsageCacheManager } from './UsageCacheManager'
 import { GeneralErrorMessage, LICENSE_QUOTAS } from './utils/constants'
-import { getRunningExpressApp } from './utils/getRunningExpressApp'
 import { ENTERPRISE_FEATURE_FLAGS } from './utils/quotaUsage'
 import Stripe from 'stripe'
-
-const allSSOProviders = ['azure', 'google', 'auth0', 'github']
 export class IdentityManager {
     private static instance: IdentityManager
     private stripeManager?: StripeManager
     licenseValid: boolean = false
     permissions: Permissions
-    ssoProviderName: string = ''
     currentInstancePlatform: Platform = Platform.OPEN_SOURCE
-    // create a map to store the sso provider name and the sso provider instance
-    ssoProviders: Map<string, SSOBase> = new Map()
 
     public static async getInstance(): Promise<IdentityManager> {
         if (!IdentityManager.instance) {
@@ -156,99 +142,6 @@ export class IdentityManager {
         }
     }
 
-    public initializeSSO = async (app: express.Application) => {
-        if (this.getPlatformType() === Platform.CLOUD || this.getPlatformType() === Platform.ENTERPRISE) {
-            const loginMethodService = new LoginMethodService()
-            let queryRunner
-            try {
-                queryRunner = getRunningExpressApp().AppDataSource.createQueryRunner()
-                await queryRunner.connect()
-                let organizationId = undefined
-                if (this.getPlatformType() === Platform.ENTERPRISE) {
-                    const organizationService = new OrganizationService()
-                    const organizations = await organizationService.readOrganization(queryRunner)
-                    if (organizations.length > 0) {
-                        organizationId = organizations[0].id
-                    } else {
-                        this.initializeEmptySSO(app)
-                        return
-                    }
-                }
-                const loginMethods = await loginMethodService.readLoginMethodByOrganizationId(organizationId, queryRunner)
-                if (loginMethods && loginMethods.length > 0) {
-                    for (let method of loginMethods) {
-                        if (method.status === LoginMethodStatus.ENABLE) {
-                            method.config = JSON.parse(await loginMethodService.decryptLoginMethodConfig(method.config))
-                            this.initializeSsoProvider(app, method.name, method.config)
-                        }
-                    }
-                }
-            } finally {
-                if (queryRunner) await queryRunner.release()
-            }
-        }
-        // iterate through the remaining providers and initialize them with configEnabled as false
-        this.initializeEmptySSO(app)
-    }
-
-    initializeEmptySSO(app: Application) {
-        allSSOProviders.map((providerName) => {
-            if (!this.ssoProviders.has(providerName)) {
-                this.initializeSsoProvider(app, providerName, undefined)
-            }
-        })
-    }
-
-    initializeSsoProvider(app: Application, providerName: string, providerConfig: any) {
-        if (this.ssoProviders.has(providerName)) {
-            const provider = this.ssoProviders.get(providerName)
-            if (provider) {
-                if (providerConfig && providerConfig.configEnabled === true) {
-                    provider.setSSOConfig(providerConfig)
-                    provider.initialize()
-                } else {
-                    // if false, disable the provider
-                    provider.setSSOConfig(undefined)
-                }
-            }
-        } else {
-            switch (providerName) {
-                case 'azure': {
-                    const azureSSO = new AzureSSO(app, providerConfig)
-                    azureSSO.initialize()
-                    this.ssoProviders.set(providerName, azureSSO)
-                    break
-                }
-                case 'google': {
-                    const googleSSO = new GoogleSSO(app, providerConfig)
-                    googleSSO.initialize()
-                    this.ssoProviders.set(providerName, googleSSO)
-                    break
-                }
-                case 'auth0': {
-                    const auth0SSO = new Auth0SSO(app, providerConfig)
-                    auth0SSO.initialize()
-                    this.ssoProviders.set(providerName, auth0SSO)
-                    break
-                }
-                case 'github': {
-                    const githubSSO = new GithubSSO(app, providerConfig)
-                    githubSSO.initialize()
-                    this.ssoProviders.set(providerName, githubSSO)
-                    break
-                }
-                default:
-                    throw new Error(`SSO Provider ${providerName} not found`)
-            }
-        }
-    }
-
-    async getRefreshToken(providerName: any, ssoRefreshToken: string) {
-        if (!this.ssoProviders.has(providerName)) {
-            throw new Error(`SSO Provider ${providerName} not found`)
-        }
-        return await (this.ssoProviders.get(providerName) as SSOBase).refreshToken(ssoRefreshToken)
-    }
 
     public async getProductIdFromSubscription(subscriptionId: string) {
         if (!subscriptionId) return ''
