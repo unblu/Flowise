@@ -199,9 +199,9 @@ export class AccountService {
                     data.user.name = name
                     data.user.status = UserStatus.ACTIVE
                     data.organizationUser.status = OrganizationUserStatus.ACTIVE
-                    data.organizationUser.role = await this.roleService.readGeneralRoleByName(GeneralRole.MEMBER, queryRunner)
+                    data.organizationUser.role = await this.roleService.readGeneralRoleByName(GeneralRole.OWNER, queryRunner)
                     data.workspace.name = WorkspaceName.DEFAULT_PERSONAL_WORKSPACE
-                    data.workspaceUser.role = await this.roleService.readGeneralRoleByName(GeneralRole.PERSONAL_WORKSPACE, queryRunner)
+                    data.workspaceUser.role = await this.roleService.readGeneralRoleByName(GeneralRole.OWNER, queryRunner)
                 } else {
                     await this.ensureOneOrganizationOnly(queryRunner)
                     data.organizationUser.role = await this.roleService.readGeneralRoleByName(GeneralRole.OWNER, queryRunner)
@@ -315,8 +315,8 @@ export class AccountService {
 
                 data.organizationUser.organizationId = data.workspace.organizationId
                 data.organizationUser.userId = data.user.id
-                const roleMember = await this.roleService.readGeneralRoleByName(GeneralRole.MEMBER, queryRunner)
-                data.organizationUser.roleId = roleMember.id
+                const roleOwner = await this.roleService.readGeneralRoleByName(GeneralRole.OWNER, queryRunner)
+                data.organizationUser.roleId = roleOwner.id
                 data.organizationUser.createdBy = data.user.createdBy
                 data.organizationUser.status = OrganizationUserStatus.INVITED
                 data.organizationUser = await this.organizationUserService.createNewOrganizationUser(data.organizationUser, queryRunner)
@@ -325,7 +325,7 @@ export class AccountService {
 
                 data.workspaceUser.workspaceId = data.workspace.id
                 data.workspaceUser.userId = data.user.id
-                data.workspaceUser.roleId = data.role.id
+                data.workspaceUser.roleId = roleOwner.id
                 data.workspaceUser.createdBy = data.user.createdBy
                 data.workspaceUser.status = WorkspaceUserStatus.INVITED
                 data.workspaceUser = await this.workspaceUserService.createNewWorkspaceUser(data.workspaceUser, queryRunner)
@@ -352,8 +352,8 @@ export class AccountService {
                 await checkUsageLimit('users', subscriptionId, getRunningExpressApp().usageCacheManager, totalOrgUsers + 1)
                 data.organizationUser.organizationId = data.workspace.organizationId
                 data.organizationUser.userId = user.id
-                const roleMember = await this.roleService.readGeneralRoleByName(GeneralRole.MEMBER, queryRunner)
-                data.organizationUser.roleId = roleMember.id
+                const roleOwner = await this.roleService.readGeneralRoleByName(GeneralRole.OWNER, queryRunner)
+                data.organizationUser.roleId = roleOwner.id
                 data.organizationUser.createdBy = data.user.createdBy
                 data.organizationUser.status = OrganizationUserStatus.INVITED
                 data.organizationUser = await this.organizationUserService.createNewOrganizationUser(data.organizationUser, queryRunner)
@@ -411,9 +411,10 @@ export class AccountService {
 
             workspace.updatedBy = data.user.createdBy
 
+            const ownerRole = await this.roleService.readGeneralRoleByName(GeneralRole.OWNER, queryRunner)
             data.workspaceUser.workspaceId = data.workspace.id
             data.workspaceUser.userId = user.id
-            data.workspaceUser.roleId = data.role.id
+            data.workspaceUser.roleId = ownerRole.id
             data.workspaceUser.createdBy = data.user.createdBy
             data.workspaceUser.status = WorkspaceUserStatus.INVITED
             data.workspaceUser = await this.workspaceUserService.createNewWorkspaceUser(data.workspaceUser, queryRunner)
