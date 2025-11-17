@@ -16,6 +16,7 @@ export const WHITELIST_URLS = [
     '/api/v1/auth/permissions',
     '/api/v1/auth/sso-success',
     '/api/v1/node-icon',
+    '/api/v1/components-credentials-icon',
     // Login method endpoints (required for login page to determine available login methods)
     '/api/v1/loginmethod',
     '/api/v1/loginmethod/default',
