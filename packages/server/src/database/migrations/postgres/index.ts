@@ -41,17 +41,17 @@ import { ModifyChatflowType1755066758601 } from './1755066758601-ModifyChatflowT
 import { AddTextToSpeechToChatFlow1759419194331 } from './1759419194331-AddTextToSpeechToChatFlow'
 import { AddChatFlowNameIndex1759424903973 } from './1759424903973-AddChatFlowNameIndex'
 
-import { AddAuthTables1720230151482 } from '../../../enterprise/database/migrations/postgres/1720230151482-AddAuthTables'
-import { AddWorkspace1720230151484 } from '../../../enterprise/database/migrations/postgres/1720230151484-AddWorkspace'
-import { AddWorkspaceShared1726654922034 } from '../../../enterprise/database/migrations/postgres/1726654922034-AddWorkspaceShared'
-import { AddWorkspaceIdToCustomTemplate1726655750383 } from '../../../enterprise/database/migrations/postgres/1726655750383-AddWorkspaceIdToCustomTemplate'
-import { AddOrganization1727798417345 } from '../../../enterprise/database/migrations/postgres/1727798417345-AddOrganization'
-import { LinkWorkspaceId1729130948686 } from '../../../enterprise/database/migrations/postgres/1729130948686-LinkWorkspaceId'
-import { LinkOrganizationId1729133111652 } from '../../../enterprise/database/migrations/postgres/1729133111652-LinkOrganizationId'
-import { AddSSOColumns1730519457880 } from '../../../enterprise/database/migrations/postgres/1730519457880-AddSSOColumns'
-import { AddPersonalWorkspace1734074497540 } from '../../../enterprise/database/migrations/postgres/1734074497540-AddPersonalWorkspace'
-import { RefactorEnterpriseDatabase1737076223692 } from '../../../enterprise/database/migrations/postgres/1737076223692-RefactorEnterpriseDatabase'
-import { ExecutionLinkWorkspaceId1746862866554 } from '../../../enterprise/database/migrations/postgres/1746862866554-ExecutionLinkWorkspaceId'
+import { AddAuthTables1720230151482 } from '../../../unblu/database/migrations/postgres/1720230151482-AddAuthTables'
+import { AddWorkspace1720230151484 } from '../../../unblu/database/migrations/postgres/1720230151484-AddWorkspace'
+import { AddWorkspaceShared1726654922034 } from '../../../unblu/database/migrations/postgres/1726654922034-AddWorkspaceShared'
+import { AddWorkspaceIdToCustomTemplate1726655750383 } from '../../../unblu/database/migrations/postgres/1726655750383-AddWorkspaceIdToCustomTemplate'
+import { AddOrganization1727798417345 } from '../../../unblu/database/migrations/postgres/1727798417345-AddOrganization'
+import { LinkWorkspaceId1729130948686 } from '../../../unblu/database/migrations/postgres/1729130948686-LinkWorkspaceId'
+import { LinkOrganizationId1729133111652 } from '../../../unblu/database/migrations/postgres/1729133111652-LinkOrganizationId'
+import { AddSSOColumns1730519457880 } from '../../../unblu/database/migrations/postgres/1730519457880-AddSSOColumns'
+import { AddPersonalWorkspace1734074497540 } from '../../../unblu/database/migrations/postgres/1734074497540-AddPersonalWorkspace'
+import { RefactorEnterpriseDatabase1737076223692 } from '../../../unblu/database/migrations/postgres/1737076223692-RefactorEnterpriseDatabase'
+import { ExecutionLinkWorkspaceId1746862866554 } from '../../../unblu/database/migrations/postgres/1746862866554-ExecutionLinkWorkspaceId'
 
 export const postgresMigrations = [
     Init1693891895163,

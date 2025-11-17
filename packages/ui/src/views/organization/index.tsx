@@ -34,7 +34,7 @@ import { IconCircleCheck, IconExclamationCircle } from '@tabler/icons-react'
 // ==============================|| Organization & Admin User Setup ||============================== //
 
 // IMPORTANT: when updating this schema, update the schema on the server as well
-// packages/server/src/enterprise/Interface.Enterprise.ts
+// packages/server/src/unblu/Interface.Enterprise.ts
 const OrgSetupSchema = z
     .object({
         username: z.string().min(1, 'Name is required'),

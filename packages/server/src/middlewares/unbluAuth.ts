@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 import { StatusCodes } from 'http-status-codes'
-import { LoggedInUser } from '../enterprise/Interface.Enterprise'
+import { LoggedInUser } from '../unblu/Interface.Enterprise'
 import logger from '../utils/logger'
 
 /**

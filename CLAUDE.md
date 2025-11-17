@@ -105,7 +105,7 @@ src/services/                   # Business logic layer
 src/database/entities/          # TypeORM entity definitions
 src/middlewares/                # Express middleware (auth, security)
 src/queue/                      # BullMQ job processing
-src/enterprise/                 # Enterprise features (RBAC, SSO, multi-tenancy)
+src/unblu/                      # Unblu integration features (RBAC, SSO, multi-tenancy)
 ```
 
 **Key Architectural Patterns:**
@@ -120,14 +120,14 @@ src/enterprise/                 # Enterprise features (RBAC, SSO, multi-tenancy)
 - MySQL/MariaDB
 
 **Authentication Methods (in order of precedence):**
-1. **JWT Cookie Auth** - Primary auth for UI sessions (enterprise/middleware/passport/)
+1. **JWT Cookie Auth** - Primary auth for UI sessions (unblu/middleware/passport/)
 2. **Unblu JWT Auth** - JWT-based identity propagation from Authorization header (middlewares/unbluAuth.ts)
    - Maps `accountId` from JWT to both `workspaceId` and `organizationId`
    - Requires `UNBLU_AUTH_ENABLED=true` and `UNBLU_JWT_SECRET` in .env
 3. **API Key Auth** - Fallback for programmatic access (utils/validateKey.ts)
 
 **Authorization:**
-- Role-Based Access Control (RBAC) in `enterprise/rbac/`
+- Role-Based Access Control (RBAC) in `unblu/rbac/`
 - 11 permission categories with 50+ granular permissions
 - Permission checks via `checkPermission()` middleware
 
@@ -273,7 +273,7 @@ VITE_PORT=8080               # Dev server port
 - All entities extend base columns (id, createdDate, updatedDate)
 - Use `@Column({ type: 'timestamp' })` for timestamp columns (inherits from DataSource config)
 - Workspace isolation: Add `workspaceId` column and filter in queries
-- Organization isolation: Add `organizationId` for enterprise features
+- Organization isolation: Add `organizationId` for multi-tenant features
 
 ## Branch Strategy
 
@@ -301,5 +301,5 @@ VITE_PORT=8080               # Dev server port
 - **ChatFlow Execution**: `packages/components/src/handler.ts`
 - **Node Definitions**: `packages/components/src/nodes/`
 - **Entity Definitions**: `packages/server/src/database/entities/`
-- **RBAC Permissions**: `packages/server/src/enterprise/rbac/permissions.constants.ts`
+- **RBAC Permissions**: `packages/server/src/unblu/rbac/permissions.constants.ts`
 - **Unblu Authentication**: `packages/server/src/middlewares/unbluAuth.ts`

@@ -1,7 +1,7 @@
-import Auth0SSO from '../enterprise/sso/Auth0SSO'
-import AzureSSO from '../enterprise/sso/AzureSSO'
-import GithubSSO from '../enterprise/sso/GithubSSO'
-import GoogleSSO from '../enterprise/sso/GoogleSSO'
+import Auth0SSO from '../unblu/sso/Auth0SSO'
+import AzureSSO from '../unblu/sso/AzureSSO'
+import GithubSSO from '../unblu/sso/GithubSSO'
+import GoogleSSO from '../unblu/sso/GoogleSSO'
 
 // Whitelist for endpoints that do not require JWT authentication
 // Most endpoints now require Unblu JWT or API Key authentication

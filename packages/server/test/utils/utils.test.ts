@@ -3,7 +3,7 @@ import { StatusCodes } from 'http-status-codes'
 import { sanitizeNullBytes, sanitizeUser } from '../../src/utils/sanitize.util'
 import { getPageAndLimitParams } from '../../src/utils/pagination'
 import { getAllowedCorsOrigins, getAllowedIframeOrigins } from '../../src/utils/XSS'
-import { User } from '../../src/enterprise/database/entities/user.entity'
+import { User } from '../../src/unblu/database/entities/user.entity'
 
 export function utilsTest() {
     describe('Utils', () => {

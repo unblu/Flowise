@@ -1,11 +1,11 @@
 import { DataSource } from 'typeorm'
-import { Organization } from '../../src/enterprise/database/entities/organization.entity'
-import { Workspace } from '../../src/enterprise/database/entities/workspace.entity'
-import { User } from '../../src/enterprise/database/entities/user.entity'
-import { Role, GeneralRole } from '../../src/enterprise/database/entities/role.entity'
-import { OrganizationUser } from '../../src/enterprise/database/entities/organization-user.entity'
-import { WorkspaceUser } from '../../src/enterprise/database/entities/workspace-user.entity'
-import { getHash } from '../../src/enterprise/utils/encryption.util'
+import { Organization } from '../../src/unblu/database/entities/organization.entity'
+import { Workspace } from '../../src/unblu/database/entities/workspace.entity'
+import { User } from '../../src/unblu/database/entities/user.entity'
+import { Role, GeneralRole } from '../../src/unblu/database/entities/role.entity'
+import { OrganizationUser } from '../../src/unblu/database/entities/organization-user.entity'
+import { WorkspaceUser } from '../../src/unblu/database/entities/workspace-user.entity'
+import { getHash } from '../../src/unblu/utils/encryption.util'
 import { TestFixture } from './fixtureManager'
 
 export interface BaseFixtureData {
