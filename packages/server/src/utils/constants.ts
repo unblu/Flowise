@@ -1,11 +1,6 @@
-import Auth0SSO from '../unblu/sso/Auth0SSO'
-import AzureSSO from '../unblu/sso/AzureSSO'
-import GithubSSO from '../unblu/sso/GithubSSO'
-import GoogleSSO from '../unblu/sso/GoogleSSO'
-
 // Whitelist for endpoints that do not require JWT authentication
 // Most endpoints now require Unblu JWT or API Key authentication
-// Only health checks, auth endpoints, and SSO flows remain whitelisted
+// Only health checks and auth endpoints remain whitelisted
 export const WHITELIST_URLS = [
     // Health check endpoints (for monitoring/load balancers)
     '/api/v1/ping',
@@ -14,12 +9,8 @@ export const WHITELIST_URLS = [
     '/api/v1/settings',
     '/api/v1/auth',
     '/api/v1/auth/permissions',
-    '/api/v1/auth/sso-success',
     '/api/v1/node-icon',
     '/api/v1/components-credentials-icon',
-    // Login method endpoints (required for login page to determine available login methods)
-    '/api/v1/loginmethod',
-    '/api/v1/loginmethod/default',
     // Account authentication endpoints (must be accessible for login/register flows)
     '/api/v1/account/register',
     '/api/v1/account/login',
@@ -28,20 +19,7 @@ export const WHITELIST_URLS = [
     '/api/v1/account/resend-verification',
     '/api/v1/account/forgot-password',
     '/api/v1/account/reset-password',
-    '/api/v1/account/basic-auth',
-    // SSO authentication endpoints (must be accessible for login flows)
-    AzureSSO.LOGIN_URI,
-    AzureSSO.LOGOUT_URI,
-    AzureSSO.CALLBACK_URI,
-    GoogleSSO.LOGIN_URI,
-    GoogleSSO.LOGOUT_URI,
-    GoogleSSO.CALLBACK_URI,
-    Auth0SSO.LOGIN_URI,
-    Auth0SSO.LOGOUT_URI,
-    Auth0SSO.CALLBACK_URI,
-    GithubSSO.LOGIN_URI,
-    GithubSSO.LOGOUT_URI,
-    GithubSSO.CALLBACK_URI
+    '/api/v1/account/basic-auth'
 ]
 
 export const enum GeneralErrorMessage {

@@ -594,7 +594,7 @@ export class AccountService {
                 user.email,
                 LoginActivityCode.LOGOUT_SUCCESS,
                 'Logout Success',
-                user.ssoToken ? 'SSO' : 'Email/Password'
+                'Email/Password'
             )
         }
     }

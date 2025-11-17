@@ -66,7 +66,6 @@ import organizationUserRoute from '../unblu/routes/organization-user.route'
 import workspaceRouter from '../unblu/routes/workspace.route'
 import workspaceUserRouter from '../unblu/routes/workspace-user.route'
 import accountRouter from '../unblu/routes/account.route'
-import loginMethodRouter from '../unblu/routes/login-method.route'
 import { IdentityManager } from '../IdentityManager'
 
 const router = express.Router()
@@ -136,7 +135,6 @@ router.use('/organizationuser', organizationUserRoute)
 router.use('/workspace', workspaceRouter)
 router.use('/workspaceuser', workspaceUserRouter)
 router.use('/account', accountRouter)
-router.use('/loginmethod', loginMethodRouter)
 router.use('/logs', IdentityManager.checkFeatureByPlan('feat:logs'), logsRouter)
 router.use('/files', IdentityManager.checkFeatureByPlan('feat:files'), filesRouter)
 

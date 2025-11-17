@@ -24,7 +24,6 @@ import { Role } from '../../unblu/database/entities/role.entity'
 import { OrganizationUser } from '../../unblu/database/entities/organization-user.entity'
 import { Workspace } from '../../unblu/database/entities/workspace.entity'
 import { WorkspaceUser } from '../../unblu/database/entities/workspace-user.entity'
-import { LoginMethod } from '../../unblu/database/entities/login-method.entity'
 
 export const entities = {
     ChatFlow,
@@ -54,6 +53,5 @@ export const entities = {
     Role,
     OrganizationUser,
     Workspace,
-    WorkspaceUser,
-    LoginMethod
+    WorkspaceUser
 }

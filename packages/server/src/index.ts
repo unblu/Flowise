@@ -301,10 +301,6 @@ export class App {
             }
         })
 
-        // this is for SSO and must be after the JWT cookie middleware
-        if (this.identityManager) {
-            await this.identityManager.initializeSSO(this.app)
-        }
 
         if (process.env.ENABLE_METRICS === 'true') {
             switch (process.env.METRICS_PROVIDER) {

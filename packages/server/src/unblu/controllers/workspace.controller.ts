@@ -130,7 +130,7 @@ export class WorkspaceController {
                 activeWorkspace: workspace.name,
                 assignedWorkspaces,
                 isApiKeyValidated: true,
-                isSSO: req.user.ssoProvider ? true : false,
+                isSSO: false,
                 permissions: [...JSON.parse(role.permissions)],
                 features,
                 role: role.name,

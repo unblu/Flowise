@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 // material-ui
-import { Stack, useTheme, Typography, Box, Alert, Button, Divider, Icon } from '@mui/material'
+import { Stack, useTheme, Typography, Box, Alert, Button } from '@mui/material'
 import { IconExclamationCircle } from '@tabler/icons-react'
 import { LoadingButton } from '@mui/lab'
 
@@ -18,8 +18,6 @@ import { useConfig } from '@/store/context/ConfigContext'
 // API
 import authApi from '@/api/auth'
 import accountApi from '@/api/account.api'
-import loginMethodApi from '@/api/loginmethod'
-import ssoApi from '@/api/sso'
 
 // utils
 import useNotifier from '@/utils/useNotifier'
@@ -27,12 +25,6 @@ import useNotifier from '@/utils/useNotifier'
 // store
 import { loginSuccess, logoutSuccess } from '@/store/reducers/authSlice'
 import { store } from '@/store'
-
-// icons
-import AzureSSOLoginIcon from '@/assets/images/microsoft-azure.svg'
-import GoogleSSOLoginIcon from '@/assets/images/google.svg'
-import Auth0SSOLoginIcon from '@/assets/images/auth0.svg'
-import GithubSSOLoginIcon from '@/assets/images/github.svg'
 
 // ==============================|| SignInPage ||============================== //
 
@@ -56,15 +48,12 @@ const SignInPage = () => {
     }
     const [usernameVal, setUsernameVal] = useState('')
     const [passwordVal, setPasswordVal] = useState('')
-    const [configuredSsoProviders, setConfiguredSsoProviders] = useState([])
     const [authError, setAuthError] = useState(undefined)
     const [loading, setLoading] = useState(false)
     const [showResendButton, setShowResendButton] = useState(false)
     const [successMessage, setSuccessMessage] = useState('')
 
     const loginApi = useApi(authApi.login)
-    const ssoLoginApi = useApi(ssoApi.ssoLogin)
-    const getDefaultProvidersApi = useApi(loginMethodApi.getDefaultLoginMethods)
     const navigate = useNavigate()
     const location = useLocation()
     const resendVerificationApi = useApi(accountApi.resendVerificationEmail)
@@ -92,9 +81,6 @@ const SignInPage = () => {
 
     useEffect(() => {
         store.dispatch(logoutSuccess())
-        if (!isOpenSource) {
-            getDefaultProvidersApi.request()
-        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
@@ -119,33 +105,6 @@ const SignInPage = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loginApi.data])
 
-    useEffect(() => {
-        if (ssoLoginApi.data) {
-            store.dispatch(loginSuccess(ssoLoginApi.data))
-            navigate(location.state?.path || '/chatflows')
-        }
-
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ssoLoginApi.data])
-
-    useEffect(() => {
-        if (ssoLoginApi.error) {
-            if (ssoLoginApi.error?.response?.status === 401 && ssoLoginApi.error?.response?.data.redirectUrl) {
-                window.location.href = ssoLoginApi.error.response.data.redirectUrl
-            } else {
-                setAuthError(ssoLoginApi.error.message)
-            }
-        }
-    }, [ssoLoginApi.error])
-
-    useEffect(() => {
-        if (getDefaultProvidersApi.data && getDefaultProvidersApi.data.providers) {
-            //data is an array of objects, store only the provider attribute
-            setConfiguredSsoProviders(getDefaultProvidersApi.data.providers.map((provider) => provider))
-        }
-
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [getDefaultProvidersApi.data])
 
     useEffect(() => {
         if (authError === 'User Email Unverified') {
@@ -154,10 +113,6 @@ const SignInPage = () => {
             setShowResendButton(false)
         }
     }, [authError])
-
-    const signInWithSSO = (ssoProvider) => {
-        window.location.href = `/api/v1/${ssoProvider}/login`
-    }
 
     const handleResendVerification = async () => {
         try {
@@ -250,84 +205,6 @@ const SignInPage = () => {
                             >
                                 Login
                             </LoadingButton>
-                            {configuredSsoProviders && configuredSsoProviders.length > 0 && <Divider sx={{ width: '100%' }}>OR</Divider>}
-                            {configuredSsoProviders &&
-                                configuredSsoProviders.map(
-                                    (ssoProvider) =>
-                                        //https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps
-                                        ssoProvider === 'azure' && (
-                                            <Button
-                                                key={ssoProvider}
-                                                variant='outlined'
-                                                style={{ borderRadius: 12, height: 45, marginRight: 5, lineHeight: 0 }}
-                                                onClick={() => signInWithSSO(ssoProvider)}
-                                                startIcon={
-                                                    <Icon>
-                                                        <img src={AzureSSOLoginIcon} alt={'MicrosoftSSO'} width={20} height={20} />
-                                                    </Icon>
-                                                }
-                                            >
-                                                Sign In With Microsoft
-                                            </Button>
-                                        )
-                                )}
-                            {configuredSsoProviders &&
-                                configuredSsoProviders.map(
-                                    (ssoProvider) =>
-                                        ssoProvider === 'google' && (
-                                            <Button
-                                                key={ssoProvider}
-                                                variant='outlined'
-                                                style={{ borderRadius: 12, height: 45, marginRight: 5, lineHeight: 0 }}
-                                                onClick={() => signInWithSSO(ssoProvider)}
-                                                startIcon={
-                                                    <Icon>
-                                                        <img src={GoogleSSOLoginIcon} alt={'GoogleSSO'} width={20} height={20} />
-                                                    </Icon>
-                                                }
-                                            >
-                                                Sign In With Google
-                                            </Button>
-                                        )
-                                )}
-                            {configuredSsoProviders &&
-                                configuredSsoProviders.map(
-                                    (ssoProvider) =>
-                                        ssoProvider === 'auth0' && (
-                                            <Button
-                                                key={ssoProvider}
-                                                variant='outlined'
-                                                style={{ borderRadius: 12, height: 45, marginRight: 5, lineHeight: 0 }}
-                                                onClick={() => signInWithSSO(ssoProvider)}
-                                                startIcon={
-                                                    <Icon>
-                                                        <img src={Auth0SSOLoginIcon} alt={'Auth0SSO'} width={20} height={20} />
-                                                    </Icon>
-                                                }
-                                            >
-                                                Sign In With Auth0 by Okta
-                                            </Button>
-                                        )
-                                )}
-                            {configuredSsoProviders &&
-                                configuredSsoProviders.map(
-                                    (ssoProvider) =>
-                                        ssoProvider === 'github' && (
-                                            <Button
-                                                key={ssoProvider}
-                                                variant='outlined'
-                                                style={{ borderRadius: 12, height: 45, marginRight: 5, lineHeight: 0 }}
-                                                onClick={() => signInWithSSO(ssoProvider)}
-                                                startIcon={
-                                                    <Icon>
-                                                        <img src={GithubSSOLoginIcon} alt={'GithubSSO'} width={20} height={20} />
-                                                    </Icon>
-                                                }
-                                            >
-                                                Sign In With Github
-                                            </Button>
-                                        )
-                                )}
                         </Stack>
                     </form>
                 </Stack>

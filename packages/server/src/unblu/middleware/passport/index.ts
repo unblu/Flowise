@@ -231,32 +231,11 @@ export const initializeJwtCookieMiddleware = async (app: express.Application, id
             if (err || !payload) return res.status(401).json({ message: ErrorMessage.REFRESH_TOKEN_EXPIRED })
             // @ts-ignore
             const loggedInUser = req.user as LoggedInUser
-            let isSSO = false
-            let newTokenResponse: any = {}
-            if (loggedInUser && loggedInUser.ssoRefreshToken) {
-                try {
-                    newTokenResponse = await identityManager.getRefreshToken(loggedInUser.ssoProvider, loggedInUser.ssoRefreshToken)
-                    if (newTokenResponse.error) {
-                        return res.status(401).json({ message: ErrorMessage.REFRESH_TOKEN_EXPIRED })
-                    }
-                    isSSO = true
-                } catch (error) {
-                    return res.status(401).json({ message: ErrorMessage.REFRESH_TOKEN_EXPIRED })
-                }
-            }
             const meta = decryptToken(payload.meta)
             if (!meta) {
                 return res.status(401).json({ message: ErrorMessage.REFRESH_TOKEN_EXPIRED })
             }
-            if (isSSO) {
-                loggedInUser.ssoToken = newTokenResponse.access_token
-                if (newTokenResponse.refresh_token) {
-                    loggedInUser.ssoRefreshToken = newTokenResponse.refresh_token
-                }
-                return setTokenOrCookies(res, loggedInUser, false, req, false, true)
-            } else {
-                return setTokenOrCookies(res, loggedInUser, false, req)
-            }
+            return setTokenOrCookies(res, loggedInUser, false, req)
         })
     })
 
@@ -289,14 +268,7 @@ export const initializeJwtCookieMiddleware = async (app: express.Application, id
     })
 }
 
-export const setTokenOrCookies = (
-    res: Response,
-    user: any,
-    regenerateRefreshToken: boolean,
-    req?: Request,
-    redirect?: boolean,
-    isSSO?: boolean
-) => {
+export const setTokenOrCookies = (res: Response, user: any, regenerateRefreshToken: boolean, req?: Request) => {
     const token = generateJwtAuthToken(user)
     let refreshToken: string = ''
     if (regenerateRefreshToken) {
@@ -305,84 +277,32 @@ export const setTokenOrCookies = (
         refreshToken = req?.cookies?.refreshToken
     }
     const returnUser = generateSafeCopy(user)
-    returnUser.isSSO = !isSSO ? false : isSSO
+    returnUser.isSSO = false
 
-    if (redirect) {
-        // 1. Generate a random token
-        const ssoToken = uuidv4()
-
-        // 2. Store returnUser in your session store, keyed by ssoToken, with a short expiry
-        storeSSOUserPayload(ssoToken, returnUser)
-        // 3. Redirect with token only
-        const dashboardUrl = `/sso-success?token=${ssoToken}`
-
-        // Return the token as a cookie in our response.
-        let resWithCookies = res
-            .cookie('token', token, {
-                httpOnly: true,
-                secure: secureCookie,
-                sameSite: 'lax'
-            })
-            .cookie('refreshToken', refreshToken, {
-                httpOnly: true,
-                secure: secureCookie,
-                sameSite: 'lax'
-            })
-        resWithCookies.redirect(dashboardUrl)
-    } else {
-        // Return the token as a cookie in our response.
-        res.cookie('token', token, {
+    // Return the token as a cookie in our response.
+    res.cookie('token', token, {
+        httpOnly: true,
+        secure: secureCookie,
+        sameSite: 'lax'
+    })
+        .cookie('refreshToken', refreshToken, {
             httpOnly: true,
             secure: secureCookie,
             sameSite: 'lax'
         })
-            .cookie('refreshToken', refreshToken, {
-                httpOnly: true,
-                secure: secureCookie,
-                sameSite: 'lax'
-            })
-            .type('json')
-            .send({ ...returnUser })
-    }
+        .type('json')
+        .send({ ...returnUser })
 }
 
 export const generateJwtAuthToken = (user: any) => {
-    let expiryInMinutes = -1
-    if (user?.ssoToken) {
-        const jwtHeader = jwt.decode(user.ssoToken, { complete: true })
-        if (jwtHeader) {
-            const utcSeconds = (jwtHeader.payload as any).exp
-            let d = new Date(0) // The 0 there is the key, which sets the date to the epoch
-            d.setUTCSeconds(utcSeconds)
-            // get the minutes difference from current time
-            expiryInMinutes = Math.abs(d.getTime() - new Date().getTime()) / 60000
-        }
-    }
-    if (expiryInMinutes === -1) {
-        expiryInMinutes = process.env.JWT_TOKEN_EXPIRY_IN_MINUTES ? parseInt(process.env.JWT_TOKEN_EXPIRY_IN_MINUTES) : 60
-    }
+    const expiryInMinutes = process.env.JWT_TOKEN_EXPIRY_IN_MINUTES ? parseInt(process.env.JWT_TOKEN_EXPIRY_IN_MINUTES) : 60
     return _generateJwtToken(user, expiryInMinutes, jwtAuthTokenSecret)
 }
 
 export const generateJwtRefreshToken = (user: any) => {
-    let expiryInMinutes = -1
-    if (user.ssoRefreshToken) {
-        const jwtHeader = jwt.decode(user.ssoRefreshToken, { complete: false })
-        if (jwtHeader && typeof jwtHeader !== 'string') {
-            const utcSeconds = (jwtHeader as JwtPayload).exp
-            if (utcSeconds) {
-                let d = new Date(0) // The 0 there is the key, which sets the date to the epoch
-                d.setUTCSeconds(utcSeconds)
-                // get the minutes difference from current time
-                expiryInMinutes = Math.abs(d.getTime() - new Date().getTime()) / 60000
-            }
-        }
-    }
-    if (expiryInMinutes === -1) {
-        expiryInMinutes = process.env.JWT_REFRESH_TOKEN_EXPIRY_IN_MINUTES
-            ? parseInt(process.env.JWT_REFRESH_TOKEN_EXPIRY_IN_MINUTES)
-            : 129600 // 90 days
-    }
+    const expiryInMinutes = process.env.JWT_REFRESH_TOKEN_EXPIRY_IN_MINUTES
+        ? parseInt(process.env.JWT_REFRESH_TOKEN_EXPIRY_IN_MINUTES)
+        : 129600 // 90 days
     return _generateJwtToken(user, expiryInMinutes, jwtRefreshSecret)
 }
 

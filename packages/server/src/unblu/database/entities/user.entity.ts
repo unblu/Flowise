@@ -1,5 +1,4 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm'
-import { LoginMethod } from './login-method.entity'
 import { OrganizationUser } from './organization-user.entity'
 import { Organization } from './organization.entity'
 import { Role } from './role.entity'
@@ -83,10 +82,4 @@ export class User {
 
     @OneToMany(() => WorkspaceUser, (workspaceUser) => workspaceUser.updatedByUser)
     updatedByWorkspaceUser?: WorkspaceUser[]
-
-    @OneToMany(() => LoginMethod, (loginMethod) => loginMethod.createdByUser)
-    createdByLoginMethod?: LoginMethod[]
-
-    @OneToMany(() => LoginMethod, (loginMethod) => loginMethod.updatedByUser)
-    updatedByLoginMethod?: LoginMethod[]
 }

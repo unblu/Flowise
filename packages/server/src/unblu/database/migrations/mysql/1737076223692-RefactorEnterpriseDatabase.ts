@@ -1,6 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm'
 import { decrypt, encrypt } from '../../../utils/encryption.util'
-import { LoginMethodStatus } from '../../entities/login-method.entity'
 import { OrganizationUserStatus } from '../../entities/organization-user.entity'
 import { OrganizationName } from '../../entities/organization.entity'
 import { GeneralRole } from '../../entities/role.entity'
@@ -68,7 +67,7 @@ export class RefactorEnterpriseDatabase1737076223692 implements MigrationInterfa
                     \`organizationId\` varchar(36) null,
                     \`name\` varchar(100) not null,
                     \`config\` text not null,
-                    \`status\` varchar(20) default '${LoginMethodStatus.ENABLE}'  not null,
+                    \`status\` varchar(20) default '${'enable'}'  not null,
                     \`createdDate\` timestamp default now() not null,
                     \`updatedDate\` timestamp default now() not null,
                     \`createdBy\` varchar(36) null,
@@ -353,10 +352,10 @@ export class RefactorEnterpriseDatabase1737076223692 implements MigrationInterfa
                 clientID: config.clientID === '' || config.clientID === undefined ? undefined : config.clientID,
                 clientSecret: config.clientSecret === '' || config.clientSecret === undefined ? undefined : config.clientSecret
             }
-            const status = config.configEnabled === true ? LoginMethodStatus.ENABLE : LoginMethodStatus.DISABLE
+            const status = config.configEnabled === true ? 'enable' : 'disable'
 
             const allUndefined = Object.values(newConfigFormat).every((value) => value === undefined)
-            if (allUndefined && status === LoginMethodStatus.DISABLE) continue
+            if (allUndefined && status === 'disable') continue
             const encryptData = await encrypt(JSON.stringify(newConfigFormat))
 
             await queryRunner.query(`

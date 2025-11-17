@@ -76,9 +76,6 @@ export type LoggedInUser = {
     isApiKeyValidated: boolean
     permissions?: string[]
     features?: Record<string, string>
-    ssoRefreshToken?: string
-    ssoToken?: string
-    ssoProvider?: string
 }
 
 export enum ErrorMessage {
