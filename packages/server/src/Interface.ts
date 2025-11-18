@@ -411,6 +411,7 @@ export interface IExecuteFlowParams extends IPredictionQueueAppServer {
     parentExecutionId?: string
     iterationContext?: ICommonObject
     isTool?: boolean
+    authHeaders?: Record<string, string>
 }
 
 export interface INodeOverrides {

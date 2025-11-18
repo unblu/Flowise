@@ -139,6 +139,7 @@ interface IExecuteNodeParams {
     workspaceId: string
     subscriptionId: string
     productId: string
+    authHeaders?: Record<string, string>
 }
 
 interface IExecuteAgentFlowParams extends Omit<IExecuteFlowParams, 'incomingInput'> {
@@ -998,7 +999,8 @@ const executeNode = async ({
     orgId,
     workspaceId,
     subscriptionId,
-    productId
+    productId,
+    authHeaders
 }: IExecuteNodeParams): Promise<{
     result: any
     shouldStop?: boolean
@@ -1145,7 +1147,9 @@ const executeNode = async ({
             parentTraceIds,
             humanInputAction,
             iterationContext,
-            evaluationRunId
+            evaluationRunId,
+            authHeaders,
+            isInternal
         }
 
         // Execute node
@@ -1453,7 +1457,8 @@ export const executeAgentFlow = async ({
     orgId,
     workspaceId,
     subscriptionId,
-    productId
+    productId,
+    authHeaders
 }: IExecuteAgentFlowParams) => {
     logger.debug('\n🚀 Starting flow execution')
 
@@ -1922,7 +1927,8 @@ export const executeAgentFlow = async ({
                 orgId,
                 workspaceId,
                 subscriptionId,
-                productId
+                productId,
+                authHeaders
             })
 
             if (executionResult.agentFlowExecutedData) {

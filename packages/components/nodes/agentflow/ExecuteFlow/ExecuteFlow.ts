@@ -163,6 +163,7 @@ class ExecuteFlow_Agentflow implements INode {
         const flowInput = nodeData.inputs?.executeFlowInput as string
         const returnResponseAs = nodeData.inputs?.executeFlowReturnResponseAs as string
         const _executeFlowUpdateState = nodeData.inputs?.executeFlowUpdateState
+        const isInternal = options.isInternal as boolean
 
         let overrideConfig = nodeData.inputs?.executeFlowOverrideConfig
         if (typeof overrideConfig === 'string' && overrideConfig.startsWith('{') && overrideConfig.endsWith('}')) {
@@ -188,9 +189,33 @@ class ExecuteFlow_Agentflow implements INode {
                 'Content-Type': 'application/json',
                 'flowise-tool': 'true'
             }
-            if (chatflowApiKey) headers = { ...headers, Authorization: `Bearer ${chatflowApiKey}` }
 
-            const finalUrl = `${baseURL}/api/v1/prediction/${selectedFlowId}`
+            // Pass through authentication headers from parent flow if available
+            const authHeaders = options.authHeaders as Record<string, string> | undefined
+            if (authHeaders) {
+                // Forward authorization header from parent request
+                if (authHeaders['Authorization']) {
+                    headers['Authorization'] = authHeaders['Authorization']
+                }
+                // Forward x-request-from header to maintain internal request context
+                if (authHeaders['x-request-from']) {
+                    headers['x-request-from'] = authHeaders['x-request-from']
+                }
+                // Forward cookie header to maintain session for internal requests
+                if (authHeaders['Cookie']) {
+                    headers['Cookie'] = authHeaders['Cookie']
+                }
+            }
+
+            // Override with credential API key if explicitly provided
+            if (chatflowApiKey) {
+                headers['Authorization'] = `Bearer ${chatflowApiKey}`
+            }
+
+            // Use internal-prediction route if the parent flow is internal (e.g., called from UI)
+            // This bypasses API key authentication and uses session-based auth instead
+            const route = isInternal ? 'internal-prediction' : 'prediction'
+            const finalUrl = `${baseURL}/api/v1/${route}/${selectedFlowId}`
             const requestConfig: AxiosRequestConfig = {
                 method: 'POST',
                 url: finalUrl,
