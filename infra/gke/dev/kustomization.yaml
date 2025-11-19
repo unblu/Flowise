@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - flowise.yaml
+  - secrets.yaml
+
+replicas:
+  - name: flowise-api
+    count: 1
+  - name: flowise-worker
+    count: 2
+
+namespace: flowise

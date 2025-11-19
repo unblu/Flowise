@@ -17,7 +17,8 @@
   when: manual
   extends: .docker_build
   needs:
-    - test:vitest
+    - job: "test vitest"
+      artifacts: true
   script:
     - cd $DOCKER_BUILD_DIR
     - IMAGE_NAME="$CI_REGISTRY_IMAGE/${COMPONENT}/$IMAGE_TAG" bash "build-${COMPONENT}.sh"

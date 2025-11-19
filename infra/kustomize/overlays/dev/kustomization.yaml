@@ -1,0 +1,111 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: flowise
+
+configMapGenerator:
+  - name: workload-identity-config
+    behavior: create
+
+resources:
+  - ../../../gke/dev/flowise
+  - ../../base
+
+images:
+  - name: flowiseai/flowise
+    newName: flowiseai/flowise
+  - name: flowiseai/flowise-worker
+    newName: flowiseai/flowise-worker
+
+replicas:
+  - name: flowise-api
+    count: 1
+  - name: flowise-worker
+    count: 2
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: workload-identity-config
+      fieldPath: data.project_id
+    targets:
+      - select:
+          kind: ServiceAccount
+          name: flowise-api
+        fieldPaths:
+          - metadata.annotations.[iam.gke.io/gcp-service-account]
+        options:
+          delimiter: '@'
+          index: 1
+      - select:
+          kind: ServiceAccount
+          name: flowise-worker
+        fieldPaths:
+          - metadata.annotations.[iam.gke.io/gcp-service-account]
+        options:
+          delimiter: '@'
+          index: 1
+
+patches:
+  - target:
+      kind: Ingress
+      name: flowise-ingress
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
+        value: "redirect-https@file"
+      - op: replace
+        path: /spec/rules/0/host
+        value: "flowise.dev.unblu-test.com"
+  - target:
+      kind: Secret
+      name: flowise-secrets
+    patch: |-
+      - op: replace
+        path: /stringData/DATABASE_PASSWORD
+        value: "Unblu@123"
+      - op: replace
+        path: /stringData/FLOWISE_SECRETKEY_OVERWRITE
+        value: "mySecretKey123"
+      - op: replace
+        path: /stringData/JWT_AUTH_TOKEN_SECRET
+        value: "jwtSecret123"
+      - op: replace
+        path: /stringData/JWT_REFRESH_TOKEN_SECRET
+        value: "jwtRefreshSecret123"
+      - op: replace
+        path: /stringData/EXPRESS_SESSION_SECRET
+        value: "sessionSecret123"
+  - target:
+      kind: ConfigMap
+      name: flowise-config
+    patch: |-
+      - op: replace
+        path: /data/DATABASE_HOST
+        value: "10.43.192.20"
+      - op: replace
+        path: /data/DATABASE_USER
+        value: "postgres"
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: flowise-api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: "2Gi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: "500m"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: "3Gi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: "1000m"
+
+labels:
+  - pairs:
+      environment: dev
+      tier: development

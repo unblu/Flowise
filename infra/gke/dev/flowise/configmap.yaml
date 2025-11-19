@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flowise-config
+data:
+  PORT: "3000"
+  WORKER_PORT: "5566"
+  DATABASE_TYPE: "postgres"
+  DATABASE_HOST: ""
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: "flowise"
+  DATABASE_USER: "flowise"
+  MODE: "queue"
+  QUEUE_NAME: "flowise-queue"
+  REDIS_URL: "redis://redis-service:6379"
+  GOOGLE_CLOUD_STORAGE_BUCKET_NAME: "flowise-dev-env-data"
+  GOOGLE_CLOUD_STORAGE_PROJ_ID: "unblu-dev-environments"
+  GOOGLE_CLOUD_UNIFORM_BUCKET_ACCESS: "true"
+
