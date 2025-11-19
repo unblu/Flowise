@@ -26,10 +26,10 @@ class FinishDialog_Agentflow implements INode {
         this.hideOutput = true
         this.inputs = [
             {
-                label: 'Result Code',
-                name: 'resultCode',
+                label: 'Reason',
+                name: 'reason',
                 type: 'options',
-                description: 'The result code to return to Unblu when finishing the conversation',
+                description: 'The reason to finish the bot dialog',
                 options: [
                     {
                         label: 'Hand Off',
