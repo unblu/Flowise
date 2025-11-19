@@ -117,7 +117,7 @@ interface IExecuteNodeParams {
     telemetry: Telemetry
     componentNodes: IComponentNodes
     cachePool: CachePool
-    sseStreamer: IServerSideEventStreamer
+    sseStreamer?: IServerSideEventStreamer
     baseURL: string
     overrideConfig?: ICommonObject
     apiOverrideStatus?: boolean
@@ -1214,7 +1214,7 @@ const executeNode = async ({
                             usageCacheManager,
                             telemetry,
                             cachePool,
-                            sseStreamer,
+                            sseStreamer: sseStreamer as any,
                             baseURL,
                             isInternal,
                             uploadedFilesContent,
@@ -1395,6 +1395,71 @@ const executeNode = async ({
             return { result: results, shouldStop: true, agentFlowExecutedData, humanInput: updatedHumanInput }
         }
 
+        // Stop going through the current route if the node is an executeFlow node and the sub-workflow is waiting for human input
+        if (reactFlowNode.data.name === 'executeFlowAgentflow' && results?.output?.isWaitingForHumanInput) {
+            // Use the humanInputAction from the sub-workflow if available
+            let humanInputAction = results.output.humanInputAction
+
+            if (!humanInputAction) {
+                humanInputAction = {
+                    id: uuidv4(),
+                    mapping: {
+                        approve: 'Proceed',
+                        reject: 'Reject'
+                    },
+                    elements: [
+                        { type: 'agentflowv2-approve-button', label: 'Proceed' },
+                        { type: 'agentflowv2-reject-button', label: 'Reject' }
+                    ],
+                    data: {
+                        nodeId,
+                        nodeLabel: reactFlowNode.data.label,
+                        input: results.input
+                    }
+                } as any
+            } else {
+                // Update the humanInputAction to point to this ExecuteFlow node instead of the sub-workflow node
+                // This ensures that on resume, we restart from the ExecuteFlow node, not the sub-workflow node
+                humanInputAction = {
+                    ...humanInputAction,
+                    data: {
+                        ...humanInputAction.data,
+                        nodeId,  // Use ExecuteFlow node ID, not the sub-workflow's humanInput node ID
+                        nodeLabel: reactFlowNode.data.label,
+                        subflowHumanInputNodeId: humanInputAction.data.nodeId,  // Store original sub-workflow node ID for reference
+                        subflowHumanInputNodeLabel: humanInputAction.data.nodeLabel
+                    }
+                }
+            }
+
+            const newWorkflowExecutedData: IAgentflowExecutedData = {
+                nodeId,
+                nodeLabel: reactFlowNode.data.label,
+                data: {
+                    ...results,
+                    output: {
+                        ...results.output,
+                        humanInputAction
+                    }
+                },
+                previousNodeIds: reversedGraph[nodeId] || [],
+                status: 'STOPPED'
+            }
+            agentFlowExecutedData.push(newWorkflowExecutedData)
+
+            sseStreamer?.streamNextAgentFlowEvent(chatId, {
+                nodeId,
+                nodeLabel: reactFlowNode.data.label,
+                status: 'STOPPED'
+            })
+            sseStreamer?.streamAgentFlowExecutedDataEvent(chatId, agentFlowExecutedData)
+            sseStreamer?.streamAgentFlowEvent(chatId, 'STOPPED')
+
+            sseStreamer?.streamActionEvent(chatId, humanInputAction)
+
+            return { result: results, shouldStop: true, agentFlowExecutedData, humanInput: updatedHumanInput }
+        }
+
         return { result: results, agentFlowExecutedData, humanInput: updatedHumanInput }
     } catch (error) {
         logger.error(`[server]: Error executing node ${nodeId}: ${getErrorMessage(error)}`)
@@ -1496,8 +1561,11 @@ export const executeAgentFlow = async ({
     if (!startInputType && !isRecursive) {
         throw new Error('Start input type not found')
     }
-    // @ts-ignore
-    if (isTool) sseStreamer = undefined // If the request is from ChatflowTool, don't stream the response
+    // @ts-ignore - sseStreamer can be undefined when called as a tool
+    if (isTool) {
+        // @ts-ignore
+        sseStreamer = undefined // If the request is from ChatflowTool, don't stream the response
+    }
 
     /*** Get API Config ***/
     const { nodeOverrides, variableOverrides, apiOverrideStatus } = getAPIOverrideConfig(chatflow)
@@ -2090,7 +2158,9 @@ export const executeAgentFlow = async ({
         await analyticHandlers.onChainEnd(parentTraceIds, content, true)
     }
 
-    if (isRecursive) {
+    // Don't save chat messages for recursive calls or when called as a tool/sub-workflow
+    // This prevents duplicate messages when a parent workflow calls a sub-workflow
+    if (isRecursive || isTool) {
         return {
             agentFlowExecutedData,
             agentflowRuntime,
@@ -2185,8 +2255,6 @@ export const executeAgentFlow = async ({
         apiMessage.action = JSON.stringify(lastNodeOutput.humanInputAction)
 
     const chatMessage = await utilAddChatMessage(apiMessage, appDataSource)
-
-    logger.debug(`[server]: Finished running agentflow ${chatflowid}`)
 
     await telemetry.sendTelemetry(
         'prediction_sent',

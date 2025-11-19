@@ -1229,7 +1229,14 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                     obj.agentFlowExecutedData = JSON.parse(message.execution.executionData)
                 return obj
             })
-            setMessages((prevMessages) => [...prevMessages, ...loadedMessages])
+            // Replace messages instead of appending to prevent duplicates when dialog is reopened
+            setMessages([
+                {
+                    message: 'Hi there! How can I help?',
+                    type: 'apiMessage'
+                },
+                ...loadedMessages
+            ])
             setLocalStorageChatflow(chatflowid, chatId)
         }
 
@@ -1249,7 +1256,14 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                 }
                 return obj
             })
-            setMessages((prevMessages) => [...prevMessages, ...loadedMessages])
+            // Replace messages instead of appending to prevent duplicates when dialog is reopened
+            setMessages([
+                {
+                    message: 'Hi there! How can I help?',
+                    type: 'apiMessage'
+                },
+                ...loadedMessages
+            ])
             setLocalStorageChatflow(chatflowid, chatId)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps

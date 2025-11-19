@@ -164,6 +164,7 @@ class ExecuteFlow_Agentflow implements INode {
         const returnResponseAs = nodeData.inputs?.executeFlowReturnResponseAs as string
         const _executeFlowUpdateState = nodeData.inputs?.executeFlowUpdateState
         const isInternal = options.isInternal as boolean
+        const humanInput = nodeData.inputs?.humanInput
 
         let overrideConfig = nodeData.inputs?.executeFlowOverrideConfig
         if (typeof overrideConfig === 'string' && overrideConfig.startsWith('{') && overrideConfig.endsWith('}')) {
@@ -216,6 +217,27 @@ class ExecuteFlow_Agentflow implements INode {
             // This bypasses API key authentication and uses session-based auth instead
             const route = isInternal ? 'internal-prediction' : 'prediction'
             const finalUrl = `${baseURL}/api/v1/${route}/${selectedFlowId}`
+
+            // Prepare human input for sub-workflow if this is a resume operation
+            let subflowHumanInput = undefined
+            if (humanInput) {
+                // When resuming, we need to extract the original sub-workflow's humanInput node ID
+                // that was stored when the workflow was stopped
+                const humanInputAction = options.humanInputAction as any
+                const subflowNodeId = humanInputAction?.data?.subflowHumanInputNodeId
+
+                if (subflowNodeId) {
+                    // Create a new humanInput object with the sub-workflow's node ID
+                    subflowHumanInput = {
+                        ...humanInput,
+                        startNodeId: subflowNodeId  // Use the sub-workflow's humanInput node ID
+                    }
+                } else {
+                    // Fallback: pass the humanInput as-is (for backwards compatibility)
+                    subflowHumanInput = humanInput
+                }
+            }
+
             const requestConfig: AxiosRequestConfig = {
                 method: 'POST',
                 url: finalUrl,
@@ -223,7 +245,9 @@ class ExecuteFlow_Agentflow implements INode {
                 data: {
                     question: flowInput,
                     chatId: options.chatId,
-                    overrideConfig
+                    overrideConfig,
+                    // Pass human input to sub-workflow if this is a resume operation
+                    humanInput: subflowHumanInput
                 }
             }
 
@@ -258,7 +282,7 @@ class ExecuteFlow_Agentflow implements INode {
                 returnRole = 'assistant'
             }
 
-            const returnOutput = {
+            const returnOutput: any = {
                 id: nodeData.id,
                 name: this.name,
                 input: {
@@ -270,7 +294,9 @@ class ExecuteFlow_Agentflow implements INode {
                     ]
                 },
                 output: {
-                    content: resultText
+                    content: resultText,
+                    // Include full API response for transparency and debugging
+                    fullResponse: response.data
                 },
                 state: newState,
                 chatHistory: [
@@ -281,6 +307,24 @@ class ExecuteFlow_Agentflow implements INode {
                         name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
                     }
                 ]
+            }
+
+            // Check if the sub-workflow was stopped (e.g., waiting for human input)
+            // If so, propagate the stop signal to the parent workflow
+            if (response.data.agentFlowExecutedData) {
+                const subflowExecutedData = response.data.agentFlowExecutedData
+                const hasStoppedNode = subflowExecutedData.some((data: any) => data.status === 'STOPPED')
+
+                if (hasStoppedNode) {
+                    // Mark this output as requiring a stop in the parent workflow
+                    returnOutput.output.isWaitingForHumanInput = true
+
+                    // Find the stopped node to extract human input information
+                    const stoppedNode = subflowExecutedData.find((data: any) => data.status === 'STOPPED')
+                    if (stoppedNode?.data?.output?.humanInputAction) {
+                        returnOutput.output.humanInputAction = stoppedNode.data.output.humanInputAction
+                    }
+                }
             }
 
             return returnOutput
