@@ -1941,6 +1941,21 @@ export const executeAgentFlow = async ({
 
             nodeResult = executionResult.result
 
+            // Codes for finishing the conversation
+            const validFinishCodes = ['HAND_OFF', 'SOLVED', 'ABORTED']
+
+            // Check if this is a finish dialog node
+            if (reactFlowNode.data.name === 'finishDialogAgentflow' && nodeResult?.output?.isFinished) {
+                const resultCode = nodeResult.output.resultCode as string
+
+                if (!validFinishCodes.includes(resultCode)) {
+                    logger.warn(`   ⚠️  Invalid result code detected: ${resultCode}, defaulting to SOLVED`)
+                    nodeResult.output.resultCode = 'SOLVED'
+                    nodeResult.output.content = 'This conversation has been resolved. Thank you!'
+                }
+
+            }
+
             // Add execution data
             agentFlowExecutedData.push({
                 nodeId: currentNode.nodeId,
@@ -1958,6 +1973,12 @@ export const executeAgentFlow = async ({
 
             if (!isRecursive) sseStreamer?.streamAgentFlowExecutedDataEvent(chatId, agentFlowExecutedData)
 
+            if (validFinishCodes.includes(nodeResult.output.resultCode)) {
+                logger.debug(`   🏁 Finish Dialog node detected - stopping execution with result code: ${nodeResult.output.resultCode}`)
+                // Set status to STOPPED to end execution
+                status = 'STOPPED'
+                break
+            }
             // Add to agentflow runtime state
             if (nodeResult && nodeResult.state) {
                 agentflowRuntime.state = nodeResult.state
