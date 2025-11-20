@@ -1419,15 +1419,14 @@ const executeNode = async ({
                 } as any
             } else {
                 // Update the humanInputAction to point to this ExecuteFlow node instead of the sub-workflow node
-                // This ensures that on resume, we restart from the ExecuteFlow node, not the sub-workflow node
+                // This ensures that on resume, the parent workflow restarts from the ExecuteFlow node
+                // The sub-workflow will auto-detect its own STOPPED node from its execution data
                 humanInputAction = {
                     ...humanInputAction,
                     data: {
                         ...humanInputAction.data,
-                        nodeId,  // Use ExecuteFlow node ID, not the sub-workflow's humanInput node ID
-                        nodeLabel: reactFlowNode.data.label,
-                        subflowHumanInputNodeId: humanInputAction.data.nodeId,  // Store original sub-workflow node ID for reference
-                        subflowHumanInputNodeLabel: humanInputAction.data.nodeLabel
+                        nodeId,  // Use ExecuteFlow node ID for parent workflow resume
+                        nodeLabel: reactFlowNode.data.label
                     }
                 }
             }
@@ -1534,7 +1533,7 @@ export const executeAgentFlow = async ({
     const userMessageDateTime = new Date()
     const chatflowid = chatflow.id
     const sessionId = overrideConfig.sessionId || chatId
-    const humanInput: IHumanInput | undefined = incomingInput.humanInput
+    let humanInput: IHumanInput | undefined = incomingInput.humanInput
 
     // Validate history schema if provided
     if (incomingInput.history && incomingInput.history.length > 0) {
@@ -1688,11 +1687,23 @@ export const executeAgentFlow = async ({
     }
 
     // If it is human input, find the last checkpoint and resume
-    if (humanInput) {
+    if (humanInput && previousExecution?.state === 'FINISHED') {
+        // If the previous execution is already finished, ignore humanInput and start a new workflow
+        logger.debug(`  ℹ️  Previous execution is FINISHED - ignoring humanInput and starting new workflow`)
+        // Fall through to normal flow (else block below)
+        const { startingNodeIds: startingNodeIdsFromFlow } = getStartingNode(nodeDependencies)
+        startingNodeIds.push(...startingNodeIdsFromFlow)
+        checkForMultipleStartNodes(startingNodeIds, isRecursive, nodes)
+
+        // Only create a new execution if this is not a recursive call
+        newExecution = await addExecution(appDataSource, chatflowid, agentFlowExecutedData, sessionId, workspaceId)
+        parentExecutionId = newExecution.id
+    } else if (humanInput) {
         if (!previousExecution) {
             throw new Error(`No previous execution found for session ${sessionId}`)
         }
 
+        // Handle resume logic for STOPPED or ERROR states
         let executionData = JSON.parse(previousExecution.executionData) as IAgentflowExecutedData[]
         let shouldUpdateExecution = false
 
@@ -1773,7 +1784,9 @@ export const executeAgentFlow = async ({
         }
 
         // Get last state
-        const lastState = executionData[executionData.length - 1].data.state
+        // Note: executionData.length is guaranteed to be > 0 due to validation in state handlers above
+        const lastExecutionItem = executionData[executionData.length - 1]
+        const lastState = lastExecutionItem?.data?.state
 
         // Update agentflow runtime state
         agentflowRuntime.state = (lastState as ICommonObject) ?? {}

@@ -218,24 +218,17 @@ class ExecuteFlow_Agentflow implements INode {
             const route = isInternal ? 'internal-prediction' : 'prediction'
             const finalUrl = `${baseURL}/api/v1/${route}/${selectedFlowId}`
 
-            // Prepare human input for sub-workflow if this is a resume operation
+            // Pass human input through to sub-workflow if this is a resume operation
+            // The sub-workflow will auto-detect which node to resume from its own execution data
+            // This works for arbitrarily nested workflows without complex node ID remapping
             let subflowHumanInput = undefined
             if (humanInput) {
-                // When resuming, we need to extract the original sub-workflow's humanInput node ID
-                // that was stored when the workflow was stopped
-                const humanInputAction = options.humanInputAction as any
-                const subflowNodeId = humanInputAction?.data?.subflowHumanInputNodeId
-
-                if (subflowNodeId) {
-                    // Create a new humanInput object with the sub-workflow's node ID
-                    subflowHumanInput = {
-                        ...humanInput,
-                        startNodeId: subflowNodeId  // Use the sub-workflow's humanInput node ID
-                    }
-                } else {
-                    // Fallback: pass the humanInput as-is (for backwards compatibility)
-                    subflowHumanInput = humanInput
-                }
+                // Remove startNodeId to let the sub-workflow auto-detect the correct node
+                // This ensures each workflow level finds its own STOPPED node
+                // Preserved fields: type ('proceed' | 'reject'), feedback (optional)
+                // Removed fields: startNodeId (will be auto-detected by sub-workflow)
+                const { startNodeId, ...humanInputWithoutNodeId } = humanInput
+                subflowHumanInput = humanInputWithoutNodeId
             }
 
             const requestConfig: AxiosRequestConfig = {
