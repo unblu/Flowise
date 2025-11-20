@@ -205,11 +205,19 @@ class HumanInput_Agentflow implements INode {
             let humanInputDescription = ''
 
             if (humanInputDescriptionType === 'fixed') {
-                humanInputDescription = (nodeData.inputs?.humanInputDescription as string) || 'Do you want to proceed?'
-                const messages = [...pastChatHistory, ...runtimeChatHistory]
-                // Find the last message in the messages array
-                const lastMessage = messages.length > 0 ? (messages[messages.length - 1] as any).content || '' : ''
-                humanInputDescription = `${lastMessage}\n\n${humanInputDescription}`
+                const userDefinedDescription = nodeData.inputs?.humanInputDescription as string
+
+                // If user has NOT defined a description (undefined or null), use fallback with LLM output
+                if (userDefinedDescription === undefined || userDefinedDescription === null) {
+                    // No user-defined description, use default with last message context
+                    const messages = [...pastChatHistory, ...runtimeChatHistory]
+                    const lastMessage = messages.length > 0 ? (messages[messages.length - 1] as any).content || '' : ''
+                    humanInputDescription = lastMessage ? `${lastMessage}\n\nDo you want to proceed?` : 'Do you want to proceed?'
+                } else {
+                    // User has explicitly provided their own description (including empty string or variables), use it as-is
+                    humanInputDescription = userDefinedDescription
+                }
+
                 if (isStreamable) {
                     const sseStreamer: IServerSideEventStreamer = options.sseStreamer as IServerSideEventStreamer
                     sseStreamer.streamTokenEvent(chatId, humanInputDescription)

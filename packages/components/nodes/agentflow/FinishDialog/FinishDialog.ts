@@ -54,7 +54,7 @@ class FinishDialog_Agentflow implements INode {
 
     async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
         // Ensure resultCode has a valid default value
-        const resultCode = (nodeData.inputs?.resultCode as string) || 'SOLVED'
+        const resultCode = (nodeData.inputs?.reason as string) || 'SOLVED'
         const state = options.agentflowRuntime?.state as ICommonObject
 
         // Create user-friendly message based on result code
