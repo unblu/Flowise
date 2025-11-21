@@ -37,7 +37,7 @@ describe('FinishDialog Agentflow Node', () => {
         })
 
         it('should have correct description', () => {
-            expect(nodeClass.description).toBe('End the conversation and return a result code to Unblu')
+            expect(nodeClass.description).toBe('Ends the dialog. Depending on the reason given and whether the dialog takes place during onboarding, reboarding, or offboarding, this will have specific effects.')
         })
 
         it('should have correct color', () => {
@@ -60,8 +60,8 @@ describe('FinishDialog Agentflow Node', () => {
             expect(nodeClass.inputs.length).toBe(1)
 
             const resultCodeInput = nodeClass.inputs[0]
-            expect(resultCodeInput.name).toBe('resultCode')
-            expect(resultCodeInput.label).toBe('Result Code')
+            expect(resultCodeInput.name).toBe('reason')
+            expect(resultCodeInput.label).toBe('Reason')
             expect(resultCodeInput.type).toBe('options')
         })
 
@@ -115,7 +115,7 @@ describe('FinishDialog Agentflow Node', () => {
                 baseClasses: ['FinishDialog'],
                 category: 'Agent Flows',
                 inputs: {
-                    resultCode: 'SOLVED'
+                    reason: 'SOLVED'
                 },
                 inputParams: []
             }
@@ -149,7 +149,7 @@ describe('FinishDialog Agentflow Node', () => {
                 baseClasses: ['FinishDialog'],
                 category: 'Agent Flows',
                 inputs: {
-                    resultCode: 'HAND_OFF'
+                    reason: 'HAND_OFF'
                 },
                 inputParams: []
             }
@@ -180,7 +180,7 @@ describe('FinishDialog Agentflow Node', () => {
                 baseClasses: ['FinishDialog'],
                 category: 'Agent Flows',
                 inputs: {
-                    resultCode: 'ABORTED'
+                    reason: 'ABORTED'
                 },
                 inputParams: []
             }
@@ -262,7 +262,7 @@ describe('FinishDialog Agentflow Node', () => {
                 baseClasses: ['FinishDialog'],
                 category: 'Agent Flows',
                 inputs: {
-                    resultCode: 'INVALID_CODE'
+                    reason: 'INVALID_CODE'
                 },
                 inputParams: []
             }
@@ -297,7 +297,7 @@ describe('FinishDialog Agentflow Node', () => {
                 baseClasses: ['FinishDialog'],
                 category: 'Agent Flows',
                 inputs: {
-                    resultCode: 'SOLVED'
+                    reason: 'SOLVED'
                 },
                 inputParams: []
             }
@@ -323,7 +323,7 @@ describe('FinishDialog Agentflow Node', () => {
                 baseClasses: ['FinishDialog'],
                 category: 'Agent Flows',
                 inputs: {
-                    resultCode: 'SOLVED'
+                    reason: 'SOLVED'
                 },
                 inputParams: []
             }
@@ -349,7 +349,7 @@ describe('FinishDialog Agentflow Node', () => {
                 baseClasses: ['FinishDialog'],
                 category: 'Agent Flows',
                 inputs: {
-                    resultCode: 'SOLVED'
+                    reason: 'SOLVED'
                 },
                 inputParams: []
             }
@@ -391,7 +391,7 @@ describe('FinishDialog Agentflow Node', () => {
                 baseClasses: ['FinishDialog'],
                 category: 'Agent Flows',
                 inputs: {
-                    resultCode: 'SOLVED'
+                    reason: 'SOLVED'
                 },
                 inputParams: []
             }
