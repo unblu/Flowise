@@ -317,7 +317,8 @@ export const executeFlow = async ({
     orgId,
     workspaceId,
     subscriptionId,
-    productId
+    productId,
+    authHeaders
 }: IExecuteFlowParams) => {
     // Ensure incomingInput has all required properties with default values
     incomingInput = {
@@ -490,7 +491,8 @@ export const executeFlow = async ({
             orgId,
             workspaceId,
             subscriptionId,
-            productId
+            productId,
+            authHeaders
         })
     }
 
@@ -1042,6 +1044,23 @@ export const utilBuildChatflow = async (req: Request, isInternal: boolean = fals
 
         await checkPredictions(orgId, subscriptionId, appServer.usageCacheManager)
 
+        // Extract authentication headers to pass to subflows
+        const authHeaders: Record<string, string> = {}
+        if (req.headers.authorization) {
+            authHeaders['Authorization'] = req.headers.authorization as string
+        }
+        if (req.headers['x-request-from']) {
+            authHeaders['x-request-from'] = req.headers['x-request-from'] as string
+        }
+        // For internal requests (from UI), mark the request as internal and forward cookies
+        if (isInternal) {
+            authHeaders['x-request-from'] = 'internal'
+            // Forward cookie header to maintain session for internal requests
+            if (req.headers.cookie) {
+                authHeaders['Cookie'] = req.headers.cookie as string
+            }
+        }
+
         const executeData: IExecuteFlowParams = {
             incomingInput, // Use the defensively created incomingInput variable
             chatflow,
@@ -1061,7 +1080,8 @@ export const utilBuildChatflow = async (req: Request, isInternal: boolean = fals
             orgId,
             workspaceId,
             subscriptionId,
-            productId
+            productId,
+            authHeaders
         }
 
         if (process.env.MODE === MODE.QUEUE) {

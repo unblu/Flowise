@@ -163,6 +163,8 @@ class ExecuteFlow_Agentflow implements INode {
         const flowInput = nodeData.inputs?.executeFlowInput as string
         const returnResponseAs = nodeData.inputs?.executeFlowReturnResponseAs as string
         const _executeFlowUpdateState = nodeData.inputs?.executeFlowUpdateState
+        const isInternal = options.isInternal as boolean
+        const humanInput = nodeData.inputs?.humanInput
 
         let overrideConfig = nodeData.inputs?.executeFlowOverrideConfig
         if (typeof overrideConfig === 'string' && overrideConfig.startsWith('{') && overrideConfig.endsWith('}')) {
@@ -188,9 +190,47 @@ class ExecuteFlow_Agentflow implements INode {
                 'Content-Type': 'application/json',
                 'flowise-tool': 'true'
             }
-            if (chatflowApiKey) headers = { ...headers, Authorization: `Bearer ${chatflowApiKey}` }
 
-            const finalUrl = `${baseURL}/api/v1/prediction/${selectedFlowId}`
+            // Pass through authentication headers from parent flow if available
+            const authHeaders = options.authHeaders as Record<string, string> | undefined
+            if (authHeaders) {
+                // Forward authorization header from parent request
+                if (authHeaders['Authorization']) {
+                    headers['Authorization'] = authHeaders['Authorization']
+                }
+                // Forward x-request-from header to maintain internal request context
+                if (authHeaders['x-request-from']) {
+                    headers['x-request-from'] = authHeaders['x-request-from']
+                }
+                // Forward cookie header to maintain session for internal requests
+                if (authHeaders['Cookie']) {
+                    headers['Cookie'] = authHeaders['Cookie']
+                }
+            }
+
+            // Override with credential API key if explicitly provided
+            if (chatflowApiKey) {
+                headers['Authorization'] = `Bearer ${chatflowApiKey}`
+            }
+
+            // Use internal-prediction route if the parent flow is internal (e.g., called from UI)
+            // This bypasses API key authentication and uses session-based auth instead
+            const route = isInternal ? 'internal-prediction' : 'prediction'
+            const finalUrl = `${baseURL}/api/v1/${route}/${selectedFlowId}`
+
+            // Pass human input through to sub-workflow if this is a resume operation
+            // The sub-workflow will auto-detect which node to resume from its own execution data
+            // This works for arbitrarily nested workflows without complex node ID remapping
+            let subflowHumanInput = undefined
+            if (humanInput) {
+                // Remove startNodeId to let the sub-workflow auto-detect the correct node
+                // This ensures each workflow level finds its own STOPPED node
+                // Preserved fields: type ('proceed' | 'reject'), feedback (optional)
+                // Removed fields: startNodeId (will be auto-detected by sub-workflow)
+                const { startNodeId, ...humanInputWithoutNodeId } = humanInput
+                subflowHumanInput = humanInputWithoutNodeId
+            }
+
             const requestConfig: AxiosRequestConfig = {
                 method: 'POST',
                 url: finalUrl,
@@ -198,7 +238,9 @@ class ExecuteFlow_Agentflow implements INode {
                 data: {
                     question: flowInput,
                     chatId: options.chatId,
-                    overrideConfig
+                    overrideConfig,
+                    // Pass human input to sub-workflow if this is a resume operation
+                    humanInput: subflowHumanInput
                 }
             }
 
@@ -233,7 +275,7 @@ class ExecuteFlow_Agentflow implements INode {
                 returnRole = 'assistant'
             }
 
-            const returnOutput = {
+            const returnOutput: any = {
                 id: nodeData.id,
                 name: this.name,
                 input: {
@@ -245,7 +287,9 @@ class ExecuteFlow_Agentflow implements INode {
                     ]
                 },
                 output: {
-                    content: resultText
+                    content: resultText,
+                    // Include full API response for transparency and debugging
+                    fullResponse: response.data
                 },
                 state: newState,
                 chatHistory: [
@@ -256,6 +300,24 @@ class ExecuteFlow_Agentflow implements INode {
                         name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
                     }
                 ]
+            }
+
+            // Check if the sub-workflow was stopped (e.g., waiting for human input)
+            // If so, propagate the stop signal to the parent workflow
+            if (response.data.agentFlowExecutedData) {
+                const subflowExecutedData = response.data.agentFlowExecutedData
+                const hasStoppedNode = subflowExecutedData.some((data: any) => data.status === 'STOPPED')
+
+                if (hasStoppedNode) {
+                    // Mark this output as requiring a stop in the parent workflow
+                    returnOutput.output.isWaitingForHumanInput = true
+
+                    // Find the stopped node to extract human input information
+                    const stoppedNode = subflowExecutedData.find((data: any) => data.status === 'STOPPED')
+                    if (stoppedNode?.data?.output?.humanInputAction) {
+                        returnOutput.output.humanInputAction = stoppedNode.data.output.humanInputAction
+                    }
+                }
             }
 
             return returnOutput

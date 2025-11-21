@@ -14,6 +14,7 @@ export const utilAddChatMessage = async (chatMessage: Partial<IChatMessage>, app
     if (!newChatMessage.createdDate) {
         newChatMessage.createdDate = new Date()
     }
+
     const chatmessage = await dataSource.getRepository(ChatMessage).create(newChatMessage)
     const dbResponse = await dataSource.getRepository(ChatMessage).save(chatmessage)
     return dbResponse

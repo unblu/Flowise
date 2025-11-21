@@ -117,7 +117,7 @@ interface IExecuteNodeParams {
     telemetry: Telemetry
     componentNodes: IComponentNodes
     cachePool: CachePool
-    sseStreamer: IServerSideEventStreamer
+    sseStreamer?: IServerSideEventStreamer
     baseURL: string
     overrideConfig?: ICommonObject
     apiOverrideStatus?: boolean
@@ -139,6 +139,7 @@ interface IExecuteNodeParams {
     workspaceId: string
     subscriptionId: string
     productId: string
+    authHeaders?: Record<string, string>
 }
 
 interface IExecuteAgentFlowParams extends Omit<IExecuteFlowParams, 'incomingInput'> {
@@ -998,7 +999,8 @@ const executeNode = async ({
     orgId,
     workspaceId,
     subscriptionId,
-    productId
+    productId,
+    authHeaders
 }: IExecuteNodeParams): Promise<{
     result: any
     shouldStop?: boolean
@@ -1145,7 +1147,9 @@ const executeNode = async ({
             parentTraceIds,
             humanInputAction,
             iterationContext,
-            evaluationRunId
+            evaluationRunId,
+            authHeaders,
+            isInternal
         }
 
         // Execute node
@@ -1210,7 +1214,7 @@ const executeNode = async ({
                             usageCacheManager,
                             telemetry,
                             cachePool,
-                            sseStreamer,
+                            sseStreamer: sseStreamer as any,
                             baseURL,
                             isInternal,
                             uploadedFilesContent,
@@ -1391,6 +1395,70 @@ const executeNode = async ({
             return { result: results, shouldStop: true, agentFlowExecutedData, humanInput: updatedHumanInput }
         }
 
+        // Stop going through the current route if the node is an executeFlow node and the sub-workflow is waiting for human input
+        if (reactFlowNode.data.name === 'executeFlowAgentflow' && results?.output?.isWaitingForHumanInput) {
+            // Use the humanInputAction from the sub-workflow if available
+            let humanInputAction = results.output.humanInputAction
+
+            if (!humanInputAction) {
+                humanInputAction = {
+                    id: uuidv4(),
+                    mapping: {
+                        approve: 'Proceed',
+                        reject: 'Reject'
+                    },
+                    elements: [
+                        { type: 'agentflowv2-approve-button', label: 'Proceed' },
+                        { type: 'agentflowv2-reject-button', label: 'Reject' }
+                    ],
+                    data: {
+                        nodeId,
+                        nodeLabel: reactFlowNode.data.label,
+                        input: results.input
+                    }
+                } as any
+            } else {
+                // Update the humanInputAction to point to this ExecuteFlow node instead of the sub-workflow node
+                // This ensures that on resume, the parent workflow restarts from the ExecuteFlow node
+                // The sub-workflow will auto-detect its own STOPPED node from its execution data
+                humanInputAction = {
+                    ...humanInputAction,
+                    data: {
+                        ...humanInputAction.data,
+                        nodeId,  // Use ExecuteFlow node ID for parent workflow resume
+                        nodeLabel: reactFlowNode.data.label
+                    }
+                }
+            }
+
+            const newWorkflowExecutedData: IAgentflowExecutedData = {
+                nodeId,
+                nodeLabel: reactFlowNode.data.label,
+                data: {
+                    ...results,
+                    output: {
+                        ...results.output,
+                        humanInputAction
+                    }
+                },
+                previousNodeIds: reversedGraph[nodeId] || [],
+                status: 'STOPPED'
+            }
+            agentFlowExecutedData.push(newWorkflowExecutedData)
+
+            sseStreamer?.streamNextAgentFlowEvent(chatId, {
+                nodeId,
+                nodeLabel: reactFlowNode.data.label,
+                status: 'STOPPED'
+            })
+            sseStreamer?.streamAgentFlowExecutedDataEvent(chatId, agentFlowExecutedData)
+            sseStreamer?.streamAgentFlowEvent(chatId, 'STOPPED')
+
+            sseStreamer?.streamActionEvent(chatId, humanInputAction)
+
+            return { result: results, shouldStop: true, agentFlowExecutedData, humanInput: updatedHumanInput }
+        }
+
         return { result: results, agentFlowExecutedData, humanInput: updatedHumanInput }
     } catch (error) {
         logger.error(`[server]: Error executing node ${nodeId}: ${getErrorMessage(error)}`)
@@ -1453,7 +1521,8 @@ export const executeAgentFlow = async ({
     orgId,
     workspaceId,
     subscriptionId,
-    productId
+    productId,
+    authHeaders
 }: IExecuteAgentFlowParams) => {
     logger.debug('\n🚀 Starting flow execution')
 
@@ -1464,7 +1533,7 @@ export const executeAgentFlow = async ({
     const userMessageDateTime = new Date()
     const chatflowid = chatflow.id
     const sessionId = overrideConfig.sessionId || chatId
-    const humanInput: IHumanInput | undefined = incomingInput.humanInput
+    let humanInput: IHumanInput | undefined = incomingInput.humanInput
 
     // Validate history schema if provided
     if (incomingInput.history && incomingInput.history.length > 0) {
@@ -1491,8 +1560,11 @@ export const executeAgentFlow = async ({
     if (!startInputType && !isRecursive) {
         throw new Error('Start input type not found')
     }
-    // @ts-ignore
-    if (isTool) sseStreamer = undefined // If the request is from ChatflowTool, don't stream the response
+    // @ts-ignore - sseStreamer can be undefined when called as a tool
+    if (isTool) {
+        // @ts-ignore
+        sseStreamer = undefined // If the request is from ChatflowTool, don't stream the response
+    }
 
     /*** Get API Config ***/
     const { nodeOverrides, variableOverrides, apiOverrideStatus } = getAPIOverrideConfig(chatflow)
@@ -1615,11 +1687,23 @@ export const executeAgentFlow = async ({
     }
 
     // If it is human input, find the last checkpoint and resume
-    if (humanInput) {
+    if (humanInput && previousExecution?.state === 'FINISHED') {
+        // If the previous execution is already finished, ignore humanInput and start a new workflow
+        logger.debug(`  ℹ️  Previous execution is FINISHED - ignoring humanInput and starting new workflow`)
+        // Fall through to normal flow (else block below)
+        const { startingNodeIds: startingNodeIdsFromFlow } = getStartingNode(nodeDependencies)
+        startingNodeIds.push(...startingNodeIdsFromFlow)
+        checkForMultipleStartNodes(startingNodeIds, isRecursive, nodes)
+
+        // Only create a new execution if this is not a recursive call
+        newExecution = await addExecution(appDataSource, chatflowid, agentFlowExecutedData, sessionId, workspaceId)
+        parentExecutionId = newExecution.id
+    } else if (humanInput) {
         if (!previousExecution) {
             throw new Error(`No previous execution found for session ${sessionId}`)
         }
 
+        // Handle resume logic for STOPPED or ERROR states
         let executionData = JSON.parse(previousExecution.executionData) as IAgentflowExecutedData[]
         let shouldUpdateExecution = false
 
@@ -1700,7 +1784,9 @@ export const executeAgentFlow = async ({
         }
 
         // Get last state
-        const lastState = executionData[executionData.length - 1].data.state
+        // Note: executionData.length is guaranteed to be > 0 due to validation in state handlers above
+        const lastExecutionItem = executionData[executionData.length - 1]
+        const lastState = lastExecutionItem?.data?.state
 
         // Update agentflow runtime state
         agentflowRuntime.state = (lastState as ICommonObject) ?? {}
@@ -1922,7 +2008,8 @@ export const executeAgentFlow = async ({
                 orgId,
                 workspaceId,
                 subscriptionId,
-                productId
+                productId,
+                authHeaders
             })
 
             if (executionResult.agentFlowExecutedData) {
@@ -2105,7 +2192,9 @@ export const executeAgentFlow = async ({
         await analyticHandlers.onChainEnd(parentTraceIds, content, true)
     }
 
-    if (isRecursive) {
+    // Don't save chat messages for recursive calls or when called as a tool/sub-workflow
+    // This prevents duplicate messages when a parent workflow calls a sub-workflow
+    if (isRecursive || isTool) {
         return {
             agentFlowExecutedData,
             agentflowRuntime,
@@ -2200,8 +2289,6 @@ export const executeAgentFlow = async ({
         apiMessage.action = JSON.stringify(lastNodeOutput.humanInputAction)
 
     const chatMessage = await utilAddChatMessage(apiMessage, appDataSource)
-
-    logger.debug(`[server]: Finished running agentflow ${chatflowid}`)
 
     await telemetry.sendTelemetry(
         'prediction_sent',
