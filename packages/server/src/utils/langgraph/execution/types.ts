@@ -1,4 +1,5 @@
 import { AnalyticHandler, IFileUpload, IHumanInput, IMessage, IServerSideEventStreamer } from 'flowise-components'
+import { IAgentflowExecutedData } from '../../../Interface'
 
 /**
  * Options for executing a native LangGraph flow
@@ -59,6 +60,8 @@ export interface NativeFlowExecutionResult {
     interruptPayload?: any
     /** Action for the UI to display (buttons, feedback form, etc.) */
     humanInputAction?: any
+    /** Executed data for each node (input, output, state) */
+    executedData?: IAgentflowExecutedData[]
 }
 
 /**

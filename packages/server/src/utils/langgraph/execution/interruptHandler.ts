@@ -81,6 +81,9 @@ export function handleInterrupt(
         streamer.streamEnd()
     }
 
+    // Get executed data from streamer
+    const executedData = streamer?.getExecutedData() || []
+
     return {
         output,
         executionId,
@@ -91,7 +94,8 @@ export function handleInterrupt(
         state: finalState?.state || {},
         isInterrupted: true,
         interruptPayload,
-        humanInputAction
+        humanInputAction,
+        executedData
     }
 }
 
@@ -131,6 +135,9 @@ export function handleSuccess(
         streamer.streamEnd()
     }
 
+    // Get executed data from streamer
+    const executedData = streamer?.getExecutedData() || []
+
     return {
         output,
         executionId,
@@ -138,7 +145,8 @@ export function handleSuccess(
         chatId,
         threadId,
         messages: formatMessages(finalState?.messages),
-        state: finalState?.state || {}
+        state: finalState?.state || {},
+        executedData
     }
 }
 

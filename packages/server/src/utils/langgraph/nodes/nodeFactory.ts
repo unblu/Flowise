@@ -124,18 +124,19 @@ export async function createNodeFunction(
             logger.info(`[NodeFactory] Result keys: ${Object.keys(result || {}).join(', ')}`)
             logger.info(`[NodeFactory] Result: ${JSON.stringify(result, null, 2).substring(0, 500)}...`)
 
-            // Return state update (include output if present)
+            // Return state update with full node result
             // Note: Interrupt nodes (like HumanInput) now call interrupt() directly,
             // so they will throw GraphInterrupt and never reach this point on first execution.
             // On resume, they return normally with the result.
+            //
+            // We spread the full result to preserve all data (input, output, raw, state, etc.)
+            // that the UI Execution page needs to display. LangGraph passes this to the stream
+            // listener which captures it in NodeStatusStreamer.
             const stateUpdate: any = {
                 messages: result.messages || [],
-                state: result.state || {}
-            }
-
-            // Pass through output if the node returned it
-            if (result.output !== undefined) {
-                stateUpdate.output = result.output
+                state: result.state || {},
+                // Spread full result so Execution page has access to input, raw, output, etc.
+                ...result
             }
 
             logger.info(`[NodeFactory] Returning state update:`)

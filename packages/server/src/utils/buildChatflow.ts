@@ -530,20 +530,8 @@ export const executeFlow = async ({
         if (result.isInterrupted) {
             logger.info(`[LangGraph] Execution interrupted - waiting for human input`)
 
-            const humanInputNodeId = result.interruptPayload?.nodeId
-
-            // Build agentFlowExecutedData with STOPPED status for the human input node
-            const agentFlowExecutedData = reactFlowNodes.map((node) => ({
-                nodeId: node.id,
-                nodeLabel: node.data.label || node.data.name,
-                data: {
-                    output: node.id === humanInputNodeId
-                        ? { content: result.output, humanInputAction: result.humanInputAction }
-                        : null
-                },
-                previousNodeIds: [],
-                status: node.id === humanInputNodeId ? 'STOPPED' : 'SUCCESS'
-            }))
+            // Use executedData from the result (collected by NodeStatusStreamer)
+            const agentFlowExecutedData = result.executedData || []
 
             // Create execution record with STOPPED state
             const { Execution } = await import('../database/entities/Execution')
@@ -577,23 +565,15 @@ export const executeFlow = async ({
             }
         }
 
-        // Build agentFlowExecutedData structure for UI (completed execution)
-        const agentFlowExecutedData = reactFlowNodes.map((node) => ({
-            nodeId: node.id,
-            nodeLabel: node.data.label || node.data.name,
-            data: {
-                output: node.id.includes('finish') ? result.output : null
-            },
-            previousNodeIds: [],
-            status: 'SUCCESS'
-        }))
+        // Use executedData from the result (collected by NodeStatusStreamer)
+        const agentFlowExecutedData = result.executedData || []
 
         // Create execution record
         const { Execution } = await import('../database/entities/Execution')
         const newExecution = new Execution()
         Object.assign(newExecution, {
             agentflowId: chatflow.id,
-            state: 'SUCCESS',
+            state: 'FINISHED',
             sessionId: result.sessionId,
             workspaceId,
             executionData: JSON.stringify(agentFlowExecutedData)

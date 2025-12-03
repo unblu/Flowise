@@ -78,13 +78,13 @@ export class NodeStatusStreamer {
 
         // Update executed data array for terminal states
         if (status === 'FINISHED' || status === 'ERROR' || status === 'STOPPED') {
+            // Spread the full nodeResult into data to preserve all fields (input, output, raw, state, etc.)
             const executedData: IAgentflowExecutedData = {
                 nodeId,
                 nodeLabel,
                 data: {
                     name: nodeMeta?.name || nodeId,
-                    output: nodeResult?.output,
-                    state: nodeResult?.state,
+                    ...(nodeResult || {}),
                     ...(error && { error })
                 },
                 previousNodeIds: nodeMeta?.previousNodeIds || [],
