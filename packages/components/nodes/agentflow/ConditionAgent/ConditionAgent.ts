@@ -10,6 +10,39 @@ import {
 import { CONDITION_AGENT_SYSTEM_PROMPT, DEFAULT_SUMMARIZER_TEMPLATE } from '../prompt'
 import { BaseChatModel } from '@langchain/core/language_models/chat_models'
 
+/**
+ * Helper to extract state from LangGraph input
+ */
+function getStateFromInput(input: any): ICommonObject {
+    if (typeof input === 'object' && input?.state) {
+        return input.state
+    }
+    return {}
+}
+
+/**
+ * Helper to extract messages from LangGraph input
+ */
+function getMessagesFromInput(input: any): BaseMessageLike[] {
+    if (typeof input === 'object' && input?.messages) {
+        return input.messages
+    }
+    return []
+}
+
+/**
+ * Helper to extract user input string from LangGraph input
+ */
+function getUserInputFromInput(input: any): string {
+    if (typeof input === 'string') {
+        return input
+    }
+    if (typeof input === 'object') {
+        return input.__userInput || input.question || ''
+    }
+    return ''
+}
+
 class ConditionAgent_Agentflow implements INode {
     label: string
     name: string
@@ -246,7 +279,14 @@ class ConditionAgent_Agentflow implements INode {
         throw new Error('Could not find JSON block in the output.')
     }
 
-    async run(nodeData: INodeData, question: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - state: Current flow state
+     * - output: Contains conditions array with isFulfilled flags for routing
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         let llmIds: ICommonObject | undefined
         let analyticHandlers = options.analyticHandlers as AnalyticHandler
 
@@ -259,8 +299,14 @@ class ConditionAgent_Agentflow implements INode {
             if (!model) {
                 throw new Error('Model is required')
             }
+
+            // Extract state and messages from LangGraph input
+            const state = getStateFromInput(input)
+            const runtimeChatHistory = getMessagesFromInput(input)
+            const question = getUserInputFromInput(input)
+
             const conditionAgentInput = nodeData.inputs?.conditionAgentInput as string
-            let input = conditionAgentInput || question
+            let agentInput = conditionAgentInput || question
             const conditionAgentInstructions = nodeData.inputs?.conditionAgentInstructions as string
             const conditionAgentSystemPrompt = nodeData.inputs?.conditionAgentSystemPrompt as string
             const conditionAgentOverrideSystemPrompt = nodeData.inputs?.conditionAgentOverrideSystemPrompt as boolean
@@ -274,10 +320,8 @@ class ConditionAgent_Agentflow implements INode {
             const memoryType = nodeData.inputs?.conditionAgentMemoryType as string
             const _conditionAgentScenarios = nodeData.inputs?.conditionAgentScenarios as { scenario: string }[]
 
-            // Extract runtime state and history
-            const state = options.agentflowRuntime?.state as ICommonObject
+            // For backwards compatibility, also check options
             const pastChatHistory = (options.pastChatHistory as BaseMessageLike[]) ?? []
-            const runtimeChatHistory = (options.agentflowRuntime?.chatHistory as BaseMessageLike[]) ?? []
 
             // Initialize the LLM model instance
             const nodeInstanceFilePath = options.componentNodes[model].filePath as string
@@ -319,7 +363,7 @@ class ConditionAgent_Agentflow implements INode {
             // Use to keep track of past messages with image file references
             let pastImageMessagesWithFileRef: BaseMessageLike[] = []
 
-            input = `{"input": ${input}, "scenarios": ${JSON.stringify(
+            agentInput = `{"input": ${agentInput}, "scenarios": ${JSON.stringify(
                 _conditionAgentScenarios.map((scenario) => scenario.scenario)
             )}, "instruction": ${conditionAgentInstructions}}`
 
@@ -332,7 +376,7 @@ class ConditionAgent_Agentflow implements INode {
                     runtimeChatHistory,
                     llmNodeInstance,
                     nodeData,
-                    input,
+                    input: agentInput,
                     abortController,
                     options,
                     modelConfig,
@@ -354,7 +398,7 @@ class ConditionAgent_Agentflow implements INode {
                 }
                 messages.push({
                     role: 'user',
-                    content: input
+                    content: agentInput
                 })
             }
 
@@ -425,21 +469,9 @@ class ConditionAgent_Agentflow implements INode {
                 pastImageMessagesWithFileRef
             )
 
-            // Only add to runtime chat history if this is the first node
-            const inputMessages = []
-            if (!runtimeChatHistory.length) {
-                if (runtimeImageMessagesWithFileRef.length) {
-                    inputMessages.push(...runtimeImageMessagesWithFileRef)
-                }
-                if (input && typeof input === 'string') {
-                    inputMessages.push({ role: 'user', content: question })
-                }
-            }
-
-            const returnOutput = {
-                id: nodeData.id,
-                name: this.name,
-                input: { messages: messagesWithFileReferences },
+            // Return LangGraph-compatible state update
+            return {
+                state,
                 output: {
                     conditions,
                     content: typeof response.content === 'string' ? response.content : JSON.stringify(response.content),
@@ -448,12 +480,8 @@ class ConditionAgent_Agentflow implements INode {
                         end: endTime,
                         delta: timeDelta
                     }
-                },
-                state,
-                chatHistory: [...inputMessages]
+                }
             }
-
-            return returnOutput
         } catch (error) {
             if (options.analyticHandlers && llmIds) {
                 await options.analyticHandlers.onLLMError(llmIds, error instanceof Error ? error.message : String(error))

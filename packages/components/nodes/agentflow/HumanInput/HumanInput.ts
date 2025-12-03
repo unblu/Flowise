@@ -1,4 +1,5 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models'
+import { interrupt } from '@langchain/langgraph'
 import {
     ICommonObject,
     ICondition,
@@ -10,8 +11,28 @@ import {
     INodeParams,
     IServerSideEventStreamer
 } from '../../../src/Interface'
-import { AIMessageChunk, BaseMessageLike } from '@langchain/core/messages'
+import { AIMessage, AIMessageChunk, BaseMessageLike, HumanMessage } from '@langchain/core/messages'
 import { DEFAULT_HUMAN_INPUT_DESCRIPTION, DEFAULT_HUMAN_INPUT_DESCRIPTION_HTML } from '../prompt'
+
+/**
+ * Helper to extract state from LangGraph input
+ */
+function getStateFromInput(input: any): ICommonObject {
+    if (typeof input === 'object' && input?.state) {
+        return input.state
+    }
+    return {}
+}
+
+/**
+ * Helper to extract messages from LangGraph input
+ */
+function getMessagesFromInput(input: any): BaseMessageLike[] {
+    if (typeof input === 'object' && input?.messages) {
+        return input.messages
+    }
+    return []
+}
 
 class HumanInput_Agentflow implements INode {
     label: string
@@ -132,146 +153,148 @@ class HumanInput_Agentflow implements INode {
         }
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
-        const _humanInput = nodeData.inputs?.humanInput
-        const humanInput: IHumanInput = typeof _humanInput === 'string' ? JSON.parse(_humanInput) : _humanInput
-
-        const humanInputEnableFeedback = nodeData.inputs?.humanInputEnableFeedback as boolean
-        let humanInputDescriptionType = nodeData.inputs?.humanInputDescriptionType as string
+    /**
+     * Generate the human input description (fixed or dynamic via LLM)
+     * This is separated out so we can generate it BEFORE calling interrupt()
+     */
+    private async generateDescription(
+        nodeData: INodeData,
+        allMessages: BaseMessageLike[],
+        options: ICommonObject
+    ): Promise<string> {
+        const humanInputDescriptionType = nodeData.inputs?.humanInputDescriptionType as string
         const model = nodeData.inputs?.humanInputModel as string
         const modelConfig = nodeData.inputs?.humanInputModelConfig as ICommonObject
         const _humanInputModelPrompt = nodeData.inputs?.humanInputModelPrompt as string
         const humanInputModelPrompt = _humanInputModelPrompt ? _humanInputModelPrompt : DEFAULT_HUMAN_INPUT_DESCRIPTION
 
-        // Extract runtime state and history
-        const state = options.agentflowRuntime?.state as ICommonObject
+        let humanInputDescription = ''
+
+        if (humanInputDescriptionType === 'fixed') {
+            const userDefinedDescription = nodeData.inputs?.humanInputDescription as string
+
+            if (userDefinedDescription === undefined || userDefinedDescription === null) {
+                const lastMessage = allMessages.length > 0 ? (allMessages[allMessages.length - 1] as any).content || '' : ''
+                humanInputDescription = lastMessage ? `${lastMessage}\n\nDo you want to proceed?` : 'Do you want to proceed?'
+            } else {
+                humanInputDescription = userDefinedDescription
+            }
+        } else {
+            if (model && modelConfig) {
+                const nodeInstanceFilePath = options.componentNodes[model].filePath as string
+                const nodeModule = await import(nodeInstanceFilePath)
+                const newNodeInstance = new nodeModule.nodeClass()
+                const newNodeData = {
+                    ...nodeData,
+                    credential: modelConfig['FLOWISE_CREDENTIAL_ID'],
+                    inputs: {
+                        ...nodeData.inputs,
+                        ...modelConfig
+                    }
+                }
+                const llmNodeInstance = (await newNodeInstance.init(newNodeData, '', options)) as BaseChatModel
+                const messages = [
+                    ...allMessages,
+                    {
+                        role: 'user',
+                        content: humanInputModelPrompt || DEFAULT_HUMAN_INPUT_DESCRIPTION
+                    }
+                ]
+
+                const response = await llmNodeInstance.invoke(messages)
+                humanInputDescription = response.content as string
+            }
+        }
+
+        return humanInputDescription
+    }
+
+    /**
+     * LangGraph-compatible execution using native interrupt()
+     *
+     * IMPORTANT: This node calls interrupt() directly to properly handle the
+     * human-in-the-loop pattern. The interrupt() function:
+     * - On first call: throws GraphInterrupt, pausing execution
+     * - On resume: returns the humanInput value from Command({resume: ...})
+     *
+     * By calling interrupt() BEFORE streaming, we ensure the description
+     * is only streamed once (on first execution), not on resume.
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        const humanInputEnableFeedback = nodeData.inputs?.humanInputEnableFeedback as boolean
+
+        // Extract state and messages from LangGraph input
+        const state = getStateFromInput(input)
+        const runtimeMessages = getMessagesFromInput(input)
+
+        // For backwards compatibility, also check options
         const pastChatHistory = (options.pastChatHistory as BaseMessageLike[]) ?? []
-        const runtimeChatHistory = (options.agentflowRuntime?.chatHistory as BaseMessageLike[]) ?? []
+        const allMessages = [...pastChatHistory, ...runtimeMessages]
 
         const chatId = options.chatId as string
         const isStreamable = options.sseStreamer !== undefined
 
-        if (humanInput) {
-            const outcomes: Partial<ICondition>[] & Partial<IHumanInput>[] = [
-                {
-                    type: 'proceed',
-                    startNodeId: humanInput?.startNodeId,
-                    feedback: humanInputEnableFeedback && humanInput?.feedback ? humanInput.feedback : undefined,
-                    isFulfilled: false
-                },
-                {
-                    type: 'reject',
-                    startNodeId: humanInput?.startNodeId,
-                    feedback: humanInputEnableFeedback && humanInput?.feedback ? humanInput.feedback : undefined,
-                    isFulfilled: false
-                }
-            ]
+        // Generate the description FIRST (before interrupt)
+        // This is idempotent - generating the same description twice is fine
+        const humanInputDescription = await this.generateDescription(nodeData, allMessages, options)
 
-            // Only one outcome can be fulfilled at a time
-            switch (humanInput?.type) {
-                case 'proceed':
-                    outcomes[0].isFulfilled = true
-                    break
-                case 'reject':
-                    outcomes[1].isFulfilled = true
-                    break
+        // Build the interrupt payload
+        // The description is passed in the payload so the interruptHandler can stream it
+        // We do NOT stream here because this code runs again on resume
+        const interruptPayload = {
+            description: humanInputDescription,
+            enableFeedback: humanInputEnableFeedback,
+            nodeId: nodeData.id
+        }
+
+        // Call interrupt() - this is the key pattern:
+        // - First execution: interrupt() throws GraphInterrupt, execution pauses
+        // - Resume: interrupt() returns the humanInput value from Command({resume: ...})
+        //
+        // IMPORTANT: We do NOT stream the description here because:
+        // 1. Code before interrupt() runs again on resume
+        // 2. The interruptHandler streams the description when it detects the interrupt
+        const humanInput: IHumanInput = interrupt(interruptPayload)
+
+        // If we get here, we're resumed and have humanInput
+        const outcomes: Partial<ICondition>[] & Partial<IHumanInput>[] = [
+            {
+                type: 'proceed',
+                startNodeId: humanInput?.startNodeId,
+                feedback: humanInputEnableFeedback && humanInput?.feedback ? humanInput.feedback : undefined,
+                isFulfilled: false
+            },
+            {
+                type: 'reject',
+                startNodeId: humanInput?.startNodeId,
+                feedback: humanInputEnableFeedback && humanInput?.feedback ? humanInput.feedback : undefined,
+                isFulfilled: false
             }
+        ]
 
-            const messages = [
-                ...pastChatHistory,
-                ...runtimeChatHistory,
-                {
-                    role: 'user',
-                    content: humanInput.feedback || humanInput.type
-                }
-            ]
-            const input = { ...humanInput, messages }
-            const output = { conditions: outcomes }
+        switch (humanInput?.type) {
+            case 'proceed':
+                outcomes[0].isFulfilled = true
+                break
+            case 'reject':
+                outcomes[1].isFulfilled = true
+                break
+        }
 
-            const nodeOutput = {
-                id: nodeData.id,
-                name: this.name,
-                input,
-                output,
-                state
+        // Build response messages
+        const responseMessages: BaseMessageLike[] = [new AIMessage(humanInputDescription)]
+        if (humanInput.feedback) {
+            responseMessages.push(new HumanMessage(humanInput.feedback))
+        }
+
+        // Return LangGraph-compatible state update after resume
+        return {
+            messages: responseMessages,
+            state,
+            output: {
+                conditions: outcomes,
+                matchedIndex: humanInput?.type === 'proceed' ? 0 : 1
             }
-
-            if (humanInput.feedback) {
-                ;(nodeOutput as any).chatHistory = [{ role: 'user', content: humanInput.feedback }]
-            }
-
-            return nodeOutput
-        } else {
-            let humanInputDescription = ''
-
-            if (humanInputDescriptionType === 'fixed') {
-                const userDefinedDescription = nodeData.inputs?.humanInputDescription as string
-
-                // If user has NOT defined a description (undefined or null), use fallback with LLM output
-                if (userDefinedDescription === undefined || userDefinedDescription === null) {
-                    // No user-defined description, use default with last message context
-                    const messages = [...pastChatHistory, ...runtimeChatHistory]
-                    const lastMessage = messages.length > 0 ? (messages[messages.length - 1] as any).content || '' : ''
-                    humanInputDescription = lastMessage ? `${lastMessage}\n\nDo you want to proceed?` : 'Do you want to proceed?'
-                } else {
-                    // User has explicitly provided their own description (including empty string or variables), use it as-is
-                    humanInputDescription = userDefinedDescription
-                }
-
-                if (isStreamable) {
-                    const sseStreamer: IServerSideEventStreamer = options.sseStreamer as IServerSideEventStreamer
-                    sseStreamer.streamTokenEvent(chatId, humanInputDescription)
-                }
-            } else {
-                if (model && modelConfig) {
-                    const nodeInstanceFilePath = options.componentNodes[model].filePath as string
-                    const nodeModule = await import(nodeInstanceFilePath)
-                    const newNodeInstance = new nodeModule.nodeClass()
-                    const newNodeData = {
-                        ...nodeData,
-                        credential: modelConfig['FLOWISE_CREDENTIAL_ID'],
-                        inputs: {
-                            ...nodeData.inputs,
-                            ...modelConfig
-                        }
-                    }
-                    const llmNodeInstance = (await newNodeInstance.init(newNodeData, '', options)) as BaseChatModel
-                    const messages = [
-                        ...pastChatHistory,
-                        ...runtimeChatHistory,
-                        {
-                            role: 'user',
-                            content: humanInputModelPrompt || DEFAULT_HUMAN_INPUT_DESCRIPTION
-                        }
-                    ]
-
-                    let response: AIMessageChunk = new AIMessageChunk('')
-                    if (isStreamable) {
-                        const sseStreamer: IServerSideEventStreamer = options.sseStreamer as IServerSideEventStreamer
-                        for await (const chunk of await llmNodeInstance.stream(messages)) {
-                            sseStreamer.streamTokenEvent(chatId, chunk.content.toString())
-                            response = response.concat(chunk)
-                        }
-                        humanInputDescription = response.content as string
-                    } else {
-                        const response = await llmNodeInstance.invoke(messages)
-                        humanInputDescription = response.content as string
-                    }
-                }
-            }
-
-            const input = { messages: [...pastChatHistory, ...runtimeChatHistory], humanInputEnableFeedback }
-            const output = { content: humanInputDescription }
-            const nodeOutput = {
-                id: nodeData.id,
-                name: this.name,
-                input,
-                output,
-                state,
-                chatHistory: [{ role: 'assistant', content: humanInputDescription }]
-            }
-
-            return nodeOutput
         }
     }
 }

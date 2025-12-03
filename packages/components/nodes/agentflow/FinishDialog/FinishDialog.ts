@@ -1,4 +1,15 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
+import { AIMessage, BaseMessageLike } from '@langchain/core/messages'
+
+/**
+ * Helper to extract state from LangGraph input
+ */
+function getStateFromInput(input: any): ICommonObject {
+    if (typeof input === 'object' && input?.state) {
+        return input.state
+    }
+    return {}
+}
 
 class FinishDialog_Agentflow implements INode {
     label: string
@@ -52,10 +63,15 @@ class FinishDialog_Agentflow implements INode {
         ]
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         // Ensure resultCode has a valid default value
         const resultCode = (nodeData.inputs?.reason as string) || 'SOLVED'
-        const state = options.agentflowRuntime?.state as ICommonObject
+
+        // Extract state from LangGraph input (compatible with both legacy and LangGraph)
+        const state = getStateFromInput(input)
 
         // Create user-friendly message based on result code
         let content = ''
@@ -75,21 +91,19 @@ class FinishDialog_Agentflow implements INode {
                 break
         }
 
-        const returnOutput = {
-            id: nodeData.id,
-            name: this.name,
-            input: {
-                resultCode
-            },
+        // Build response messages
+        const responseMessages: BaseMessageLike[] = [new AIMessage(content)]
+
+        // Return LangGraph-compatible state update
+        return {
+            messages: responseMessages,
+            state,
             output: {
                 resultCode,
                 isFinished: true,
                 content
-            },
-            state
+            }
         }
-
-        return returnOutput
     }
 }
 

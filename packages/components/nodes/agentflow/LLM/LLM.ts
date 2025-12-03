@@ -1,6 +1,6 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { ICommonObject, IMessage, INode, INodeData, INodeOptionsValue, INodeParams, IServerSideEventStreamer } from '../../../src/Interface'
-import { AIMessageChunk, BaseMessageLike, MessageContentText } from '@langchain/core/messages'
+import { AIMessage, AIMessageChunk, BaseMessageLike, MessageContentText } from '@langchain/core/messages'
 import { DEFAULT_SUMMARIZER_TEMPLATE } from '../prompt'
 import { z } from 'zod'
 import { AnalyticHandler } from '../../../src/handler'
@@ -13,6 +13,39 @@ import {
     updateFlowState
 } from '../utils'
 import { processTemplateVariables } from '../../../src/utils'
+
+/**
+ * Helper to extract state from LangGraph input
+ */
+function getStateFromInput(input: any): ICommonObject {
+    if (typeof input === 'object' && input?.state) {
+        return input.state
+    }
+    return {}
+}
+
+/**
+ * Helper to extract messages from LangGraph input
+ */
+function getMessagesFromInput(input: any): BaseMessageLike[] {
+    if (typeof input === 'object' && input?.messages) {
+        return input.messages
+    }
+    return []
+}
+
+/**
+ * Helper to extract user input string from LangGraph input
+ */
+function getUserInputFromInput(input: any): string {
+    if (typeof input === 'string') {
+        return input
+    }
+    if (typeof input === 'object') {
+        return input.__userInput || input.question || ''
+    }
+    return ''
+}
 
 class LLM_Agentflow implements INode {
     label: string
@@ -333,6 +366,14 @@ class LLM_Agentflow implements INode {
         }
     }
 
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - messages: LangChain BaseMessage[] with the LLM response
+     * - state: Updated flow state
+     * - output: Response content and metadata
+     */
     async run(nodeData: INodeData, input: string | Record<string, any>, options: ICommonObject): Promise<any> {
         let llmIds: ICommonObject | undefined
         let analyticHandlers = options.analyticHandlers as AnalyticHandler
@@ -355,10 +396,13 @@ class LLM_Agentflow implements INode {
             const _llmStructuredOutput = nodeData.inputs?.llmStructuredOutput
             const llmMessages = (nodeData.inputs?.llmMessages as unknown as ILLMMessage[]) ?? []
 
-            // Extract runtime state and history
-            const state = options.agentflowRuntime?.state as ICommonObject
+            // Extract state and messages from LangGraph input
+            const state = getStateFromInput(input)
+            const runtimeChatHistory = getMessagesFromInput(input)
+            const userInputString = getUserInputFromInput(input)
+
+            // For backwards compatibility, also check options
             const pastChatHistory = (options.pastChatHistory as BaseMessageLike[]) ?? []
-            const runtimeChatHistory = (options.agentflowRuntime?.chatHistory as BaseMessageLike[]) ?? []
             const prependedChatHistory = options.prependedChatHistory as IMessage[]
             const chatId = options.chatId as string
 
@@ -417,7 +461,7 @@ class LLM_Agentflow implements INode {
                     llmNodeInstance,
                     nodeData,
                     userMessage,
-                    input,
+                    input: userInputString,
                     abortController,
                     options,
                     modelConfig,
@@ -439,10 +483,10 @@ class LLM_Agentflow implements INode {
                     }
                 }
 
-                if (input && typeof input === 'string' && !llmMessages.some((msg) => msg.role === 'user')) {
+                if (userInputString && !llmMessages.some((msg) => msg.role === 'user')) {
                     messages.push({
                         role: 'user',
-                        content: input
+                        content: userInputString
                     })
                 }
             }
@@ -538,55 +582,25 @@ class LLM_Agentflow implements INode {
                 pastImageMessagesWithFileRef
             )
 
-            // Only add to runtime chat history if this is the first node
-            const inputMessages = []
-            if (!runtimeChatHistory.length) {
-                if (runtimeImageMessagesWithFileRef.length) {
-                    inputMessages.push(...runtimeImageMessagesWithFileRef)
-                }
-                if (input && typeof input === 'string') {
-                    if (!enableMemory) {
-                        if (!llmMessages.some((msg) => msg.role === 'user')) {
-                            inputMessages.push({ role: 'user', content: input })
-                        } else {
-                            llmMessages.map((msg) => {
-                                if (msg.role === 'user') {
-                                    inputMessages.push({ role: 'user', content: msg.content })
-                                }
-                            })
-                        }
-                    } else {
-                        inputMessages.push({ role: 'user', content: input })
-                    }
-                }
+            // Build LangGraph messages array with the response
+            const responseMessages: BaseMessageLike[] = []
+
+            // Add image messages if any
+            if (runtimeImageMessagesWithFileRef.length) {
+                responseMessages.push(...runtimeImageMessagesWithFileRef)
             }
 
-            const returnResponseAs = nodeData.inputs?.llmReturnResponseAs as string
-            let returnRole = 'user'
-            if (returnResponseAs === 'assistantMessage') {
-                returnRole = 'assistant'
-            }
+            // Add the AI response
+            responseMessages.push(new AIMessage({
+                content: finalResponse,
+                name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
+            }))
 
-            // Prepare and return the final output
+            // Return LangGraph-compatible state update
             return {
-                id: nodeData.id,
-                name: this.name,
-                input: {
-                    messages: messagesWithFileReferences,
-                    ...nodeData.inputs
-                },
-                output,
+                messages: responseMessages,
                 state: newState,
-                chatHistory: [
-                    ...inputMessages,
-
-                    // LLM response
-                    {
-                        role: returnRole,
-                        content: finalResponse,
-                        name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
-                    }
-                ]
+                output: finalResponse
             }
         } catch (error) {
             if (options.analyticHandlers && llmIds) {

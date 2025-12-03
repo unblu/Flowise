@@ -1,6 +1,16 @@
 import { ICommonObject, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
 import { updateFlowState } from '../utils'
 
+/**
+ * Helper to extract state from LangGraph input
+ */
+function getStateFromInput(input: any): ICommonObject {
+    if (typeof input === 'object' && input?.state) {
+        return input.state
+    }
+    return {}
+}
+
 class Loop_Agentflow implements INode {
     label: string
     name: string
@@ -102,21 +112,24 @@ class Loop_Agentflow implements INode {
         }
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - state: Updated flow state
+     * - output: Loop control information for routing
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
         const loopBackToNode = nodeData.inputs?.loopBackToNode as string
         const _maxLoopCount = nodeData.inputs?.maxLoopCount as string
         const fallbackMessage = nodeData.inputs?.fallbackMessage as string
         const _loopUpdateState = nodeData.inputs?.loopUpdateState
 
-        const state = options.agentflowRuntime?.state as ICommonObject
+        // Get state from LangGraph input
+        const state = getStateFromInput(input)
 
         const loopBackToNodeId = loopBackToNode.split('-')[0]
         const loopBackToNodeLabel = loopBackToNode.split('-')[1]
-
-        const data = {
-            nodeID: loopBackToNodeId,
-            maxLoopCount: _maxLoopCount ? parseInt(_maxLoopCount) : 5
-        }
 
         const finalOutput = 'Loop back to ' + `${loopBackToNodeLabel} (${loopBackToNodeId})`
 
@@ -135,20 +148,31 @@ class Loop_Agentflow implements INode {
             }
         }
 
-        const returnOutput = {
-            id: nodeData.id,
-            name: this.name,
-            input: data,
+        // Get current loop counter for this node
+        const loopCounters = (state as any).__loopCounters || {}
+        const nodeId = nodeData.id as string
+        const currentCount = loopCounters[nodeId] || 0
+        const maxLoopCount = _maxLoopCount ? parseInt(_maxLoopCount) : 5
+
+        // Increment the loop counter
+        const newLoopCounters = {
+            ...loopCounters,
+            [nodeId]: currentCount + 1
+        }
+
+        // Return LangGraph-compatible state update
+        // The routing function will check __loopCounters to decide whether to loop or end
+        return {
+            state: newState,
+            __loopCounters: newLoopCounters,
             output: {
                 content: finalOutput,
                 nodeID: loopBackToNodeId,
-                maxLoopCount: _maxLoopCount ? parseInt(_maxLoopCount) : 5,
-                fallbackMessage
-            },
-            state: newState
+                maxLoopCount,
+                fallbackMessage,
+                currentLoopCount: currentCount + 1
+            }
         }
-
-        return returnOutput
     }
 }
 

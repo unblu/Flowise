@@ -259,8 +259,18 @@ class Condition_Agentflow implements INode {
         ]
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
-        const state = options.agentflowRuntime?.state as ICommonObject
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - state: Unchanged state from input
+     * - output: Conditions array with isFulfilled flags for routing
+     *
+     * Note: The routing logic uses output.conditions to determine which path to take
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
+        // Get state from LangGraph input
+        const inputState = typeof input === 'object' && input?.state ? input.state : {}
 
         const compareOperationFunctions: {
             [key: string]: (value1: CommonType, value2: CommonType) => boolean
@@ -281,7 +291,6 @@ class Condition_Agentflow implements INode {
 
         const _conditions = nodeData.inputs?.conditions
         const conditions: ICondition[] = typeof _conditions === 'string' ? JSON.parse(_conditions) : _conditions
-        const initialConditions = { ...conditions }
 
         for (const condition of conditions) {
             const _value1 = condition.value1
@@ -317,7 +326,7 @@ class Condition_Agentflow implements INode {
             }
         }
 
-        // If no condition is fullfilled, add isFulfilled to the ELSE condition
+        // If no condition is fulfilled, add isFulfilled to the ELSE condition
         const dummyElseConditionData = {
             type: 'string',
             value1: '',
@@ -336,15 +345,11 @@ class Condition_Agentflow implements INode {
             })
         }
 
-        const returnOutput = {
-            id: nodeData.id,
-            name: this.name,
-            input: { conditions: initialConditions },
-            output: { conditions },
-            state
+        // Return LangGraph-compatible state update
+        return {
+            state: inputState,
+            output: { conditions }
         }
-
-        return returnOutput
     }
 }
 

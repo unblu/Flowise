@@ -5,11 +5,33 @@ import {
     INode,
     INodeData,
     INodeOptionsValue,
-    INodeParams,
-    IServerSideEventStreamer
+    INodeParams
 } from '../../../src/Interface'
 import { getVars, executeJavaScriptCode, createCodeExecutionSandbox, processTemplateVariables } from '../../../src/utils'
 import { updateFlowState } from '../utils'
+
+/**
+ * Helper to extract state from LangGraph input
+ */
+function getStateFromInput(input: any): ICommonObject {
+    if (typeof input === 'object' && input?.state) {
+        return input.state
+    }
+    return {}
+}
+
+/**
+ * Helper to extract user input string from LangGraph input
+ */
+function getUserInputFromInput(input: any): string {
+    if (typeof input === 'string') {
+        return input
+    }
+    if (typeof input === 'object') {
+        return input.__userInput || input.question || ''
+    }
+    return ''
+}
 
 interface ICustomFunctionInputVariables {
     variableName: string
@@ -132,15 +154,21 @@ class CustomFunction_Agentflow implements INode {
         }
     }
 
-    async run(nodeData: INodeData, input: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - state: Updated flow state
+     * - output: Function execution result
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         const javascriptFunction = nodeData.inputs?.customFunctionJavascriptFunction as string
         const functionInputVariables = nodeData.inputs?.customFunctionInputVariables as ICustomFunctionInputVariables[]
         const _customFunctionUpdateState = nodeData.inputs?.customFunctionUpdateState
 
-        const state = options.agentflowRuntime?.state as ICommonObject
-        const chatId = options.chatId as string
-        const isLastNode = options.isLastNode as boolean
-        const isStreamable = isLastNode && options.sseStreamer !== undefined
+        // Get state and user input from LangGraph input
+        const state = getStateFromInput(input)
+        const userInput = getUserInputFromInput(input)
 
         const appDataSource = options.appDataSource as DataSource
         const databaseEntities = options.databaseEntities as IDatabaseEntity
@@ -150,7 +178,7 @@ class CustomFunction_Agentflow implements INode {
             chatflowId: options.chatflowid,
             sessionId: options.sessionId,
             chatId: options.chatId,
-            input,
+            input: userInput,
             state
         }
 
@@ -162,20 +190,11 @@ class CustomFunction_Agentflow implements INode {
             additionalSandbox[`$${variableName}`] = variableValue
         }
 
-        const sandbox = createCodeExecutionSandbox(input, variables, flow, additionalSandbox)
-
-        // Setup streaming function if needed
-        const streamOutput = isStreamable
-            ? (output: string) => {
-                  const sseStreamer: IServerSideEventStreamer = options.sseStreamer
-                  sseStreamer.streamTokenEvent(chatId, output)
-              }
-            : undefined
+        const sandbox = createCodeExecutionSandbox(userInput, variables, flow, additionalSandbox)
 
         try {
             const response = await executeJavaScriptCode(javascriptFunction, sandbox, {
-                libraries: ['axios'],
-                streamOutput
+                libraries: ['axios']
             })
 
             let finalOutput = response
@@ -191,20 +210,11 @@ class CustomFunction_Agentflow implements INode {
 
             newState = processTemplateVariables(newState, finalOutput)
 
-            const returnOutput = {
-                id: nodeData.id,
-                name: this.name,
-                input: {
-                    inputVariables: functionInputVariables,
-                    code: javascriptFunction
-                },
-                output: {
-                    content: finalOutput
-                },
-                state: newState
+            // Return LangGraph-compatible state update
+            return {
+                state: newState,
+                output: finalOutput
             }
-
-            return returnOutput
         } catch (e) {
             throw new Error(e)
         }

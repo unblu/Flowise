@@ -1,4 +1,5 @@
-import { ICommonObject, INode, INodeData, INodeParams, IServerSideEventStreamer } from '../../../src/Interface'
+import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
+import { AIMessage } from '@langchain/core/messages'
 
 class DirectReply_Agentflow implements INode {
     label: string
@@ -37,30 +38,26 @@ class DirectReply_Agentflow implements INode {
         ]
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - messages: AIMessage with the direct reply content
+     * - state: Unchanged state from input
+     * - output: The reply message content
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
         const directReplyMessage = nodeData.inputs?.directReplyMessage as string
 
-        const state = options.agentflowRuntime?.state as ICommonObject
-        const chatId = options.chatId as string
-        const isLastNode = options.isLastNode as boolean
-        const isStreamable = isLastNode && options.sseStreamer !== undefined
+        // Get state from LangGraph input
+        const inputState = typeof input === 'object' && input?.state ? input.state : {}
 
-        if (isStreamable) {
-            const sseStreamer: IServerSideEventStreamer = options.sseStreamer
-            sseStreamer.streamTokenEvent(chatId, directReplyMessage)
+        // Return LangGraph-compatible state update
+        return {
+            messages: [new AIMessage(directReplyMessage)],
+            state: inputState,
+            output: directReplyMessage
         }
-
-        const returnOutput = {
-            id: nodeData.id,
-            name: this.name,
-            input: {},
-            output: {
-                content: directReplyMessage
-            },
-            state
-        }
-
-        return returnOutput
     }
 }
 

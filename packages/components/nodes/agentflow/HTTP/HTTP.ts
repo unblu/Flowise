@@ -5,6 +5,16 @@ import * as querystring from 'querystring'
 import { getCredentialData, getCredentialParam, parseJsonBody } from '../../../src/utils'
 import { secureAxiosRequest } from '../../../src/httpSecurity'
 
+/**
+ * Helper to extract state from LangGraph input
+ */
+function getStateFromInput(input: any): ICommonObject {
+    if (typeof input === 'object' && input?.state) {
+        return input.state
+    }
+    return {}
+}
+
 class HTTP_Agentflow implements INode {
     label: string
     name: string
@@ -201,7 +211,14 @@ class HTTP_Agentflow implements INode {
         ]
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - state: Current flow state
+     * - output: HTTP response data
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         const method = nodeData.inputs?.method as 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
         const url = nodeData.inputs?.url as string
         const headers = nodeData.inputs?.headers as ICommonObject
@@ -210,7 +227,8 @@ class HTTP_Agentflow implements INode {
         const body = nodeData.inputs?.body as ICommonObject | string | ICommonObject[]
         const responseType = nodeData.inputs?.responseType as 'json' | 'text' | 'arraybuffer' | 'base64'
 
-        const state = options.agentflowRuntime?.state as ICommonObject
+        // Get state from LangGraph input
+        const state = getStateFromInput(input)
 
         try {
             // Prepare headers
@@ -310,20 +328,9 @@ class HTTP_Agentflow implements INode {
                 responseData = response.data
             }
 
-            const returnOutput = {
-                id: nodeData.id,
-                name: this.name,
-                input: {
-                    http: {
-                        method,
-                        url,
-                        headers,
-                        queryParams,
-                        bodyType,
-                        body,
-                        responseType
-                    }
-                },
+            // Return LangGraph-compatible state update
+            return {
+                state,
                 output: {
                     http: {
                         data: responseData,
@@ -331,46 +338,13 @@ class HTTP_Agentflow implements INode {
                         statusText: response.statusText,
                         headers: response.headers
                     }
-                },
-                state
+                }
             }
-
-            return returnOutput
         } catch (error) {
             console.error('HTTP Request Error:', error)
 
             const errorMessage =
                 error.response?.data?.message || error.response?.data?.error || error.message || 'An error occurred during the HTTP request'
-
-            // Format error response
-            const errorResponse: any = {
-                id: nodeData.id,
-                name: this.name,
-                input: {
-                    http: {
-                        method,
-                        url,
-                        headers,
-                        queryParams,
-                        bodyType,
-                        body,
-                        responseType
-                    }
-                },
-                error: {
-                    name: error.name || 'Error',
-                    message: errorMessage
-                },
-                state
-            }
-
-            // Add more error details if available
-            if (error.response) {
-                errorResponse.error.status = error.response.status
-                errorResponse.error.statusText = error.response.statusText
-                errorResponse.error.data = error.response.data
-                errorResponse.error.headers = error.response.headers
-            }
 
             throw new Error(errorMessage)
         }
