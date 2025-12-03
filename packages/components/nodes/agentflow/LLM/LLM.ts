@@ -591,16 +591,50 @@ class LLM_Agentflow implements INode {
             }
 
             // Add the AI response
+            const returnResponseAs = nodeData.inputs?.llmReturnResponseAs as string
+            let returnRole = 'user'
+            if (returnResponseAs === 'assistantMessage') {
+                returnRole = 'assistant'
+            }
+
             responseMessages.push(new AIMessage({
                 content: finalResponse,
                 name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
             }))
 
-            // Return LangGraph-compatible state update
+            // Build inputMessages for chatHistory (only for first node - when no runtime chat history)
+            const inputMessages: Array<{ role: string; content: string; name?: string }> = []
+            if (!runtimeChatHistory.length) {
+                if (runtimeImageMessagesWithFileRef.length) {
+                    inputMessages.push(...runtimeImageMessagesWithFileRef.map((msg: any) => ({
+                        role: 'user' as const,
+                        content: typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)
+                    })))
+                }
+                if (userInputString) {
+                    inputMessages.push({ role: 'user', content: userInputString })
+                }
+            }
+
+            // Return LangGraph-compatible state update with additional fields for UI display
             return {
                 messages: responseMessages,
                 state: newState,
-                output: finalResponse
+                output,
+                // Additional fields for UI Execution display (backwards compatible)
+                input: {
+                    messages: messagesWithFileReferences,
+                    ...nodeData.inputs
+                },
+                chatHistory: [
+                    ...inputMessages,
+                    // LLM response
+                    {
+                        role: returnRole,
+                        content: finalResponse,
+                        name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
+                    }
+                ]
             }
         } catch (error) {
             if (options.analyticHandlers && llmIds) {

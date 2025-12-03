@@ -345,10 +345,12 @@ class Condition_Agentflow implements INode {
             })
         }
 
-        // Return LangGraph-compatible state update
+        // Return LangGraph-compatible state update with additional fields for UI display
         return {
             state: inputState,
-            output: { conditions }
+            output: { conditions },
+            // Additional fields for UI Execution display (backwards compatible)
+            input: { conditions: _conditions }
         }
     }
 }

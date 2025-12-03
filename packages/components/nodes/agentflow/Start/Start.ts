@@ -245,11 +245,26 @@ class Start_Agentflow implements INode {
             messages.push(new HumanMessage(content))
         }
 
-        // Return LangGraph-compatible state update
+        // Build input data for UI display
+        const inputData: ICommonObject = {}
+        if (startInputType === 'chatInput') {
+            inputData.question = typeof input === 'string' ? input : input?.question || input?.__userInput || ''
+        }
+        if (startInputType === 'formInput') {
+            inputData.form = {
+                title: nodeData.inputs?.formTitle,
+                description: nodeData.inputs?.formDescription,
+                inputs: nodeData.inputs?.formInputTypes
+            }
+        }
+
+        // Return LangGraph-compatible state update with additional fields for UI display
         return {
             messages,
             state: flowState,
-            output: outputData
+            output: outputData,
+            // Additional fields for UI Execution display (backwards compatible)
+            input: inputData
         }
     }
 }

@@ -328,7 +328,7 @@ class HTTP_Agentflow implements INode {
                 responseData = response.data
             }
 
-            // Return LangGraph-compatible state update
+            // Return LangGraph-compatible state update with additional fields for UI display
             return {
                 state,
                 output: {
@@ -337,6 +337,18 @@ class HTTP_Agentflow implements INode {
                         status: response.status,
                         statusText: response.statusText,
                         headers: response.headers
+                    }
+                },
+                // Additional fields for UI Execution display (backwards compatible)
+                input: {
+                    http: {
+                        method,
+                        url,
+                        headers,
+                        queryParams,
+                        bodyType,
+                        body,
+                        responseType
                     }
                 }
             }

@@ -346,7 +346,7 @@ class Tool_Agentflow implements INode {
 
             newState = processTemplateVariables(newState, toolOutput)
 
-            // Return LangGraph-compatible state update
+            // Return LangGraph-compatible state update with additional fields for UI display
             return {
                 messages: [new ToolMessage({
                     content: toolOutput,
@@ -357,6 +357,11 @@ class Tool_Agentflow implements INode {
                 output: {
                     content: toolOutput,
                     artifacts: parsedArtifacts
+                },
+                // Additional fields for UI Execution display (backwards compatible)
+                input: {
+                    toolInputArgs: toolInput ?? toolInputArgs,
+                    selectedTool: selectedTool
                 }
             }
         } catch (e) {

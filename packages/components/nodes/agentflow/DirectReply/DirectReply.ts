@@ -52,11 +52,15 @@ class DirectReply_Agentflow implements INode {
         // Get state from LangGraph input
         const inputState = typeof input === 'object' && input?.state ? input.state : {}
 
-        // Return LangGraph-compatible state update
+        // Return LangGraph-compatible state update with additional fields for UI display
         return {
             messages: [new AIMessage(directReplyMessage)],
             state: inputState,
-            output: directReplyMessage
+            output: {
+                content: directReplyMessage
+            },
+            // Additional fields for UI Execution display (backwards compatible)
+            input: {}
         }
     }
 }

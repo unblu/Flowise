@@ -1,5 +1,6 @@
 import { RunnableConfig } from '@langchain/core/runnables'
 import TurndownService from 'turndown'
+import get from 'lodash/get'
 import { IReactFlowNode } from '../../../Interface'
 import { AgentStateType, NativeGraphBuildContext } from '../state/annotation'
 import logger from '../../../utils/logger'
@@ -27,6 +28,139 @@ function convertHtmlToText(value: any): any {
         return result
     }
     return value
+}
+
+/**
+ * Resolves variable references like {{ nodeId }} or {{ nodeId.output.path }} in a value
+ *
+ * Supported variable patterns:
+ * - {{ nodeId }} - resolves to the node's output.content or output.http?.data
+ * - {{ nodeId.output.path }} - resolves to a specific path in the node's output
+ *
+ * @param value - The value to resolve variables in (can be string, array, or object)
+ * @param nodeOutputs - Map of nodeId to their outputs from previous executions
+ * @returns The value with all variables resolved
+ */
+function resolveVariables(value: any, nodeOutputs: Record<string, any>): any {
+    // Handle arrays recursively
+    if (Array.isArray(value)) {
+        return value.map((item) => resolveVariables(item, nodeOutputs))
+    }
+
+    // Handle objects recursively
+    if (typeof value === 'object' && value !== null) {
+        const result: Record<string, any> = {}
+        for (const [key, val] of Object.entries(value)) {
+            result[key] = resolveVariables(val, nodeOutputs)
+        }
+        return result
+    }
+
+    // Only process strings
+    if (typeof value !== 'string') {
+        return value
+    }
+
+    // Find all {{ }} patterns
+    const matches = value.match(/{{(.*?)}}/g)
+    if (!matches) {
+        return value
+    }
+
+    let resolvedValue = value
+    for (const match of matches) {
+        // Remove {{ }} and trim whitespace
+        // Also handle escaped underscores from TurndownService (e.g., nodeId\_0 -> nodeId_0)
+        const reference = match.replace(/[{}]/g, '').trim().replace(/\\_/g, '_')
+        logger.info(`[NodeFactory] Resolving variable: ${match} -> reference: ${reference}`)
+
+        // Check if it's a node output reference like `nodeId.output.path`
+        const outputMatch = reference.match(/^(.*?)\.output\.(.+)$/)
+        if (outputMatch) {
+            const [, nodeIdPart, outputPath] = outputMatch
+            // Clean nodeId (handle escaped underscores)
+            const cleanNodeId = nodeIdPart.replace('\\', '')
+            const nodeData = nodeOutputs[cleanNodeId]
+
+            logger.info(`[NodeFactory]   Output reference: nodeId=${cleanNodeId}, path=${outputPath}`)
+            logger.info(`[NodeFactory]   Node data exists: ${!!nodeData}`)
+
+            if (nodeData?.output && outputPath.trim()) {
+                const variableValue = get(nodeData.output, outputPath)
+                logger.info(`[NodeFactory]   Resolved value from output.${outputPath}: ${String(variableValue).substring(0, 100)}`)
+                if (variableValue !== undefined) {
+                    const formattedValue = formatValue(variableValue)
+                    resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
+                    continue
+                }
+            }
+        }
+
+        // Simple node reference like {{ nodeId }} - get the output content
+        const cleanNodeId = reference.replace('\\', '')
+        const nodeData = nodeOutputs[cleanNodeId]
+
+        logger.info(`[NodeFactory]   Simple node reference: nodeId=${cleanNodeId}`)
+        logger.info(`[NodeFactory]   Node outputs keys: ${Object.keys(nodeOutputs).join(', ')}`)
+        logger.info(`[NodeFactory]   Node data exists: ${!!nodeData}`)
+        if (nodeData) {
+            logger.info(`[NodeFactory]   Node data keys: ${Object.keys(nodeData).join(', ')}`)
+            logger.info(`[NodeFactory]   Node data.output type: ${typeof nodeData.output}`)
+            if (nodeData.output) {
+                logger.info(`[NodeFactory]   Node data.output keys: ${Object.keys(nodeData.output || {}).join(', ')}`)
+                logger.info(`[NodeFactory]   Node data.output.content: ${String(nodeData.output?.content).substring(0, 100)}`)
+            }
+        }
+
+        if (nodeData) {
+            // Get output value - try content first, then http.data, then the whole output
+            const nodeOutput = nodeData.output
+            let actualValue: any
+
+            if (typeof nodeOutput === 'string') {
+                actualValue = nodeOutput
+            } else if (nodeOutput?.content !== undefined) {
+                actualValue = nodeOutput.content
+            } else if (nodeOutput?.http?.data !== undefined) {
+                actualValue = nodeOutput.http.data
+            } else {
+                actualValue = nodeOutput
+            }
+
+            logger.info(`[NodeFactory]   Resolved actual value: ${String(actualValue).substring(0, 100)}`)
+            const formattedValue = formatValue(actualValue)
+            resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
+        } else {
+            logger.warn(`[NodeFactory]   Could not resolve variable {{ ${reference} }} - node not found in outputs`)
+        }
+    }
+
+    logger.info(`[NodeFactory] Variable resolution complete: ${String(resolvedValue).substring(0, 200)}`)
+    return resolvedValue
+}
+
+/**
+ * Format a value for string interpolation
+ * Arrays and objects are JSON stringified, others are converted to string
+ */
+function formatValue(value: any): string {
+    if (value === null || value === undefined) {
+        return ''
+    }
+    if (Array.isArray(value) || (typeof value === 'object' && value !== null)) {
+        return JSON.stringify(value)
+    }
+    return String(value)
+}
+
+/**
+ * Replace a match in a string, handling the case where the entire string is the match
+ */
+function replaceMatch(resolvedValue: string, match: string, formattedValue: string): string {
+    if (resolvedValue === match) {
+        return formattedValue
+    }
+    return resolvedValue.replace(match, formattedValue)
 }
 
 /**
@@ -77,13 +211,23 @@ export async function createNodeFunction(
             logger.info(`[NodeFactory] Input state.messages count: ${state.messages?.length || 0}`)
             logger.info(`[NodeFactory] Input state.state: ${JSON.stringify(state.state || {}).substring(0, 200)}...`)
             logger.info(`[NodeFactory] Input state.__userInput: ${String((state as any).__userInput || '').substring(0, 50)}...`)
+            logger.info(`[NodeFactory] Input state.__nodeOutputs: ${JSON.stringify(Object.keys((state as any).__nodeOutputs || {})).substring(0, 200)}`)
+
+            // Get previous node outputs for variable resolution
+            const nodeOutputs = (state as any).__nodeOutputs || {}
 
             const nodeData = { ...node.data }
             // Convert HTML markup to plain text in all inputs (the UI editor stores values with HTML)
             if (nodeData.inputs) {
                 nodeData.inputs = convertHtmlToText(nodeData.inputs)
             }
-            logger.info(`[NodeFactory] Node data inputs: ${JSON.stringify(nodeData.inputs || {}).substring(0, 300)}...`)
+            logger.info(`[NodeFactory] Node data inputs (before variable resolution): ${JSON.stringify(nodeData.inputs || {}).substring(0, 300)}...`)
+
+            // Resolve variables like {{ nodeId }} in inputs using outputs from previous nodes
+            if (nodeData.inputs) {
+                nodeData.inputs = resolveVariables(nodeData.inputs, nodeOutputs)
+            }
+            logger.info(`[NodeFactory] Node data inputs (after variable resolution): ${JSON.stringify(nodeData.inputs || {}).substring(0, 300)}...`)
 
             // Build input from state
             logger.info(`[NodeFactory] Building node input...`)
@@ -132,9 +276,14 @@ export async function createNodeFunction(
             // We spread the full result to preserve all data (input, output, raw, state, etc.)
             // that the UI Execution page needs to display. LangGraph passes this to the stream
             // listener which captures it in NodeStatusStreamer.
+            //
+            // IMPORTANT: We also store this node's result in __nodeOutputs so that subsequent
+            // nodes can reference it via {{ nodeId }} variable syntax.
             const stateUpdate: any = {
                 messages: result.messages || [],
                 state: result.state || {},
+                // Store this node's output for variable resolution by subsequent nodes
+                __nodeOutputs: { [nodeId]: result },
                 // Spread full result so Execution page has access to input, raw, output, etc.
                 ...result
             }
@@ -142,7 +291,11 @@ export async function createNodeFunction(
             logger.info(`[NodeFactory] Returning state update:`)
             logger.info(`[NodeFactory]   messages count: ${stateUpdate.messages?.length || 0}`)
             logger.info(`[NodeFactory]   state keys: ${Object.keys(stateUpdate.state || {}).join(', ')}`)
-            logger.info(`[NodeFactory]   output: ${String(stateUpdate.output).substring(0, 100)}...`)
+            logger.info(`[NodeFactory]   __nodeOutputs: storing result for ${nodeId}`)
+            const outputPreview = typeof stateUpdate.output === 'object'
+                ? JSON.stringify(stateUpdate.output).substring(0, 100)
+                : String(stateUpdate.output ?? '').substring(0, 100)
+            logger.info(`[NodeFactory]   output: ${outputPreview}...`)
             logger.info(`[NodeFactory] ========== NODE EXECUTION END: ${nodeId} ==========`)
 
             return stateUpdate

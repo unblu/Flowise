@@ -39,6 +39,68 @@ import SourceDocDialog from '@/ui-component/dialog/SourceDocDialog'
 
 import predictionApi from '@/api/prediction'
 
+/**
+ * Normalizes a message to have explicit role and content properties.
+ * Handles both plain objects {role, content} and serialized LangChain messages.
+ * LangChain messages have format: {lc, type, id: ["langchain_core", "messages", "HumanMessage"], kwargs: {content, ...}}
+ */
+const normalizeMessage = (message) => {
+    // Already has role property - return as is
+    if (message.role) {
+        return message
+    }
+
+    // Handle serialized LangChain message format
+    if (message.type === 'constructor' && message.id && Array.isArray(message.id) && message.kwargs) {
+        const messageType = message.id[message.id.length - 1] // e.g., "HumanMessage", "AIMessage"
+        let role = 'user'
+
+        switch (messageType) {
+            case 'HumanMessage':
+                role = 'user'
+                break
+            case 'AIMessage':
+                role = 'assistant'
+                break
+            case 'SystemMessage':
+                role = 'system'
+                break
+            case 'ToolMessage':
+                role = 'tool'
+                break
+            case 'FunctionMessage':
+                role = 'function'
+                break
+            default:
+                role = messageType?.toLowerCase()?.replace('message', '') || 'user'
+        }
+
+        return {
+            role,
+            content: message.kwargs.content,
+            name: message.kwargs.name,
+            tool_calls: message.kwargs.tool_calls,
+            tool_call_id: message.kwargs.tool_call_id,
+            additional_kwargs: message.kwargs.additional_kwargs
+        }
+    }
+
+    // Fallback - return with default role
+    return {
+        role: 'user',
+        content: message.content || message,
+        ...message
+    }
+}
+
+/**
+ * Normalizes an array of messages to ensure consistent format for rendering
+ */
+const normalizeMessages = (messages) => {
+    if (!Array.isArray(messages)) return []
+    return messages.map(normalizeMessage)
+}
+
 export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, onProceedSuccess }) => {
     const [dataView, setDataView] = useState('rendered')
     const [openFeedbackDialog, setOpenFeedbackDialog] = useState(false)
@@ -474,7 +536,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                         Input
                     </Typography>
                     {data && data.input && data.input.messages && Array.isArray(data.input.messages) && data.input.messages.length > 0 ? (
-                        data.input.messages.map((message, index) => (
+                        normalizeMessages(data.input.messages).map((message, index) => (
                             <Box
                                 key={index}
                                 sx={{

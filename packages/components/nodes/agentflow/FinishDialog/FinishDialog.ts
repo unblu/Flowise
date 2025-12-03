@@ -94,7 +94,7 @@ class FinishDialog_Agentflow implements INode {
         // Build response messages
         const responseMessages: BaseMessageLike[] = [new AIMessage(content)]
 
-        // Return LangGraph-compatible state update
+        // Return LangGraph-compatible state update with additional fields for UI display
         return {
             messages: responseMessages,
             state,
@@ -102,6 +102,10 @@ class FinishDialog_Agentflow implements INode {
                 resultCode,
                 isFinished: true,
                 content
+            },
+            // Additional fields for UI Execution display (backwards compatible)
+            input: {
+                resultCode
             }
         }
     }

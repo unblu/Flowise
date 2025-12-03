@@ -103,11 +103,16 @@ export class NativeLangGraphExecutor {
             }
             logger.info(`[LangGraph] Step 5: Runtime options built`)
 
+            // Compute terminal node IDs from flow data (nodes with no outgoing edges)
+            // This determines which nodes should stream their output to the UI
+            logger.info(`[LangGraph] Step 5.5: Computing terminal node IDs...`)
+            const terminalNodeIds = this.computeTerminalNodeIds(context.flowData.nodes, context.flowData.edges)
+
             // Execute the graph
             logger.info(`[LangGraph] Step 6: Starting graph execution (humanInput=${!!humanInput}, streaming=${streaming})...`)
             const executionResult = humanInput
-                ? await this.executeResume(compiledGraph, config, humanInput, streaming, streamer, runtimeOptions)
-                : await this.executeInitial(compiledGraph, config, question, streaming, streamer, runtimeOptions)
+                ? await this.executeResume(compiledGraph, config, humanInput, streaming, streamer, runtimeOptions, terminalNodeIds)
+                : await this.executeInitial(compiledGraph, config, question, streaming, streamer, runtimeOptions, terminalNodeIds)
 
             const { state: finalState, interruptData } = executionResult
             logger.info(`[LangGraph] Step 6: Graph execution completed`)
@@ -193,6 +198,18 @@ export class NativeLangGraphExecutor {
     }
 
     /**
+     * Compute terminal node IDs from flow data
+     * Terminal nodes are nodes that have no outgoing edges
+     */
+    private computeTerminalNodeIds(nodes: any[], edges: any[]): Set<string> {
+        const nodeIdsWithOutgoingEdges = new Set(edges.map((edge: any) => edge.source))
+        const terminalNodes = nodes.filter((node: any) => !nodeIdsWithOutgoingEdges.has(node.id))
+        const terminalNodeIds = new Set(terminalNodes.map((node: any) => node.id))
+        logger.info(`[LangGraph] computeTerminalNodeIds: Found ${terminalNodeIds.size} terminal nodes: ${Array.from(terminalNodeIds).join(', ')}`)
+        return terminalNodeIds
+    }
+
+    /**
      * Execute initial graph invocation
      *
      * Returns an object with:
@@ -205,7 +222,8 @@ export class NativeLangGraphExecutor {
         question: string,
         streaming: boolean | undefined,
         streamer?: NodeStatusStreamer,
-        runtimeOptions?: Record<string, any>
+        runtimeOptions?: Record<string, any>,
+        terminalNodeIds?: Set<string>
     ): Promise<{ state: any; interruptData?: any }> {
         logger.info(`[LangGraph] executeInitial: Building initial state...`)
         // IMPORTANT: Do NOT include __runtimeOptions in state - it contains non-serializable objects
@@ -232,7 +250,7 @@ export class NativeLangGraphExecutor {
         if (streaming && streamer) {
             logger.info(`[LangGraph] executeInitial: Starting streaming execution...`)
             streamer.streamStart()
-            return this.executeWithStreaming(compiledGraph, initialState, configWithRuntime, streamer)
+            return this.executeWithStreaming(compiledGraph, initialState, configWithRuntime, streamer, terminalNodeIds || new Set())
         }
 
         logger.info(`[LangGraph] executeInitial: Starting non-streaming invoke...`)
@@ -255,7 +273,8 @@ export class NativeLangGraphExecutor {
         humanInput: any,
         streaming: boolean | undefined,
         streamer?: NodeStatusStreamer,
-        runtimeOptions?: Record<string, any>
+        runtimeOptions?: Record<string, any>,
+        terminalNodeIds?: Set<string>
     ): Promise<{ state: any; interruptData?: any }> {
         logger.info(`[LangGraph] executeResume: Resuming from interrupt`)
         logger.info(`[LangGraph] executeResume: humanInput=${JSON.stringify(humanInput).substring(0, 200)}`)
@@ -359,7 +378,7 @@ export class NativeLangGraphExecutor {
             streamer.streamStart()
             // Restore UI state for previously executed nodes (UI-only, LangGraph handles actual state)
             await streamer.restoreFromCheckpoint(compiledGraph, configWithRuntime)
-            return this.executeWithStreaming(compiledGraph, resumeCommand, configWithRuntime, streamer)
+            return this.executeWithStreaming(compiledGraph, resumeCommand, configWithRuntime, streamer, terminalNodeIds || new Set())
         }
 
         const result = await compiledGraph.invoke(resumeCommand, configWithRuntime)
@@ -373,17 +392,22 @@ export class NativeLangGraphExecutor {
      * Returns an object with:
      * - state: The final accumulated state
      * - interruptData: The interrupt data if an interrupt was detected (undefined otherwise)
+     *
+     * @param terminalNodeIds - Set of node IDs that are terminal (have no outgoing edges).
+     *                          Only terminal nodes will stream their output as tokens.
      */
     private async executeWithStreaming(
         compiledGraph: any,
         input: any,
         config: RunnableConfig,
-        streamer: NodeStatusStreamer
+        streamer: NodeStatusStreamer,
+        terminalNodeIds: Set<string>
     ): Promise<{ state: any; interruptData?: any }> {
         logger.info(`[LangGraph] executeWithStreaming: Starting...`)
         logger.info(`[LangGraph] executeWithStreaming: Input type=${typeof input}`)
         logger.info(`[LangGraph] executeWithStreaming: Input keys=${Object.keys(input || {}).join(', ')}`)
         logger.info(`[LangGraph] executeWithStreaming: Config thread_id=${config?.configurable?.thread_id}`)
+        logger.info(`[LangGraph] executeWithStreaming: Terminal nodes=${Array.from(terminalNodeIds).join(', ')}`)
 
         let finalState: any = {
             messages: [],
@@ -434,9 +458,25 @@ export class NativeLangGraphExecutor {
                     }
                     logger.info(`[LangGraph] executeWithStreaming: Merged state, messages count=${finalState.messages.length}`)
 
-                    // Stream output token if string
-                    if (result.output && typeof result.output === 'string') {
-                        streamer.streamCustomEvent('token', result.output)
+                    // Stream output token for terminal nodes
+                    // Only terminal nodes (nodes with no outgoing edges) stream their output to the UI
+                    if (result.output && terminalNodeIds.has(nodeId)) {
+                        // Extract the actual content to stream - handle both string and object formats
+                        let outputContent: string | undefined
+                        if (typeof result.output === 'string') {
+                            outputContent = result.output
+                        } else if (typeof result.output === 'object' && result.output.content) {
+                            outputContent = typeof result.output.content === 'string'
+                                ? result.output.content
+                                : JSON.stringify(result.output.content)
+                        }
+
+                        if (outputContent) {
+                            logger.info(`[LangGraph] executeWithStreaming: Streaming output token for terminal node ${nodeId}`)
+                            streamer.streamCustomEvent('token', outputContent)
+                        }
+                    } else if (result.output) {
+                        logger.info(`[LangGraph] executeWithStreaming: NOT streaming output for non-terminal node ${nodeId}`)
                     }
                 }
             }
@@ -450,7 +490,10 @@ export class NativeLangGraphExecutor {
 
         logger.info(`[LangGraph] executeWithStreaming: Returning final state`)
         logger.info(`[LangGraph] executeWithStreaming: Final messages count=${finalState.messages.length}`)
-        logger.info(`[LangGraph] executeWithStreaming: Final output=${String(finalState.output).substring(0, 100)}...`)
+        const outputPreview = typeof finalState.output === 'object'
+            ? JSON.stringify(finalState.output).substring(0, 100)
+            : String(finalState.output ?? '').substring(0, 100)
+        logger.info(`[LangGraph] executeWithStreaming: Final output=${outputPreview}...`)
         logger.info(`[LangGraph] executeWithStreaming: Has interrupt data: ${!!interruptData}`)
         return { state: finalState, interruptData }
     }

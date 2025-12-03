@@ -233,11 +233,15 @@ class Retriever_Agentflow implements INode {
 
             newState = processTemplateVariables(newState, finalOutput)
 
-            // Return LangGraph-compatible state update
+            // Return LangGraph-compatible state update with additional fields for UI display
             return {
                 state: newState,
                 output: {
                     content: finalOutput
+                },
+                // Additional fields for UI Execution display (backwards compatible)
+                input: {
+                    question: retrieverQuery || userInput
                 }
             }
         } catch (e) {

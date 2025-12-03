@@ -78,13 +78,25 @@ export class NodeStatusStreamer {
 
         // Update executed data array for terminal states
         if (status === 'FINISHED' || status === 'ERROR' || status === 'STOPPED') {
-            // Spread the full nodeResult into data to preserve all fields (input, output, raw, state, etc.)
+            // Filter out internal LangGraph state fields (starting with __) from nodeResult
+            // These are used internally for variable resolution and should not be exposed to UI
+            const filteredResult: Record<string, any> = {}
+            if (nodeResult) {
+                for (const [key, value] of Object.entries(nodeResult)) {
+                    if (!key.startsWith('__')) {
+                        filteredResult[key] = value
+                    }
+                }
+            }
+
+            // Spread the filtered nodeResult into data to preserve all fields (input, output, raw, state, etc.)
             const executedData: IAgentflowExecutedData = {
                 nodeId,
                 nodeLabel,
                 data: {
+                    id: nodeId,
                     name: nodeMeta?.name || nodeId,
-                    ...(nodeResult || {}),
+                    ...filteredResult,
                     ...(error && { error })
                 },
                 previousNodeIds: nodeMeta?.previousNodeIds || [],

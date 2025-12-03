@@ -469,7 +469,7 @@ class ConditionAgent_Agentflow implements INode {
                 pastImageMessagesWithFileRef
             )
 
-            // Return LangGraph-compatible state update
+            // Return LangGraph-compatible state update with additional fields for UI display
             return {
                 state,
                 output: {
@@ -480,7 +480,9 @@ class ConditionAgent_Agentflow implements INode {
                         end: endTime,
                         delta: timeDelta
                     }
-                }
+                },
+                // Additional fields for UI Execution display (backwards compatible)
+                input: { messages: messagesWithFileReferences }
             }
         } catch (error) {
             if (options.analyticHandlers && llmIds) {

@@ -287,14 +287,18 @@ class HumanInput_Agentflow implements INode {
             responseMessages.push(new HumanMessage(humanInput.feedback))
         }
 
-        // Return LangGraph-compatible state update after resume
+        // Return LangGraph-compatible state update after resume with additional fields for UI display
         return {
             messages: responseMessages,
             state,
             output: {
                 conditions: outcomes,
-                matchedIndex: humanInput?.type === 'proceed' ? 0 : 1
-            }
+                matchedIndex: humanInput?.type === 'proceed' ? 0 : 1,
+                content: humanInputDescription
+            },
+            // Additional fields for UI Execution display (backwards compatible)
+            input: { messages: [...pastChatHistory, ...runtimeMessages], humanInputEnableFeedback },
+            chatHistory: [{ role: 'assistant', content: humanInputDescription }]
         }
     }
 }

@@ -160,7 +160,7 @@ class Loop_Agentflow implements INode {
             [nodeId]: currentCount + 1
         }
 
-        // Return LangGraph-compatible state update
+        // Return LangGraph-compatible state update with additional fields for UI display
         // The routing function will check __loopCounters to decide whether to loop or end
         return {
             state: newState,
@@ -171,6 +171,11 @@ class Loop_Agentflow implements INode {
                 maxLoopCount,
                 fallbackMessage,
                 currentLoopCount: currentCount + 1
+            },
+            // Additional fields for UI Execution display (backwards compatible)
+            input: {
+                nodeID: loopBackToNodeId,
+                maxLoopCount
             }
         }
     }

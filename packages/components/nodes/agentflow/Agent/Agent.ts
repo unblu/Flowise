@@ -1245,6 +1245,12 @@ class Agent_Agentflow implements INode {
             const responseMessages: BaseMessageLike[] = []
 
             // Add the final assistant response as AIMessage
+            const returnResponseAs = nodeData.inputs?.agentReturnResponseAs as string
+            let returnRole = 'user'
+            if (returnResponseAs === 'assistantMessage') {
+                returnRole = 'assistant'
+            }
+
             responseMessages.push(new AIMessage({
                 content: finalResponse,
                 name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id,
@@ -1255,11 +1261,33 @@ class Agent_Agentflow implements INode {
                 }
             }))
 
-            // Return LangGraph-compatible state update
+            // Build inputMessages for chatHistory (only for first node - when no runtime chat history)
+            const inputMessages: Array<{ role: string; content: string; name?: string }> = []
+            if (!runtimeChatHistory.length) {
+                if (userInputString) {
+                    inputMessages.push({ role: 'user', content: userInputString })
+                }
+            }
+
+            // Return LangGraph-compatible state update with additional fields for UI display
             return {
                 messages: responseMessages,
                 state: newState,
-                output
+                output,
+                // Additional fields for UI Execution display (backwards compatible)
+                input: {
+                    messages: messagesWithFileReferences,
+                    ...nodeData.inputs
+                },
+                chatHistory: [
+                    ...inputMessages,
+                    // End with the final assistant response
+                    {
+                        role: returnRole,
+                        content: finalResponse,
+                        name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
+                    }
+                ]
             }
         } catch (error) {
             if (options.analyticHandlers && llmIds) {

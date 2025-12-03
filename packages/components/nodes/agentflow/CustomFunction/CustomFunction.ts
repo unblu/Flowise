@@ -210,10 +210,17 @@ class CustomFunction_Agentflow implements INode {
 
             newState = processTemplateVariables(newState, finalOutput)
 
-            // Return LangGraph-compatible state update
+            // Return LangGraph-compatible state update with additional fields for UI display
             return {
                 state: newState,
-                output: finalOutput
+                output: {
+                    content: finalOutput
+                },
+                // Additional fields for UI Execution display (backwards compatible)
+                input: {
+                    inputVariables: functionInputVariables,
+                    code: javascriptFunction
+                }
             }
         } catch (e) {
             throw new Error(e)

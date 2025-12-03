@@ -51,6 +51,26 @@ export const AgentState = Annotation.Root({
     __loopCounters: Annotation<Record<string, number>>({
         reducer: (current, update) => ({ ...current, ...update }), // Merge loop counters
         default: () => ({})
+    }),
+    /**
+     * Stores outputs from all executed nodes, keyed by nodeId
+     * This enables variable resolution like {{ nodeId }} or {{ nodeId.output.path }}
+     */
+    __nodeOutputs: Annotation<Record<string, any>>({
+        reducer: (current, update) => ({ ...current, ...update }), // Merge node outputs
+        default: () => ({})
+    }),
+    /**
+     * UI display fields - these are passed through for the Execution page
+     * They are replaced (not merged) because they represent the current node's data
+     */
+    input: Annotation<any>({
+        reducer: (_, update) => update, // Replace with latest
+        default: () => ({})
+    }),
+    chatHistory: Annotation<any[]>({
+        reducer: (_, update) => update, // Replace with latest
+        default: () => []
     })
 })
 

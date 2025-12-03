@@ -76,10 +76,14 @@ class Iteration_Agentflow implements INode {
         // Get state from LangGraph input
         const state = getStateFromInput(input)
 
-        // Return LangGraph-compatible state update
+        // Return LangGraph-compatible state update with additional fields for UI display
         return {
             state,
             output: {
+                iterationInput: iterationInputArray
+            },
+            // Additional fields for UI Execution display (backwards compatible)
+            input: {
                 iterationInput: iterationInputArray
             }
         }
