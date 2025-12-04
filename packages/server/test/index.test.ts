@@ -28,6 +28,7 @@ import { agentflowHumanInputTest } from './services/agentflow-human-input.servic
 import { documentStoreServiceTest } from './services/documentstore.service.test'
 import { variablesServiceTest } from './services/variables.service.test'
 import { utilsTest } from './utils/utils.test'
+import { i18nTest } from './utils/i18n.test'
 import { createTestFixtures, cleanupTestFixtures } from './fixtures'
 
 // ⏱️ Test timeout is configured in vitest.config.ts (360000ms = 6 minutes)
@@ -152,4 +153,5 @@ describe('Services Test', () => {
 describe('Utils Test', () => {
     apiKeyTest()
     utilsTest()
+    i18nTest()
 })
