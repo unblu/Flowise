@@ -20,7 +20,7 @@ import useApi from '@/hooks/useApi'
 
 // ==============================|| CANVAS HEADER V2 ||============================== //
 
-const CanvasHeaderV2 = ({ chatflow, onAddNodes, onPreview }) => {
+const CanvasHeaderV2 = ({ chatflow, onAddNodes, onPreview, addNodesButtonRef }) => {
     const dispatch = useDispatch()
     const flowNameRef = useRef()
 
@@ -127,6 +127,7 @@ const CanvasHeaderV2 = ({ chatflow, onAddNodes, onPreview }) => {
             {/* Row 2: Add nodes button (left) + Preview button (right) */}
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ width: '100%', padding: '16px' }}>
                 <Button
+                    ref={addNodesButtonRef}
                     variant="outlined"
                     onClick={onAddNodes}
                     sx={{
@@ -181,7 +182,8 @@ const CanvasHeaderV2 = ({ chatflow, onAddNodes, onPreview }) => {
 CanvasHeaderV2.propTypes = {
     chatflow: PropTypes.object,
     onAddNodes: PropTypes.func,
-    onPreview: PropTypes.func
+    onPreview: PropTypes.func,
+    addNodesButtonRef: PropTypes.object
 }
 
 export default CanvasHeaderV2

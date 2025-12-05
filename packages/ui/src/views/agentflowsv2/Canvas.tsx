@@ -27,7 +27,7 @@ import ConnectionLine from './ConnectionLine'
 import StickyNote from './StickyNote'
 import CanvasHeaderV2 from './CanvasHeaderV2'
 import CanvasFooterV2 from './CanvasFooterV2'
-import AddNodes from '@/views/canvas/AddNodes'
+import AddNodesPopup from './AddNodesPopup'
 import ConfirmDialog from '@/ui-component/dialog/ConfirmDialog'
 import EditNodeDialog from '@/views/agentflowsv2/EditNodeDialog'
 import ChatPopUp from '@/views/chatmessage/ChatPopUp'
@@ -637,6 +637,7 @@ const AgentflowCanvas = () => {
 
     const [chatPopupOpen, setChatPopupOpen] = useState(false)
     const [addNodesOpen, setAddNodesOpen] = useState(false)
+    const addNodesButtonRef = useRef<HTMLButtonElement>(null)
 
     useEffect(() => {
         if (!chatflowId && !localStorage.getItem('duplicatedFlowData') && getNodesApi.data && nodes.length === 0) {
@@ -682,8 +683,18 @@ const AgentflowCanvas = () => {
                 {/* New Header */}
                 <CanvasHeaderV2
                     chatflow={chatflow}
-                    onAddNodes={() => setAddNodesOpen(true)}
+                    onAddNodes={() => setAddNodesOpen((prev) => !prev)}
                     onPreview={() => setChatPopupOpen(true)}
+                    addNodesButtonRef={addNodesButtonRef}
+                />
+
+                {/* Add Nodes Popup - anchored to the Add nodes button */}
+                <AddNodesPopup
+                    nodesData={getNodesApi.data}
+                    node={selectedNode}
+                    anchorEl={addNodesButtonRef.current}
+                    open={addNodesOpen}
+                    onClose={() => setAddNodesOpen(false)}
                 />
 
                 {/* Canvas Content */}
@@ -712,15 +723,6 @@ const AgentflowCanvas = () => {
                                 connectionLineComponent={ConnectionLine}
                             >
                                 <Background color='#aaa' gap={16} />
-                                <AddNodes
-                                    isAgentCanvas={true}
-                                    isAgentflowv2={true}
-                                    nodesData={getNodesApi.data}
-                                    node={selectedNode}
-                                    onFlowGenerated={triggerConfetti}
-                                    externalOpen={addNodesOpen}
-                                    onExternalOpenChange={setAddNodesOpen}
-                                />
                                 <EditNodeDialog
                                     show={editNodeDialogOpen}
                                     dialogProps={editNodeDialogProps}
