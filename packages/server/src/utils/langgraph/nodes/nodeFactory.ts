@@ -4,6 +4,8 @@ import get from 'lodash/get'
 import { IReactFlowNode } from '../../../Interface'
 import { AgentStateType, NativeGraphBuildContext } from '../state/annotation'
 import logger from '../../../utils/logger'
+import { lgLog, lgTimer } from '../logging'
+import { LogContext } from '../logging/types'
 
 /**
  * Converts HTML to plain text/markdown using TurndownService
@@ -39,19 +41,28 @@ function convertHtmlToText(value: any): any {
  *
  * @param value - The value to resolve variables in (can be string, array, or object)
  * @param nodeOutputs - Map of nodeId to their outputs from previous executions
+ * @param targetNodeId - The node ID where the variable is being resolved (for logging)
+ * @param inputField - The input field name (for logging)
+ * @param logCtx - Logging context
  * @returns The value with all variables resolved
  */
-function resolveVariables(value: any, nodeOutputs: Record<string, any>): any {
+function resolveVariables(
+    value: any,
+    nodeOutputs: Record<string, any>,
+    targetNodeId?: string,
+    inputField?: string,
+    logCtx?: LogContext
+): any {
     // Handle arrays recursively
     if (Array.isArray(value)) {
-        return value.map((item) => resolveVariables(item, nodeOutputs))
+        return value.map((item) => resolveVariables(item, nodeOutputs, targetNodeId, inputField, logCtx))
     }
 
     // Handle objects recursively
     if (typeof value === 'object' && value !== null) {
         const result: Record<string, any> = {}
         for (const [key, val] of Object.entries(value)) {
-            result[key] = resolveVariables(val, nodeOutputs)
+            result[key] = resolveVariables(val, nodeOutputs, targetNodeId, key, logCtx)
         }
         return result
     }
@@ -72,23 +83,26 @@ function resolveVariables(value: any, nodeOutputs: Record<string, any>): any {
         // Remove {{ }} and trim whitespace
         // Also handle escaped underscores from TurndownService (e.g., nodeId\_0 -> nodeId_0)
         const reference = match.replace(/[{}]/g, '').trim().replace(/\\_/g, '_')
-        logger.info(`[NodeFactory] Resolving variable: ${match} -> reference: ${reference}`)
 
         // Check if it's a node output reference like `nodeId.output.path`
         const outputMatch = reference.match(/^(.*?)\.output\.(.+)$/)
         if (outputMatch) {
             const [, nodeIdPart, outputPath] = outputMatch
-            // Clean nodeId (handle escaped underscores)
             const cleanNodeId = nodeIdPart.replace('\\', '')
             const nodeData = nodeOutputs[cleanNodeId]
 
-            logger.info(`[NodeFactory]   Output reference: nodeId=${cleanNodeId}, path=${outputPath}`)
-            logger.info(`[NodeFactory]   Node data exists: ${!!nodeData}`)
-
             if (nodeData?.output && outputPath.trim()) {
                 const variableValue = get(nodeData.output, outputPath)
-                logger.info(`[NodeFactory]   Resolved value from output.${outputPath}: ${String(variableValue).substring(0, 100)}`)
                 if (variableValue !== undefined) {
+                    lgLog.vars.resolved(
+                        targetNodeId || 'unknown',
+                        match,
+                        cleanNodeId,
+                        variableValue,
+                        inputField || 'unknown',
+                        outputPath,
+                        logCtx
+                    )
                     const formattedValue = formatValue(variableValue)
                     resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
                     continue
@@ -99,18 +113,6 @@ function resolveVariables(value: any, nodeOutputs: Record<string, any>): any {
         // Simple node reference like {{ nodeId }} - get the output content
         const cleanNodeId = reference.replace('\\', '')
         const nodeData = nodeOutputs[cleanNodeId]
-
-        logger.info(`[NodeFactory]   Simple node reference: nodeId=${cleanNodeId}`)
-        logger.info(`[NodeFactory]   Node outputs keys: ${Object.keys(nodeOutputs).join(', ')}`)
-        logger.info(`[NodeFactory]   Node data exists: ${!!nodeData}`)
-        if (nodeData) {
-            logger.info(`[NodeFactory]   Node data keys: ${Object.keys(nodeData).join(', ')}`)
-            logger.info(`[NodeFactory]   Node data.output type: ${typeof nodeData.output}`)
-            if (nodeData.output) {
-                logger.info(`[NodeFactory]   Node data.output keys: ${Object.keys(nodeData.output || {}).join(', ')}`)
-                logger.info(`[NodeFactory]   Node data.output.content: ${String(nodeData.output?.content).substring(0, 100)}`)
-            }
-        }
 
         if (nodeData) {
             // Get output value - try content first, then http.data, then the whole output
@@ -127,15 +129,28 @@ function resolveVariables(value: any, nodeOutputs: Record<string, any>): any {
                 actualValue = nodeOutput
             }
 
-            logger.info(`[NodeFactory]   Resolved actual value: ${String(actualValue).substring(0, 100)}`)
+            lgLog.vars.resolved(
+                targetNodeId || 'unknown',
+                match,
+                cleanNodeId,
+                actualValue,
+                inputField || 'unknown',
+                undefined,
+                logCtx
+            )
             const formattedValue = formatValue(actualValue)
             resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
         } else {
-            logger.warn(`[NodeFactory]   Could not resolve variable {{ ${reference} }} - node not found in outputs`)
+            lgLog.vars.unresolved(
+                targetNodeId || 'unknown',
+                match,
+                'node not found in outputs',
+                Object.keys(nodeOutputs),
+                logCtx
+            )
         }
     }
 
-    logger.info(`[NodeFactory] Variable resolution complete: ${String(resolvedValue).substring(0, 200)}`)
     return resolvedValue
 }
 
@@ -185,63 +200,60 @@ export async function createNodeFunction(
 ): Promise<(state: AgentStateType, config?: RunnableConfig) => Promise<Partial<AgentStateType>>> {
     const nodeName = node.data.name
     const nodeId = node.id
-
-    logger.info(`[NodeFactory] Creating node function for ${nodeId} (${nodeName})`)
+    const nodeLabel = node.data.label
 
     // Get the component metadata from componentNodes (loaded by NodesPool at startup)
     const component = context.componentNodes[nodeName]
     if (!component) {
-        logger.error(`[NodeFactory] Node type "${nodeName}" not found in component registry!`)
-        logger.error(`[NodeFactory] Available node types: ${Object.keys(context.componentNodes).slice(0, 20).join(', ')}...`)
         throw new Error(`Node type "${nodeName}" not found in component registry`)
     }
-    logger.info(`[NodeFactory]   Component found at: ${component.filePath}`)
 
     // Use require() instead of dynamic import() - the module is already cached by Node.js
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const nodeModule = require(component.filePath)
     const nodeInstance = new nodeModule.nodeClass()
-    logger.info(`[NodeFactory]   Node instance created`)
 
     // Return the state function (LangGraph passes state as first arg, config as second)
     return async (state: AgentStateType, config?: RunnableConfig): Promise<Partial<AgentStateType>> => {
+        // Create log context
+        const logCtx: LogContext = {
+            threadId: config?.configurable?.thread_id as string,
+            chatflowId: context.chatflowId
+        }
+
+        const nodeTimer = lgTimer.start(nodeId)
+
         try {
-            logger.info(`[NodeFactory] ========== NODE EXECUTION: ${nodeId} (${nodeName}) ==========`)
-            logger.info(`[NodeFactory] Input state keys: ${Object.keys(state).join(', ')}`)
-            logger.info(`[NodeFactory] Input state.messages count: ${state.messages?.length || 0}`)
-            logger.info(`[NodeFactory] Input state.state: ${JSON.stringify(state.state || {}).substring(0, 200)}...`)
-            logger.info(`[NodeFactory] Input state.__userInput: ${String((state as any).__userInput || '').substring(0, 50)}...`)
-            logger.info(`[NodeFactory] Input state.__nodeOutputs: ${JSON.stringify(Object.keys((state as any).__nodeOutputs || {})).substring(0, 200)}`)
+            // Log node start
+            lgLog.exec.nodeStart(nodeId, nodeName, nodeLabel || nodeId, state, undefined, undefined, logCtx)
 
             // Get previous node outputs for variable resolution
             const nodeOutputs = (state as any).__nodeOutputs || {}
 
+            // Count variables to resolve
+            const variableCount = JSON.stringify(node.data.inputs || {}).match(/{{.*?}}/g)?.length || 0
+            if (variableCount > 0) {
+                lgLog.vars.resolveStart(nodeId, Object.keys(node.data.inputs || {}), variableCount, logCtx)
+            }
+
             const nodeData = { ...node.data }
-            // Convert HTML markup to plain text in all inputs (the UI editor stores values with HTML)
+            // Convert HTML markup to plain text in all inputs
             if (nodeData.inputs) {
                 nodeData.inputs = convertHtmlToText(nodeData.inputs)
             }
-            logger.info(`[NodeFactory] Node data inputs (before variable resolution): ${JSON.stringify(nodeData.inputs || {}).substring(0, 300)}...`)
 
             // Resolve variables like {{ nodeId }} in inputs using outputs from previous nodes
             if (nodeData.inputs) {
-                nodeData.inputs = resolveVariables(nodeData.inputs, nodeOutputs)
+                nodeData.inputs = resolveVariables(nodeData.inputs, nodeOutputs, nodeId, 'inputs', logCtx)
             }
-            logger.info(`[NodeFactory] Node data inputs (after variable resolution): ${JSON.stringify(nodeData.inputs || {}).substring(0, 300)}...`)
 
             // Build input from state
-            logger.info(`[NodeFactory] Building node input...`)
             const input = buildNodeInput(state, node)
-            logger.info(`[NodeFactory] Node input type: ${typeof input}`)
-            logger.info(`[NodeFactory] Node input: ${JSON.stringify(input, null, 2).substring(0, 300)}...`)
 
             // Get runtime options from config.configurable (NOT from state, as state is persisted)
-            // Runtime options contain non-serializable objects like sseStreamer, appDataSource, etc.
             const runtimeOptions = (config?.configurable as any)?.__runtimeOptions || {}
-            logger.info(`[NodeFactory] Runtime options keys: ${Object.keys(runtimeOptions).join(', ')}`)
 
             // Execute the node with full options
-            logger.info(`[NodeFactory] Calling nodeInstance.run()...`)
             const result = await nodeInstance.run(nodeData, input, {
                 // Static context options
                 appDataSource: context.appDataSource,
@@ -263,46 +275,27 @@ export async function createNodeFunction(
                 workspaceId: runtimeOptions.workspaceId,
                 analyticHandlers: runtimeOptions.analyticHandlers
             })
-            logger.info(`[NodeFactory] nodeInstance.run() completed`)
-            logger.info(`[NodeFactory] Result type: ${typeof result}`)
-            logger.info(`[NodeFactory] Result keys: ${Object.keys(result || {}).join(', ')}`)
-            logger.info(`[NodeFactory] Result: ${JSON.stringify(result, null, 2).substring(0, 500)}...`)
 
-            // Return state update with full node result
-            // Note: Interrupt nodes (like HumanInput) now call interrupt() directly,
-            // so they will throw GraphInterrupt and never reach this point on first execution.
-            // On resume, they return normally with the result.
-            //
-            // We spread the full result to preserve all data (input, output, raw, state, etc.)
-            // that the UI Execution page needs to display. LangGraph passes this to the stream
-            // listener which captures it in NodeStatusStreamer.
-            //
-            // IMPORTANT: We also store this node's result in __nodeOutputs so that subsequent
-            // nodes can reference it via {{ nodeId }} variable syntax.
+            // Build state update
             const stateUpdate: any = {
                 messages: result.messages || [],
                 state: result.state || {},
-                // Store this node's output for variable resolution by subsequent nodes
                 __nodeOutputs: { [nodeId]: result },
-                // Spread full result so Execution page has access to input, raw, output, etc.
+                // Include node metadata for logging in streaming
+                __nodeType: nodeName,
+                __nodeName: nodeLabel || nodeId,
                 ...result
             }
 
-            logger.info(`[NodeFactory] Returning state update:`)
-            logger.info(`[NodeFactory]   messages count: ${stateUpdate.messages?.length || 0}`)
-            logger.info(`[NodeFactory]   state keys: ${Object.keys(stateUpdate.state || {}).join(', ')}`)
-            logger.info(`[NodeFactory]   __nodeOutputs: storing result for ${nodeId}`)
-            const outputPreview = typeof stateUpdate.output === 'object'
-                ? JSON.stringify(stateUpdate.output).substring(0, 100)
-                : String(stateUpdate.output ?? '').substring(0, 100)
-            logger.info(`[NodeFactory]   output: ${outputPreview}...`)
-            logger.info(`[NodeFactory] ========== NODE EXECUTION END: ${nodeId} ==========`)
+            // Log node complete
+            const duration = nodeTimer.stop()
+            lgLog.exec.nodeComplete(nodeId, nodeName, nodeLabel || nodeId, duration, result, logCtx)
+            lgLog.perf.nodeTiming(nodeId, nodeName, duration, logCtx)
 
             return stateUpdate
         } catch (error: any) {
-            logger.error(`[NodeFactory] ========== NODE EXECUTION FAILED: ${nodeId} ==========`)
-            logger.error(`[NodeFactory] Error message: ${error.message}`)
-            logger.error(`[NodeFactory] Error stack: ${error.stack}`)
+            const duration = nodeTimer.stop()
+            lgLog.exec.nodeError(nodeId, nodeName, nodeLabel || nodeId, error, duration, logCtx)
             throw error
         }
     }

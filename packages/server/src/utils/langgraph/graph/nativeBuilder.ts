@@ -1,6 +1,8 @@
 import { StateGraph, START, END } from '@langchain/langgraph'
 import { IReactFlowEdge } from '../../../Interface'
 import logger from '../../../utils/logger'
+import { lgLog } from '../logging'
+import { LogContext } from '../logging/types'
 
 // Import from modular files
 import { AgentState, AgentStateType, NativeGraphBuildContext, CONDITIONAL_NODE_TYPES } from '../state/annotation'
@@ -40,52 +42,40 @@ export class NativeLangGraphBuilder {
         const { flowData, chatflowId } = context
         const { nodes, edges } = flowData
 
-        logger.info(`[LangGraph] ========== GRAPH BUILD START ==========`)
-        logger.info(`[LangGraph] Building graph for chatflow ${chatflowId}`)
-        logger.info(`[LangGraph] Total nodes: ${nodes.length}`)
-        logger.info(`[LangGraph] Total edges: ${edges.length}`)
+        const logCtx: LogContext = { chatflowId }
 
-        // Log all nodes
-        logger.info(`[LangGraph] Nodes in flow:`)
-        for (const node of nodes) {
-            logger.info(`[LangGraph]   - ${node.id} (name=${node.data.name}, type=${node.data.type}, label=${node.data.label})`)
-        }
-
-        // Log all edges
-        logger.info(`[LangGraph] Edges in flow:`)
-        for (const edge of edges) {
-            logger.info(`[LangGraph]   - ${edge.source} -> ${edge.target} (sourceHandle=${edge.sourceHandle})`)
-        }
+        // Log graph build start
+        lgLog.graph.buildStart(chatflowId, nodes.length, edges.length, logCtx)
 
         // Create StateGraph with native annotation
-        logger.info(`[LangGraph] Creating StateGraph with AgentState annotation...`)
         const graph = new StateGraph(AgentState)
-        logger.info(`[LangGraph] StateGraph created`)
 
         // Find and validate start node
-        logger.info(`[LangGraph] Finding start node...`)
         const startNode = this.findStartNode(nodes)
-        logger.info(`[LangGraph] Start node found: ${startNode.id} (${startNode.data.name})`)
+
+        // Identify conditional and terminal nodes for logging
+        const conditionalNodeIds = nodes.filter((node) => CONDITIONAL_NODE_TYPES.includes(node.data.type)).map((n) => n.id)
+        const nodeIdsWithOutgoingEdges = new Set(edges.map((edge) => edge.source))
+        const terminalNodeIds = nodes.filter((node) => !nodeIdsWithOutgoingEdges.has(node.id)).map((n) => n.id)
+
+        // Log graph structure
+        lgLog.graph.structure(nodes, edges, conditionalNodeIds, terminalNodeIds, logCtx)
 
         // Add all nodes to the graph
-        logger.info(`[LangGraph] Adding nodes to graph...`)
         await this.addNodesToGraph(graph, nodes, context)
-        logger.info(`[LangGraph] All nodes added`)
 
         // Add edges to the graph
-        logger.info(`[LangGraph] Adding edges to graph...`)
-        this.addEdgesToGraph(graph, nodes, edges)
-        logger.info(`[LangGraph] All edges added`)
+        this.addEdgesToGraph(graph, nodes, edges, logCtx)
 
         // Connect START to the start node
-        logger.info(`[LangGraph] Connecting START -> ${startNode.id}`)
         ;(graph as any).addEdge(START, startNode.id)
 
         // Connect terminal nodes to END
-        logger.info(`[LangGraph] Connecting terminal nodes to END...`)
         this.connectTerminalNodes(graph, nodes, edges)
 
-        logger.info(`[LangGraph] ========== GRAPH BUILD END ==========`)
+        // Log graph build complete
+        lgLog.graph.buildComplete(chatflowId, 0, logCtx)
+
         return graph
     }
 
@@ -113,27 +103,18 @@ export class NativeLangGraphBuilder {
             const nodeId = node.id
             const nodeName = node.data.name
 
-            logger.info(`[LangGraph] Adding node: ${nodeId} (${nodeName})`)
-
             try {
                 if (nodeName === 'executeFlowAgentflow') {
                     // Special handling for ExecuteFlow nodes - embed compiled subgraph
-                    // LangGraph natively handles compiled graphs as subgraphs with proper
-                    // checkpoint namespacing and interrupt propagation
-                    logger.info(`[LangGraph]   -> ExecuteFlow node, building subgraph...`)
                     const compiledSubgraph = await buildSubgraphForExecuteFlow(node, context)
                     graph.addNode(nodeId, compiledSubgraph)
-                    logger.info(`[LangGraph]   -> Compiled subgraph added for ${nodeId}`)
                 } else {
                     // Regular nodes
-                    logger.info(`[LangGraph]   -> Creating node function...`)
                     const nodeFunction = await createNodeFunction(node, context)
                     graph.addNode(nodeId, nodeFunction)
-                    logger.info(`[LangGraph]   -> Node function added for ${nodeId}`)
                 }
             } catch (error: any) {
                 logger.error(`[LangGraph] Error adding node ${nodeId} (${nodeName}): ${error.message}`)
-                logger.error(`[LangGraph] Error stack: ${error.stack}`)
                 throw error
             }
         }
@@ -142,74 +123,52 @@ export class NativeLangGraphBuilder {
     /**
      * Add edges to the graph, handling both regular and conditional edges
      */
-    private addEdgesToGraph(graph: StateGraph<AgentStateType>, nodes: any[], edges: IReactFlowEdge[]): void {
+    private addEdgesToGraph(graph: StateGraph<AgentStateType>, nodes: any[], edges: IReactFlowEdge[], logCtx?: LogContext): void {
         // Identify condition nodes
-        logger.info(`[LangGraph] Identifying condition nodes (types: ${CONDITIONAL_NODE_TYPES.join(', ')})...`)
         const conditionNodes = nodes.filter((node) => CONDITIONAL_NODE_TYPES.includes(node.data.type))
         const conditionNodeIds = new Set(conditionNodes.map((node) => node.id))
-        logger.info(`[LangGraph] Found ${conditionNodes.length} condition nodes: ${conditionNodes.map((n) => n.id).join(', ') || 'none'}`)
 
         // Group edges by source for conditional routing
         const edgesBySource = this.groupEdgesBySource(edges)
 
         // Add regular edges (skip condition node edges)
-        logger.info(`[LangGraph] Adding regular edges...`)
-        let regularEdgeCount = 0
         for (const edge of edges) {
             if (conditionNodeIds.has(edge.source)) {
-                logger.info(`[LangGraph]   - Skipping edge ${edge.source} -> ${edge.target} (condition node source)`)
                 continue
             }
-            logger.info(`[LangGraph]   - Adding edge: ${edge.source} -> ${edge.target}`)
+            lgLog.routing.edgeTraversal(edge.source, edge.target, 'regular', logCtx)
             ;(graph as any).addEdge(edge.source, edge.target)
-            regularEdgeCount++
         }
-        logger.info(`[LangGraph] Added ${regularEdgeCount} regular edges`)
 
         // Add conditional edges for condition nodes
-        logger.info(`[LangGraph] Adding conditional edges...`)
         for (const conditionNode of conditionNodes) {
             const nodeId = conditionNode.id
             const nodeType = conditionNode.data.type
             const outgoingEdges = edgesBySource[nodeId] || []
 
-            logger.info(`[LangGraph]   - Condition node ${nodeId} (type: ${nodeType}) has ${outgoingEdges.length} outgoing edges`)
-
             if (outgoingEdges.length === 0) {
-                logger.warn(`[LangGraph]   - WARNING: Condition node ${nodeId} has no outgoing edges!`)
+                logger.warn(`[LangGraph] Condition node ${nodeId} has no outgoing edges`)
                 continue
             }
 
             // Special handling for Loop nodes
             if (nodeType === 'Loop') {
-                // Loop nodes can route to any previous node (dynamic target from output.nodeID)
-                // We need to include all possible targets: the edge target + END + all node IDs
                 const defaultTarget = outgoingEdges[0]?.target || END
-
-                // Get the loopBackToNode from the node's inputs to find the actual target
                 const loopBackToNode = conditionNode.data.inputs?.loopBackToNode as string
                 const loopTargetId = loopBackToNode?.split('-')[0]
-
-                // Possible targets: the configured loop target + END (for when max iterations reached)
-                const possibleTargets = loopTargetId
-                    ? [loopTargetId, END]
-                    : [defaultTarget, END]
-
-                logger.info(`[LangGraph]   - Loop node targets: ${possibleTargets.join(', ')}`)
+                const possibleTargets = loopTargetId ? [loopTargetId, END] : [defaultTarget, END]
 
                 const routingFn = createLoopRoutingFunction(nodeId, defaultTarget)
                 ;(graph as any).addConditionalEdges(nodeId, routingFn, possibleTargets)
-                logger.info(`[LangGraph]   - Loop conditional edges added for ${nodeId}`)
             } else {
                 // Standard conditional routing for other condition nodes
                 const pathMap = buildPathMap(outgoingEdges)
                 const possibleTargets = Object.values(pathMap)
-                logger.info(`[LangGraph]   - PathMap: ${JSON.stringify(pathMap)}`)
-                logger.info(`[LangGraph]   - Possible targets: ${possibleTargets.join(', ')}`)
+
+                lgLog.routing.pathMap(nodeId, pathMap, logCtx)
 
                 const routingFn = createRoutingFunction(pathMap, nodeId)
                 ;(graph as any).addConditionalEdges(nodeId, routingFn, possibleTargets)
-                logger.info(`[LangGraph]   - Conditional edges added for ${nodeId}`)
             }
         }
     }
@@ -236,7 +195,6 @@ export class NativeLangGraphBuilder {
         const terminalNodes = nodes.filter((node) => !nodeIdsWithOutgoingEdges.has(node.id))
 
         for (const terminalNode of terminalNodes) {
-            logger.debug(`[LangGraph] Connecting terminal node ${terminalNode.id} to END`)
             ;(graph as any).addEdge(terminalNode.id, END)
         }
     }
