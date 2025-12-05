@@ -7,34 +7,11 @@ import {
     INodeParams,
     IServerSideEventStreamer
 } from '../../../src/Interface'
-import { updateFlowState } from '../utils'
+import { updateFlowState, getStateFromInput, getUserInputFromInput } from '../utils'
 import { processTemplateVariables } from '../../../src/utils'
 import { DataSource } from 'typeorm'
 import { BaseRetriever } from '@langchain/core/retrievers'
 import { Document } from '@langchain/core/documents'
-
-/**
- * Helper to extract state from LangGraph input
- */
-function getStateFromInput(input: any): ICommonObject {
-    if (typeof input === 'object' && input?.state) {
-        return input.state
-    }
-    return {}
-}
-
-/**
- * Helper to extract user input string from LangGraph input
- */
-function getUserInputFromInput(input: any): string {
-    if (typeof input === 'string') {
-        return input
-    }
-    if (typeof input === 'object') {
-        return input.__userInput || input.question || ''
-    }
-    return ''
-}
 
 interface IKnowledgeBase {
     documentStore: string

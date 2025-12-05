@@ -6,6 +6,39 @@ import { BaseMessageLike } from '@langchain/core/messages'
 import { IFlowState } from './Interface.Agentflow'
 import { handleEscapeCharacters, mapMimeTypeToInputField } from '../../src/utils'
 
+/**
+ * Helper to extract state from LangGraph input
+ */
+export function getStateFromInput(input: any): ICommonObject {
+    if (typeof input === 'object' && input?.state) {
+        return input.state
+    }
+    return {}
+}
+
+/**
+ * Helper to extract messages from LangGraph input
+ */
+export function getMessagesFromInput(input: any): BaseMessageLike[] {
+    if (typeof input === 'object' && input?.messages) {
+        return input.messages
+    }
+    return []
+}
+
+/**
+ * Helper to extract user input from LangGraph input
+ */
+export function getUserInputFromInput(input: any): string {
+    if (typeof input === 'string') {
+        return input
+    }
+    if (typeof input === 'object') {
+        return input.__userInput || input.question || ''
+    }
+    return ''
+}
+
 export const addImagesToMessages = async (
     options: ICommonObject,
     allowImageUploads: boolean,

@@ -1,20 +1,10 @@
 import { ICommonObject, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
-import { updateFlowState } from '../utils'
+import { updateFlowState, getStateFromInput } from '../utils'
 import { processTemplateVariables } from '../../../src/utils'
 import { Tool } from '@langchain/core/tools'
 import { ToolMessage } from '@langchain/core/messages'
 import { ARTIFACTS_PREFIX, TOOL_ARGS_PREFIX } from '../../../src/agents'
 import zodToJsonSchema from 'zod-to-json-schema'
-
-/**
- * Helper to extract state from LangGraph input
- */
-function getStateFromInput(input: any): ICommonObject {
-    if (typeof input === 'object' && input?.state) {
-        return input.state
-    }
-    return {}
-}
 
 interface IToolInputArgs {
     inputArgName: string

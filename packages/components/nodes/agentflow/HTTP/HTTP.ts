@@ -4,16 +4,7 @@ import FormData from 'form-data'
 import * as querystring from 'querystring'
 import { getCredentialData, getCredentialParam, parseJsonBody } from '../../../src/utils'
 import { secureAxiosRequest } from '../../../src/httpSecurity'
-
-/**
- * Helper to extract state from LangGraph input
- */
-function getStateFromInput(input: any): ICommonObject {
-    if (typeof input === 'object' && input?.state) {
-        return input.state
-    }
-    return {}
-}
+import { getStateFromInput } from '../utils'
 
 class HTTP_Agentflow implements INode {
     label: string

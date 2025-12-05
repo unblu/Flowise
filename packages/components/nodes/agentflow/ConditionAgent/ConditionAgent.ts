@@ -5,43 +5,13 @@ import {
     getPastChatHistoryImageMessages,
     getUniqueImageMessages,
     processMessagesWithImages,
-    replaceBase64ImagesWithFileReferences
+    replaceBase64ImagesWithFileReferences,
+    getStateFromInput,
+    getMessagesFromInput,
+    getUserInputFromInput
 } from '../utils'
 import { CONDITION_AGENT_SYSTEM_PROMPT, DEFAULT_SUMMARIZER_TEMPLATE } from '../prompt'
 import { BaseChatModel } from '@langchain/core/language_models/chat_models'
-
-/**
- * Helper to extract state from LangGraph input
- */
-function getStateFromInput(input: any): ICommonObject {
-    if (typeof input === 'object' && input?.state) {
-        return input.state
-    }
-    return {}
-}
-
-/**
- * Helper to extract messages from LangGraph input
- */
-function getMessagesFromInput(input: any): BaseMessageLike[] {
-    if (typeof input === 'object' && input?.messages) {
-        return input.messages
-    }
-    return []
-}
-
-/**
- * Helper to extract user input string from LangGraph input
- */
-function getUserInputFromInput(input: any): string {
-    if (typeof input === 'string') {
-        return input
-    }
-    if (typeof input === 'object') {
-        return input.__userInput || input.question || ''
-    }
-    return ''
-}
 
 class ConditionAgent_Agentflow implements INode {
     label: string

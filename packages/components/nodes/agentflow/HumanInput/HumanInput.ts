@@ -13,26 +13,7 @@ import {
 } from '../../../src/Interface'
 import { AIMessage, AIMessageChunk, BaseMessageLike, HumanMessage } from '@langchain/core/messages'
 import { DEFAULT_HUMAN_INPUT_DESCRIPTION, DEFAULT_HUMAN_INPUT_DESCRIPTION_HTML } from '../prompt'
-
-/**
- * Helper to extract state from LangGraph input
- */
-function getStateFromInput(input: any): ICommonObject {
-    if (typeof input === 'object' && input?.state) {
-        return input.state
-    }
-    return {}
-}
-
-/**
- * Helper to extract messages from LangGraph input
- */
-function getMessagesFromInput(input: any): BaseMessageLike[] {
-    if (typeof input === 'object' && input?.messages) {
-        return input.messages
-    }
-    return []
-}
+import { getStateFromInput, getMessagesFromInput } from '../utils'
 
 class HumanInput_Agentflow implements INode {
     label: string

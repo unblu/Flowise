@@ -1,39 +1,6 @@
 import { ICommonObject, IDatabaseEntity, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
 import { DataSource } from 'typeorm'
-import { BaseMessageLike } from '@langchain/core/messages'
-
-/**
- * Helper to extract state from LangGraph input
- */
-function getStateFromInput(input: any): ICommonObject {
-    if (typeof input === 'object' && input?.state) {
-        return input.state
-    }
-    return {}
-}
-
-/**
- * Helper to extract messages from LangGraph input
- */
-function getMessagesFromInput(input: any): BaseMessageLike[] {
-    if (typeof input === 'object' && input?.messages) {
-        return input.messages
-    }
-    return []
-}
-
-/**
- * Helper to extract user input string from LangGraph input
- */
-function getUserInputFromInput(input: any): string {
-    if (typeof input === 'string') {
-        return input
-    }
-    if (typeof input === 'object') {
-        return input.__userInput || input.question || ''
-    }
-    return ''
-}
+import { getStateFromInput, getMessagesFromInput, getUserInputFromInput } from '../utils'
 
 class ExecuteFlow_Agentflow implements INode {
     label: string

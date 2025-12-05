@@ -120,17 +120,12 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {}
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            // Use LangGraph-compatible input format
+            const result = await nodeClass.run(nodeData, { state: {} }, options)
 
             expect(result).toBeDefined()
-            expect(result.id).toBe('test-node-1')
-            expect(result.name).toBe('finishDialogAgentflow')
             expect(result.input.resultCode).toBe('SOLVED')
             expect(result.output.resultCode).toBe('SOLVED')
             expect(result.output.isFinished).toBe(true)
@@ -154,13 +149,10 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: { someKey: 'someValue' }
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            // Use LangGraph-compatible input format with state
+            const result = await nodeClass.run(nodeData, { state: { someKey: 'someValue' } }, options)
 
             expect(result.output.resultCode).toBe('HAND_OFF')
             expect(result.output.isFinished).toBe(true)
@@ -185,13 +177,9 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {}
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {} }, options)
 
             expect(result.output.resultCode).toBe('ABORTED')
             expect(result.output.isFinished).toBe(true)
@@ -213,13 +201,9 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {}
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {} }, options)
 
             // Should default to SOLVED
             expect(result.output.resultCode).toBe('SOLVED')
@@ -239,13 +223,9 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {}
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {} }, options)
 
             // Should default to SOLVED
             expect(result.output.resultCode).toBe('SOLVED')
@@ -267,13 +247,9 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {}
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {} }, options)
 
             // Should still work with the invalid code (validation happens in buildAgentflow.ts)
             expect(result.output.resultCode).toBe('INVALID_CODE')
@@ -281,7 +257,7 @@ describe('FinishDialog Agentflow Node', () => {
             expect(result.output.content).toBe('This conversation has been resolved. Thank you!')
         })
 
-        it('should preserve state from agentflowRuntime', async () => {
+        it('should preserve state from LangGraph input', async () => {
             const testState = {
                 userId: '123',
                 conversationId: 'abc',
@@ -302,18 +278,15 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: testState
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            // Pass state via LangGraph-compatible input
+            const result = await nodeClass.run(nodeData, { state: testState }, options)
 
             expect(result.state).toEqual(testState)
         })
 
-        it('should handle missing agentflowRuntime', async () => {
+        it('should handle empty input (no state)', async () => {
             const nodeData: INodeData = {
                 id: 'test-node-8',
                 label: 'Test Finish Dialog',
@@ -330,11 +303,13 @@ describe('FinishDialog Agentflow Node', () => {
 
             const options: ICommonObject = {}
 
+            // Pass empty string input (no state object)
             const result = await nodeClass.run(nodeData, '', options)
 
             expect(result.output.resultCode).toBe('SOLVED')
             expect(result.output.isFinished).toBe(true)
-            expect(result.state).toBeUndefined()
+            // When input has no state, getStateFromInput returns {}
+            expect(result.state).toEqual({})
         })
     })
 
@@ -354,20 +329,15 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {}
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {} }, options)
 
-            // Check output structure
-            expect(result).toHaveProperty('id')
-            expect(result).toHaveProperty('name')
-            expect(result).toHaveProperty('input')
-            expect(result).toHaveProperty('output')
+            // Check LangGraph-compatible output structure
+            expect(result).toHaveProperty('messages')
             expect(result).toHaveProperty('state')
+            expect(result).toHaveProperty('output')
+            expect(result).toHaveProperty('input')
 
             // Check input structure
             expect(result.input).toHaveProperty('resultCode')
@@ -377,7 +347,7 @@ describe('FinishDialog Agentflow Node', () => {
             expect(result.output).toHaveProperty('isFinished')
             expect(result.output).toHaveProperty('content')
 
-            // Ensure no extra fields
+            // Ensure no extra fields in output
             expect(Object.keys(result.output).length).toBe(3)
         })
 
@@ -396,17 +366,39 @@ describe('FinishDialog Agentflow Node', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {}
-                }
-            }
+            const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {} }, options)
 
             // Should NOT have 'message' field (only 'content')
             expect(result.output).not.toHaveProperty('message')
             expect(result.output).toHaveProperty('content')
+        })
+
+        it('should include messages array with AIMessage', async () => {
+            const nodeData: INodeData = {
+                id: 'test-node-11',
+                label: 'Test Finish Dialog',
+                name: 'finishDialogAgentflow',
+                version: 1,
+                type: 'FinishDialog',
+                baseClasses: ['FinishDialog'],
+                category: 'Agent Flows',
+                inputs: {
+                    reason: 'SOLVED'
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {}
+
+            const result = await nodeClass.run(nodeData, { state: {} }, options)
+
+            // Should have messages array for LangGraph compatibility
+            expect(result.messages).toBeDefined()
+            expect(Array.isArray(result.messages)).toBe(true)
+            expect(result.messages.length).toBe(1)
+            expect(result.messages[0].content).toBe('This conversation has been resolved. Thank you!')
         })
     })
 })

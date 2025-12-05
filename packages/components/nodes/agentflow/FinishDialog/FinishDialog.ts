@@ -1,15 +1,6 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { AIMessage, BaseMessageLike } from '@langchain/core/messages'
-
-/**
- * Helper to extract state from LangGraph input
- */
-function getStateFromInput(input: any): ICommonObject {
-    if (typeof input === 'object' && input?.state) {
-        return input.state
-    }
-    return {}
-}
+import { getStateFromInput } from '../utils'
 
 class FinishDialog_Agentflow implements INode {
     label: string
