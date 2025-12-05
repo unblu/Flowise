@@ -27,7 +27,7 @@ import { enqueueSnackbar as enqueueSnackbarAction, closeSnackbar as closeSnackba
 // Utils
 import { getLocalStorageChatflow, removeLocalStorageChatHistory } from '@/utils/genericHelper'
 
-const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange }) => {
+const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange, externalOpen }) => {
     const theme = useTheme()
     const { confirm } = useConfirm()
     const dispatch = useDispatch()
@@ -140,6 +140,15 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange }) => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, chatflowid])
 
+    // Handle external open state
+    useEffect(() => {
+        if (externalOpen !== undefined && externalOpen !== open) {
+            setOpen(externalOpen)
+            if (onOpenChange) onOpenChange(externalOpen)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [externalOpen])
+
     return (
         <>
             <StyledFab
@@ -238,7 +247,8 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange }) => {
 ChatPopUp.propTypes = {
     chatflowid: PropTypes.string,
     isAgentCanvas: PropTypes.bool,
-    onOpenChange: PropTypes.func
+    onOpenChange: PropTypes.func,
+    externalOpen: PropTypes.bool
 }
 
 export default memo(ChatPopUp)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback, useContext } from 'react'
-import ReactFlow, { addEdge, Controls, MiniMap, Background, useNodesState, useEdgesState } from 'reactflow'
+import ReactFlow, { addEdge, Background, useNodesState, useEdgesState } from 'reactflow'
 import 'reactflow/dist/style.css'
 import './index.css'
 import { useReward } from 'react-rewards'
@@ -16,7 +16,7 @@ import {
 import { omit, cloneDeep } from 'lodash'
 
 // material-ui
-import { Toolbar, Box, AppBar, Button, Fab } from '@mui/material'
+import { Box, Button, Fab } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 
 // project imports
@@ -25,7 +25,8 @@ import IterationNode from './IterationNode'
 import AgentFlowEdge from './AgentFlowEdge'
 import ConnectionLine from './ConnectionLine'
 import StickyNote from './StickyNote'
-import CanvasHeader from '@/views/canvas/CanvasHeader'
+import CanvasHeaderV2 from './CanvasHeaderV2'
+import CanvasFooterV2 from './CanvasFooterV2'
 import AddNodes from '@/views/canvas/AddNodes'
 import ConfirmDialog from '@/ui-component/dialog/ConfirmDialog'
 import EditNodeDialog from '@/views/agentflowsv2/EditNodeDialog'
@@ -42,7 +43,7 @@ import useApi from '@/hooks/useApi'
 import useConfirm from '@/hooks/useConfirm'
 
 // icons
-import { IconX, IconRefreshAlert, IconMagnetFilled, IconMagnetOff, IconArtboard, IconArtboardOff } from '@tabler/icons-react'
+import { IconX, IconRefreshAlert } from '@tabler/icons-react'
 
 // utils
 import {
@@ -67,7 +68,6 @@ const edgeTypes = { agentFlow: AgentFlowEdge }
 const AgentflowCanvas = () => {
     const theme = useTheme()
     const navigate = useNavigate()
-    const customization = useSelector((state) => state.customization)
 
     const { state } = useLocation()
     const templateFlowData = state ? state.templateFlowData : ''
@@ -100,8 +100,6 @@ const AgentflowCanvas = () => {
     const [isSyncNodesButtonEnabled, setIsSyncNodesButtonEnabled] = useState(false)
     const [editNodeDialogOpen, setEditNodeDialogOpen] = useState(false)
     const [editNodeDialogProps, setEditNodeDialogProps] = useState({})
-    const [isSnappingEnabled, setIsSnappingEnabled] = useState(false)
-    const [isBackgroundEnabled, setIsBackgroundEnabled] = useState(true)
 
     const reactFlowWrapper = useRef(null)
 
@@ -638,6 +636,7 @@ const AgentflowCanvas = () => {
     usePrompt('You have unsaved changes! Do you want to navigate away?', canvasDataStore.isDirty)
 
     const [chatPopupOpen, setChatPopupOpen] = useState(false)
+    const [addNodesOpen, setAddNodesOpen] = useState(false)
 
     useEffect(() => {
         if (!chatflowId && !localStorage.getItem('duplicatedFlowData') && getNodesApi.data && nodes.length === 0) {
@@ -679,28 +678,16 @@ const AgentflowCanvas = () => {
                 }}
             />
 
-            <Box>
-                <AppBar
-                    enableColorOnDark
-                    position='fixed'
-                    color='inherit'
-                    elevation={1}
-                    sx={{
-                        bgcolor: theme.palette.background.default
-                    }}
-                >
-                    <Toolbar>
-                        <CanvasHeader
-                            chatflow={chatflow}
-                            handleSaveFlow={handleSaveFlow}
-                            handleDeleteFlow={handleDeleteFlow}
-                            handleLoadFlow={handleLoadFlow}
-                            isAgentCanvas={true}
-                            isAgentflowV2={true}
-                        />
-                    </Toolbar>
-                </AppBar>
-                <Box sx={{ pt: '70px', height: '100vh', width: '100%' }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100%' }}>
+                {/* New Header */}
+                <CanvasHeaderV2
+                    chatflow={chatflow}
+                    onAddNodes={() => setAddNodesOpen(true)}
+                    onPreview={() => setChatPopupOpen(true)}
+                />
+
+                {/* Canvas Content */}
+                <Box sx={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
                     <div className='reactflow-parent-wrapper'>
                         <div className='reactflow-wrapper' ref={reactFlowWrapper}>
                             <ReactFlow
@@ -721,55 +708,18 @@ const AgentflowCanvas = () => {
                                 deleteKeyCode={canvas.canvasDialogShow ? null : ['Delete']}
                                 minZoom={0.5}
                                 snapGrid={[25, 25]}
-                                snapToGrid={isSnappingEnabled}
+                                snapToGrid={false}
                                 connectionLineComponent={ConnectionLine}
                             >
-                                <Controls
-                                    className={customization.isDarkMode ? 'dark-mode-controls' : ''}
-                                    style={{
-                                        display: 'flex',
-                                        flexDirection: 'row',
-                                        left: '50%',
-                                        transform: 'translate(-50%, -50%)'
-                                    }}
-                                >
-                                    <button
-                                        className='react-flow__controls-button react-flow__controls-interactive'
-                                        onClick={() => {
-                                            setIsSnappingEnabled(!isSnappingEnabled)
-                                        }}
-                                        title='toggle snapping'
-                                        aria-label='toggle snapping'
-                                    >
-                                        {isSnappingEnabled ? <IconMagnetFilled /> : <IconMagnetOff />}
-                                    </button>
-                                    <button
-                                        className='react-flow__controls-button react-flow__controls-interactive'
-                                        onClick={() => {
-                                            setIsBackgroundEnabled(!isBackgroundEnabled)
-                                        }}
-                                        title='toggle background'
-                                        aria-label='toggle background'
-                                    >
-                                        {isBackgroundEnabled ? <IconArtboard /> : <IconArtboardOff />}
-                                    </button>
-                                </Controls>
-                                <MiniMap
-                                    nodeStrokeWidth={3}
-                                    nodeColor={customization.isDarkMode ? '#2d2d2d' : '#e2e2e2'}
-                                    nodeStrokeColor={customization.isDarkMode ? '#525252' : '#fff'}
-                                    maskColor={customization.isDarkMode ? 'rgb(45, 45, 45, 0.6)' : 'rgb(240, 240, 240, 0.6)'}
-                                    style={{
-                                        backgroundColor: customization.isDarkMode ? theme.palette.background.default : '#fff'
-                                    }}
-                                />
-                                {isBackgroundEnabled && <Background color='#aaa' gap={16} />}
+                                <Background color='#aaa' gap={16} />
                                 <AddNodes
                                     isAgentCanvas={true}
                                     isAgentflowv2={true}
                                     nodesData={getNodesApi.data}
                                     node={selectedNode}
                                     onFlowGenerated={triggerConfetti}
+                                    externalOpen={addNodesOpen}
+                                    onExternalOpenChange={setAddNodesOpen}
                                 />
                                 <EditNodeDialog
                                     show={editNodeDialogOpen}
@@ -796,11 +746,14 @@ const AgentflowCanvas = () => {
                                         <IconRefreshAlert />
                                     </Fab>
                                 )}
-                                <ChatPopUp isAgentCanvas={true} chatflowid={chatflowId} onOpenChange={setChatPopupOpen} />
+                                <ChatPopUp isAgentCanvas={true} chatflowid={chatflowId} onOpenChange={setChatPopupOpen} externalOpen={chatPopupOpen} />
                                 {!chatPopupOpen && <ValidationPopUp isAgentCanvas={true} chatflowid={chatflowId} />}
                             </ReactFlow>
                         </div>
                     </div>
+
+                    {/* New Footer */}
+                    <CanvasFooterV2 onSave={() => handleSaveFlow(chatflow?.name || `Untitled ${canvasTitle}`)} />
                 </Box>
                 <ConfirmDialog />
             </Box>
