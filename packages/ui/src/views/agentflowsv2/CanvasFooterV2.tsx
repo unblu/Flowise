@@ -19,9 +19,8 @@ const CanvasFooterV2 = ({ onSave }) => {
                 right: 0,
                 bottom: 0,
                 left: 0,
-                background: '#FFFFFF',
-                boxShadow: '0 1px 0 0 #DCDCE0 inset',
-                borderTop: '1px solid #DCDCE0',
+                background: '#ffffff',
+                boxShadow: 'inset 0px 1px 0px 0px #dcdce0',
                 zIndex: 1000
             }}
         >
@@ -35,12 +34,17 @@ const CanvasFooterV2 = ({ onSave }) => {
                     alignItems: 'center',
                     gap: '4px',
                     borderRadius: '4px',
-                    backgroundColor: '#FA6019',
-                    color: '#FFFFFF',
-                    textTransform: 'none',
+                    backgroundColor: '#fa6019',
+                    color: '#ffffff',
+                    fontFamily: '"Rubik", sans-serif',
+                    fontSize: '14px',
                     fontWeight: 500,
+                    lineHeight: '20px',
+                    textTransform: 'none',
+                    boxShadow: 'none',
                     '&:hover': {
-                        backgroundColor: '#e55516'
+                        backgroundColor: '#e55516',
+                        boxShadow: 'none'
                     }
                 }}
             >

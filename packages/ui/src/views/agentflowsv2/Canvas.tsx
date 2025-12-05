@@ -26,6 +26,7 @@ import AgentFlowEdge from './AgentFlowEdge'
 import ConnectionLine from './ConnectionLine'
 import StickyNote from './StickyNote'
 import CanvasHeaderV2 from './CanvasHeaderV2'
+import CanvasToolbarV2 from './CanvasToolbarV2'
 import CanvasFooterV2 from './CanvasFooterV2'
 import AddNodesPopup from './AddNodesPopup'
 import ConfirmDialog from '@/ui-component/dialog/ConfirmDialog'
@@ -680,12 +681,14 @@ const AgentflowCanvas = () => {
             />
 
             <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100%' }}>
-                {/* New Header */}
-                <CanvasHeaderV2
-                    chatflow={chatflow}
+                {/* Header - Workflow Name */}
+                <CanvasHeaderV2 chatflow={chatflow} />
+
+                {/* Toolbar - Add nodes + Preview buttons */}
+                <CanvasToolbarV2
+                    ref={addNodesButtonRef}
                     onAddNodes={() => setAddNodesOpen((prev) => !prev)}
                     onPreview={() => setChatPopupOpen(true)}
-                    addNodesButtonRef={addNodesButtonRef}
                 />
 
                 {/* Add Nodes Popup - anchored to the Add nodes button */}
