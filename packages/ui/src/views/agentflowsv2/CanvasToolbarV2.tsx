@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types'
-import { forwardRef } from 'react'
+import { forwardRef, useImperativeHandle, useRef } from 'react'
 
 // material-ui
 import { Box, Button } from '@mui/material'
@@ -14,7 +14,20 @@ interface CanvasToolbarV2Props {
     onPreview: () => void
 }
 
-const CanvasToolbarV2 = forwardRef<HTMLButtonElement, CanvasToolbarV2Props>(({ onAddNodes, onPreview }, ref) => {
+export interface CanvasToolbarV2Ref {
+    addNodesButton: HTMLButtonElement | null
+    previewButton: HTMLButtonElement | null
+}
+
+const CanvasToolbarV2 = forwardRef<CanvasToolbarV2Ref, CanvasToolbarV2Props>(({ onAddNodes, onPreview }, ref) => {
+    const addNodesButtonRef = useRef<HTMLButtonElement>(null)
+    const previewButtonRef = useRef<HTMLButtonElement>(null)
+
+    useImperativeHandle(ref, () => ({
+        addNodesButton: addNodesButtonRef.current,
+        previewButton: previewButtonRef.current
+    }))
+
     return (
         <Box
             sx={{
@@ -29,7 +42,7 @@ const CanvasToolbarV2 = forwardRef<HTMLButtonElement, CanvasToolbarV2Props>(({ o
         >
             {/* Left: Add nodes button */}
             <Button
-                ref={ref}
+                ref={addNodesButtonRef}
                 variant="outlined"
                 onClick={onAddNodes}
                 sx={{
@@ -60,6 +73,7 @@ const CanvasToolbarV2 = forwardRef<HTMLButtonElement, CanvasToolbarV2Props>(({ o
             {/* Right: Preview button */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Button
+                    ref={previewButtonRef}
                     variant="outlined"
                     startIcon={<IconEye size={16} />}
                     onClick={onPreview}

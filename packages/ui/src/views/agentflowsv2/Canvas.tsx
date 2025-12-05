@@ -26,7 +26,7 @@ import AgentFlowEdge from './AgentFlowEdge'
 import ConnectionLine from './ConnectionLine'
 import StickyNote from './StickyNote'
 import CanvasHeaderV2 from './CanvasHeaderV2'
-import CanvasToolbarV2 from './CanvasToolbarV2'
+import CanvasToolbarV2, { CanvasToolbarV2Ref } from './CanvasToolbarV2'
 import CanvasFooterV2 from './CanvasFooterV2'
 import AddNodesPopup from './AddNodesPopup'
 import ConfirmDialog from '@/ui-component/dialog/ConfirmDialog'
@@ -638,7 +638,7 @@ const AgentflowCanvas = () => {
 
     const [chatPopupOpen, setChatPopupOpen] = useState(false)
     const [addNodesOpen, setAddNodesOpen] = useState(false)
-    const addNodesButtonRef = useRef<HTMLButtonElement>(null)
+    const toolbarRef = useRef<CanvasToolbarV2Ref>(null)
 
     useEffect(() => {
         if (!chatflowId && !localStorage.getItem('duplicatedFlowData') && getNodesApi.data && nodes.length === 0) {
@@ -686,16 +686,16 @@ const AgentflowCanvas = () => {
 
                 {/* Toolbar - Add nodes + Preview buttons */}
                 <CanvasToolbarV2
-                    ref={addNodesButtonRef}
+                    ref={toolbarRef}
                     onAddNodes={() => setAddNodesOpen((prev) => !prev)}
-                    onPreview={() => setChatPopupOpen(true)}
+                    onPreview={() => setChatPopupOpen((prev) => !prev)}
                 />
 
                 {/* Add Nodes Popup - anchored to the Add nodes button */}
                 <AddNodesPopup
                     nodesData={getNodesApi.data}
                     node={selectedNode}
-                    anchorEl={addNodesButtonRef.current}
+                    anchorEl={toolbarRef.current?.addNodesButton}
                     open={addNodesOpen}
                     onClose={() => setAddNodesOpen(false)}
                 />
@@ -751,8 +751,14 @@ const AgentflowCanvas = () => {
                                         <IconRefreshAlert />
                                     </Fab>
                                 )}
-                                <ChatPopUp isAgentCanvas={true} chatflowid={chatflowId} onOpenChange={setChatPopupOpen} externalOpen={chatPopupOpen} />
-                                {!chatPopupOpen && <ValidationPopUp isAgentCanvas={true} chatflowid={chatflowId} />}
+                                <ChatPopUp
+                                    isAgentCanvas={true}
+                                    chatflowid={chatflowId}
+                                    onOpenChange={setChatPopupOpen}
+                                    externalOpen={chatPopupOpen}
+                                    anchorEl={toolbarRef.current?.previewButton}
+                                />
+                                <ValidationPopUp chatflowid={chatflowId} hidden={true} />
                             </ReactFlow>
                         </div>
                     </div>
