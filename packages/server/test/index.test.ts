@@ -33,6 +33,7 @@ import { conditionalRoutingTest } from './utils/langgraph/conditionalRouting.tes
 import { annotationTest } from './utils/langgraph/annotation.test'
 import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
 import { nativeBuilderTest } from './utils/langgraph/nativeBuilder.test'
+import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test'
 import { createTestFixtures, cleanupTestFixtures } from './fixtures'
 
 // ⏱️ Test timeout is configured in vitest.config.ts (360000ms = 6 minutes)
@@ -158,6 +159,10 @@ describe('Utils Test', () => {
     apiKeyTest()
     utilsTest()
     flowDataFilterTest()
+})
+
+describe('Middlewares Test', () => {
+    unbluAuthMiddlewareTest()
 })
 
 describe('LangGraph Test', () => {
