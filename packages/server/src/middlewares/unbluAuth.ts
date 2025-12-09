@@ -6,29 +6,43 @@ import logger from '../utils/logger'
 
 /**
  * JWT payload structure expected from Unblu tokens
- * @property userId - Unique identifier for the user
- * @property accountId - Account identifier (used as workspaceId and organizationId)
+ * @property unbluAccountId - Account identifier (used as workspaceId and organizationId)
+ * @property userId - Optional unique identifier for the user (falls back to unbluAccountId if not present)
  * @property isAdmin - Optional flag indicating admin privileges
  * @property email - Optional user email address
  * @property name - Optional user display name
  * @property permissions - Optional array of permission strings
+ * @property exp - Standard JWT expiry claim
+ * @property iat - Standard JWT issued-at claim
  */
 export interface UnbluJwtPayload {
-    userId: string
-    accountId: string
+    unbluAccountId: string
+    userId?: string
     isAdmin?: boolean
     email?: string
     name?: string
     permissions?: string[]
+    exp?: number
+    iat?: number
+}
+
+/**
+ * Check if JWT signature verification is enabled via environment variable
+ * When disabled (default), only decodes the JWT payload without verification
+ * When enabled, performs full signature verification
+ */
+const isSignatureVerificationEnabled = (): boolean => {
+    const enabled = process.env.UNBLU_JWT_VERIFY_SIGNATURE
+    return enabled === 'true' || enabled === '1'
 }
 
 /**
  * Middleware to handle Unblu JWT-based identity propagation
  * This middleware:
  * 1. Extracts JWT from Authorization header
- * 2. Validates the JWT
- * 3. Sets user context (userId, accountId) in the request
- * 4. Uses accountId as both workspaceId and organizationId
+ * 2. Decodes the JWT (optionally verifies signature if UNBLU_JWT_VERIFY_SIGNATURE is enabled)
+ * 3. Sets user context (userId, unbluAccountId) in the request
+ * 4. Uses unbluAccountId as both workspaceId and organizationId
  */
 export const unbluAuthMiddleware = (req: Request, res: Response, next: NextFunction) => {
     // Express.js normalizes headers to lowercase
@@ -42,83 +56,97 @@ export const unbluAuthMiddleware = (req: Request, res: Response, next: NextFunct
     const token = authHeader.substring(7) // Remove 'Bearer ' prefix
 
     try {
-        // Get JWT secret from environment variable
-        const jwtSecret = process.env.UNBLU_JWT_SECRET || process.env.JWT_AUTH_TOKEN_SECRET
+        let decoded: UnbluJwtPayload | null
 
-        if (!jwtSecret) {
-            logger.error('[Unblu Auth] UNBLU_JWT_SECRET or JWT_AUTH_TOKEN_SECRET must be configured')
-            return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
-                error: 'Server misconfiguration: JWT secret not configured'
-            })
+        if (isSignatureVerificationEnabled()) {
+            // Full signature verification mode
+            const jwtSecret = process.env.UNBLU_JWT_SECRET || process.env.JWT_AUTH_TOKEN_SECRET
+
+            if (!jwtSecret) {
+                logger.error('[Unblu Auth] UNBLU_JWT_SECRET or JWT_AUTH_TOKEN_SECRET must be configured when signature verification is enabled')
+                return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
+                    error: 'Server misconfiguration: JWT secret not configured'
+                })
+            }
+
+            // Get JWT algorithm from environment variable (defaults to RS256 for Unblu)
+            const jwtAlgorithm = (process.env.UNBLU_JWT_ALGORITHM || 'RS256') as jwt.Algorithm
+
+            // Validate algorithm is in the allowed list (HMAC or RSA based)
+            const allowedAlgorithms: jwt.Algorithm[] = ['HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512']
+            if (!allowedAlgorithms.includes(jwtAlgorithm)) {
+                logger.error(`[Unblu Auth] Invalid JWT algorithm configured: ${jwtAlgorithm}`)
+                return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
+                    error: 'Server misconfiguration: Invalid JWT algorithm'
+                })
+            }
+
+            // Get token max age from environment variable (defaults to 1 hour)
+            const maxAge = process.env.UNBLU_JWT_MAX_AGE || '1h'
+
+            // Verify and decode the JWT with algorithm whitelist and expiry validation
+            decoded = jwt.verify(token, jwtSecret, {
+                algorithms: [jwtAlgorithm],
+                maxAge: maxAge
+            }) as UnbluJwtPayload
+
+            logger.debug('[Unblu Auth] JWT signature verification enabled and passed')
+        } else {
+            // Decode without verification (default mode)
+            decoded = jwt.decode(token) as UnbluJwtPayload | null
+
+            if (!decoded) {
+                logger.warn('[Unblu Auth] Failed to decode JWT token')
+                return res.status(StatusCodes.UNAUTHORIZED).json({
+                    error: 'Unauthorized: Invalid token format'
+                })
+            }
+
+            logger.debug('[Unblu Auth] JWT decoded without signature verification')
         }
 
-        // Get JWT algorithm from environment variable (defaults to HS256 for security)
-        const jwtAlgorithm = (process.env.UNBLU_JWT_ALGORITHM || 'HS256') as jwt.Algorithm
-
-        // Validate algorithm is HMAC-based (prevent algorithm confusion attacks)
-        const allowedAlgorithms: jwt.Algorithm[] = ['HS256', 'HS384', 'HS512']
-        if (!allowedAlgorithms.includes(jwtAlgorithm)) {
-            logger.error(`[Unblu Auth] Invalid JWT algorithm configured: ${jwtAlgorithm}`)
-            return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
-                error: 'Server misconfiguration: Invalid JWT algorithm'
-            })
-        }
-
-        // Get token max age from environment variable (defaults to 1 hour)
-        const maxAge = process.env.UNBLU_JWT_MAX_AGE || '1h'
-
-        // Verify and decode the JWT with algorithm whitelist and expiry validation
-        const decoded = jwt.verify(token, jwtSecret, {
-            algorithms: [jwtAlgorithm],
-            maxAge: maxAge
-        }) as UnbluJwtPayload
-
-        // Validate required fields
-        if (!decoded.userId || !decoded.accountId) {
-            logger.warn('[Unblu Auth] JWT missing required fields (userId or accountId)')
+        // Validate required field: unbluAccountId
+        if (!decoded.unbluAccountId) {
+            logger.warn('[Unblu Auth] JWT missing required field: unbluAccountId')
             return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token payload' })
         }
 
+        // Use unbluAccountId as fallback for userId if not present
+        const userId = decoded.userId || decoded.unbluAccountId
+
         // Validate format to prevent injection attacks (alphanumeric, hyphens, underscores only)
         const idPattern = /^[a-zA-Z0-9_-]+$/
-        if (!idPattern.test(decoded.userId) || !idPattern.test(decoded.accountId)) {
-            logger.warn('[Unblu Auth] Invalid character in userId or accountId')
+        if (!idPattern.test(userId) || !idPattern.test(decoded.unbluAccountId)) {
+            logger.warn('[Unblu Auth] Invalid character in userId or unbluAccountId')
             return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token payload' })
         }
 
         // Validate length to prevent excessively long IDs
-        if (decoded.userId.length > 255 || decoded.accountId.length > 255) {
-            logger.warn('[Unblu Auth] userId or accountId exceeds maximum length')
+        if (userId.length > 255 || decoded.unbluAccountId.length > 255) {
+            logger.warn('[Unblu Auth] userId or unbluAccountId exceeds maximum length')
             return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token payload' })
         }
 
-        // Check if user is admin (optional, but recommended for Unblu requirement)
-        // This can be enforced if needed
-        // if (decoded.isAdmin !== true) {
-        //     logger.warn(`[Unblu Auth] User ${decoded.userId} is not an admin`)
-        //     return res.status(StatusCodes.FORBIDDEN).json({ error: 'Forbidden: Admin access required' })
-        // }
-
         // Create a complete LoggedInUser object for the request context
-        // Using accountId as both workspaceId and organizationId as per requirements
+        // Using unbluAccountId as both workspaceId and organizationId as per requirements
         const loggedInUser: LoggedInUser = {
-            id: decoded.userId,
+            id: userId,
             email: decoded.email || '',
-            name: decoded.name || decoded.userId,
+            name: decoded.name || userId,
             roleId: '', // Unblu auth doesn't use roleId, set to empty string
-            activeOrganizationId: decoded.accountId,
+            activeOrganizationId: decoded.unbluAccountId,
             activeOrganizationSubscriptionId: '', // Not applicable for Unblu auth
             activeOrganizationCustomerId: '', // Not applicable for Unblu auth
             activeOrganizationProductId: '', // Not applicable for Unblu auth
             isOrganizationAdmin: decoded.isAdmin || false,
-            activeWorkspaceId: decoded.accountId,
-            activeWorkspace: decoded.accountId, // Use accountId as workspace name
+            activeWorkspaceId: decoded.unbluAccountId,
+            activeWorkspace: decoded.unbluAccountId, // Use unbluAccountId as workspace name
             assignedWorkspaces: [
                 {
-                    id: decoded.accountId,
-                    name: decoded.accountId,
+                    id: decoded.unbluAccountId,
+                    name: decoded.unbluAccountId,
                     role: decoded.isAdmin ? 'admin' : 'user',
-                    organizationId: decoded.accountId
+                    organizationId: decoded.unbluAccountId
                 }
             ],
             isApiKeyValidated: true,
@@ -128,15 +156,16 @@ export const unbluAuthMiddleware = (req: Request, res: Response, next: NextFunct
         // Set the user in the request object
         req.user = loggedInUser
 
-        logger.debug(`[Unblu Auth] Authenticated user: ${decoded.userId}, account: ${decoded.accountId}`)
+        logger.debug(`[Unblu Auth] Authenticated user: ${userId}, account: ${decoded.unbluAccountId}`)
         next()
     } catch (error) {
-        if (error instanceof jwt.JsonWebTokenError) {
-            logger.warn(`[Unblu Auth] JWT verification failed: ${error.message}`)
-            return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token' })
-        } else if (error instanceof jwt.TokenExpiredError) {
+        // Note: TokenExpiredError extends JsonWebTokenError, so check it first
+        if (error instanceof jwt.TokenExpiredError) {
             logger.warn('[Unblu Auth] JWT token expired')
             return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Token expired' })
+        } else if (error instanceof jwt.JsonWebTokenError) {
+            logger.warn(`[Unblu Auth] JWT verification failed: ${error.message}`)
+            return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token' })
         } else {
             logger.error('[Unblu Auth] Unexpected error during authentication:', error)
             return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: 'Internal server error' })
