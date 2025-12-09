@@ -28,6 +28,11 @@ import { agentflowHumanInputTest } from './services/agentflow-human-input.servic
 import { documentStoreServiceTest } from './services/documentstore.service.test'
 import { variablesServiceTest } from './services/variables.service.test'
 import { utilsTest } from './utils/utils.test'
+import { flowDataFilterTest } from './utils/FlowDataFilter.test'
+import { conditionalRoutingTest } from './utils/langgraph/conditionalRouting.test'
+import { annotationTest } from './utils/langgraph/annotation.test'
+import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
+import { nativeBuilderTest } from './utils/langgraph/nativeBuilder.test'
 import { createTestFixtures, cleanupTestFixtures } from './fixtures'
 
 // ⏱️ Test timeout is configured in vitest.config.ts (360000ms = 6 minutes)
@@ -152,4 +157,12 @@ describe('Services Test', () => {
 describe('Utils Test', () => {
     apiKeyTest()
     utilsTest()
+    flowDataFilterTest()
+})
+
+describe('LangGraph Test', () => {
+    conditionalRoutingTest()
+    annotationTest()
+    nodeFactoryTest()
+    nativeBuilderTest()
 })

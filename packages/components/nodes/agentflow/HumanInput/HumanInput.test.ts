@@ -1,11 +1,31 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { INodeData, ICommonObject } from '../../../src/Interface'
+
+// Mock the interrupt function from @langchain/langgraph
+// The interrupt() function throws GraphInterrupt on first call, and returns humanInput on resume
+// For testing, we simulate the "resume" behavior by returning a mock humanInput
+let mockInterruptReturnValue: any = undefined
+vi.mock('@langchain/langgraph', () => ({
+    interrupt: vi.fn(() => {
+        if (mockInterruptReturnValue === undefined) {
+            // Simulate GraphInterrupt by throwing
+            const error = new Error('GraphInterrupt')
+            error.name = 'GraphInterrupt'
+            throw error
+        }
+        return mockInterruptReturnValue
+    })
+}))
 
 describe('HumanInput Agentflow Node', () => {
     let nodeClass: any
     let HumanInput_Agentflow: any
 
     beforeEach(async () => {
+        // Reset mock before each test
+        mockInterruptReturnValue = undefined
+        vi.clearAllMocks()
+
         const module = await import('./HumanInput')
         HumanInput_Agentflow = module.nodeClass
         nodeClass = new HumanInput_Agentflow()
@@ -92,9 +112,9 @@ describe('HumanInput Agentflow Node', () => {
         })
     })
 
-    describe('run method - Initial display (no humanInput)', () => {
+    describe('run method - Initial execution (triggers interrupt)', () => {
         describe('With user-defined description', () => {
-            it('should use user-defined description as-is', async () => {
+            it('should throw GraphInterrupt on first execution', async () => {
                 const nodeData: INodeData = {
                     id: 'test-node-1',
                     label: 'Test Human Input',
@@ -116,230 +136,24 @@ describe('HumanInput Agentflow Node', () => {
                 }
 
                 const options: ICommonObject = {
-                    agentflowRuntime: {
-                        state: {},
-                        chatHistory: [{ role: 'assistant', content: 'LLM Output from previous node' }]
-                    },
                     pastChatHistory: []
                 }
 
-                const result = await nodeClass.run(nodeData, '', options)
-
-                expect(result).toBeDefined()
-                expect(result.output.content).toBe('Please confirm your action')
-                expect(result.output.content).not.toContain('LLM Output from previous node')
-            })
-
-            it('should use empty string if user explicitly enters empty string or spaces', async () => {
-                const nodeData: INodeData = {
-                    id: 'test-node-2',
-                    label: 'Test Human Input',
-                    name: 'humanInputAgentflow',
-                    version: 1,
-                    type: 'HumanInput',
-                    baseClasses: ['HumanInput'],
-                    category: 'Agent Flows',
-                    inputs: {
-                        humanInputDescriptionType: 'fixed',
-                        humanInputDescription: '', // User explicitly set empty string (or it's a field value)
-                        humanInputEnableFeedback: true
-                    },
-                    inputParams: [
-                        { name: 'humanInputDescriptionType', type: 'options' },
-                        { name: 'humanInputDescription', type: 'string', acceptVariable: true },
-                        { name: 'humanInputEnableFeedback', type: 'boolean' }
-                    ]
-                }
-
-                const options: ICommonObject = {
-                    agentflowRuntime: {
-                        state: {},
-                        chatHistory: [{ role: 'assistant', content: 'LLM Output' }]
-                    },
-                    pastChatHistory: []
-                }
-
-                const result = await nodeClass.run(nodeData, '', options)
-
-                // If empty string is provided as a value, it should be used (not LLM fallback)
-                expect(result.output.content).toBe('')
-                expect(result.output.content).not.toContain('LLM Output')
-            })
-
-            it('should handle variable that evaluates to empty string', async () => {
-                const nodeData: INodeData = {
-                    id: 'test-node-3',
-                    label: 'Test Human Input',
-                    name: 'humanInputAgentflow',
-                    version: 1,
-                    type: 'HumanInput',
-                    baseClasses: ['HumanInput'],
-                    category: 'Agent Flows',
-                    inputs: {
-                        humanInputDescriptionType: 'fixed',
-                        humanInputDescription: '', // Variable {{question}} evaluated to empty string
-                        humanInputEnableFeedback: true
-                    },
-                    inputParams: [
-                        { name: 'humanInputDescriptionType', type: 'options' },
-                        { name: 'humanInputDescription', type: 'string', acceptVariable: true },
-                        { name: 'humanInputEnableFeedback', type: 'boolean' }
-                    ]
-                }
-
-                const options: ICommonObject = {
-                    agentflowRuntime: {
-                        state: {},
-                        chatHistory: [{ role: 'assistant', content: 'LLM Output' }]
-                    },
-                    pastChatHistory: []
-                }
-
-                const result = await nodeClass.run(nodeData, '', options)
-
-                // Should use empty string, NOT the LLM output
-                expect(result.output.content).toBe('')
-                expect(result.output.content).not.toContain('LLM Output')
-            })
-
-            it('should handle variable that evaluates to actual value', async () => {
-                const nodeData: INodeData = {
-                    id: 'test-node-4',
-                    label: 'Test Human Input',
-                    name: 'humanInputAgentflow',
-                    version: 1,
-                    type: 'HumanInput',
-                    baseClasses: ['HumanInput'],
-                    category: 'Agent Flows',
-                    inputs: {
-                        humanInputDescriptionType: 'fixed',
-                        humanInputDescription: 'User asked: What is the weather?', // Variable {{question}} evaluated
-                        humanInputEnableFeedback: true
-                    },
-                    inputParams: [
-                        { name: 'humanInputDescriptionType', type: 'options' },
-                        { name: 'humanInputDescription', type: 'string', acceptVariable: true },
-                        { name: 'humanInputEnableFeedback', type: 'boolean' }
-                    ]
-                }
-
-                const options: ICommonObject = {
-                    agentflowRuntime: {
-                        state: {},
-                        chatHistory: [{ role: 'assistant', content: 'LLM Output' }]
-                    },
-                    pastChatHistory: []
-                }
-
-                const result = await nodeClass.run(nodeData, '', options)
-
-                expect(result.output.content).toBe('User asked: What is the weather?')
-                expect(result.output.content).not.toContain('LLM Output')
-            })
-        })
-
-        describe('Without user-defined description (fallback to LLM output)', () => {
-            it('should use LLM output with default text when no description provided', async () => {
-                const nodeData: INodeData = {
-                    id: 'test-node-5',
-                    label: 'Test Human Input',
-                    name: 'humanInputAgentflow',
-                    version: 1,
-                    type: 'HumanInput',
-                    baseClasses: ['HumanInput'],
-                    category: 'Agent Flows',
-                    inputs: {
-                        humanInputDescriptionType: 'fixed',
-                        // No humanInputDescription field at all
-                        humanInputEnableFeedback: true
-                    },
-                    inputParams: [
-                        { name: 'humanInputDescriptionType', type: 'options' },
-                        { name: 'humanInputDescription', type: 'string', acceptVariable: true },
-                        { name: 'humanInputEnableFeedback', type: 'boolean' }
-                    ]
-                }
-
-                const options: ICommonObject = {
-                    agentflowRuntime: {
-                        state: {},
-                        chatHistory: [{ role: 'assistant', content: 'LLM says: Process this?' }]
-                    },
-                    pastChatHistory: []
-                }
-
-                const result = await nodeClass.run(nodeData, '', options)
-
-                expect(result.output.content).toContain('LLM says: Process this?')
-                expect(result.output.content).toContain('Do you want to proceed?')
-                expect(result.output.content).toBe('LLM says: Process this?\n\nDo you want to proceed?')
-            })
-
-            it('should use only default text when no description and no chat history', async () => {
-                const nodeData: INodeData = {
-                    id: 'test-node-6',
-                    label: 'Test Human Input',
-                    name: 'humanInputAgentflow',
-                    version: 1,
-                    type: 'HumanInput',
-                    baseClasses: ['HumanInput'],
-                    category: 'Agent Flows',
-                    inputs: {
-                        humanInputDescriptionType: 'fixed',
-                        humanInputEnableFeedback: true
-                    },
-                    inputParams: [
-                        { name: 'humanInputDescriptionType', type: 'options' },
-                        { name: 'humanInputDescription', type: 'string', acceptVariable: true },
-                        { name: 'humanInputEnableFeedback', type: 'boolean' }
-                    ]
-                }
-
-                const options: ICommonObject = {
-                    agentflowRuntime: {
-                        state: {},
-                        chatHistory: []
-                    },
-                    pastChatHistory: []
-                }
-
-                const result = await nodeClass.run(nodeData, '', options)
-
-                expect(result.output.content).toBe('Do you want to proceed?')
-            })
-
-            it('should handle undefined inputs gracefully', async () => {
-                const nodeData: INodeData = {
-                    id: 'test-node-7',
-                    label: 'Test Human Input',
-                    name: 'humanInputAgentflow',
-                    version: 1,
-                    type: 'HumanInput',
-                    baseClasses: ['HumanInput'],
-                    category: 'Agent Flows',
-                    inputs: {
-                        humanInputDescriptionType: 'fixed'
-                        // humanInputDescription is not defined
-                    },
-                    inputParams: []
-                }
-
-                const options: ICommonObject = {
-                    agentflowRuntime: {
-                        state: {}
-                    },
-                    pastChatHistory: []
-                }
-
-                const result = await nodeClass.run(nodeData, '', options)
-
-                expect(result.output.content).toBe('Do you want to proceed?')
+                // First execution should trigger interrupt (throw GraphInterrupt)
+                await expect(nodeClass.run(nodeData, '', options)).rejects.toThrow('GraphInterrupt')
             })
         })
     })
 
-    describe('run method - With humanInput response', () => {
+    describe('run method - Resume after interrupt (with humanInput response)', () => {
         it('should handle proceed response', async () => {
+            // Set up mock to return proceed response (simulating resume)
+            mockInterruptReturnValue = {
+                type: 'proceed',
+                startNodeId: 'start-node-1',
+                feedback: 'User approved'
+            }
+
             const nodeData: INodeData = {
                 id: 'test-node-8',
                 label: 'Test Human Input',
@@ -349,25 +163,18 @@ describe('HumanInput Agentflow Node', () => {
                 baseClasses: ['HumanInput'],
                 category: 'Agent Flows',
                 inputs: {
-                    humanInput: JSON.stringify({
-                        type: 'proceed',
-                        startNodeId: 'start-node-1',
-                        feedback: 'User approved'
-                    }),
+                    humanInputDescriptionType: 'fixed',
+                    humanInputDescription: 'Do you approve?',
                     humanInputEnableFeedback: true
                 },
                 inputParams: []
             }
 
             const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: { someState: 'value' },
-                    chatHistory: []
-                },
                 pastChatHistory: []
             }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: { someState: 'value' }, messages: [] }, options)
 
             expect(result).toBeDefined()
             expect(result.output.conditions).toBeDefined()
@@ -378,6 +185,13 @@ describe('HumanInput Agentflow Node', () => {
         })
 
         it('should handle reject response', async () => {
+            // Set up mock to return reject response (simulating resume)
+            mockInterruptReturnValue = {
+                type: 'reject',
+                startNodeId: 'start-node-1',
+                feedback: 'User rejected'
+            }
+
             const nodeData: INodeData = {
                 id: 'test-node-9',
                 label: 'Test Human Input',
@@ -387,25 +201,18 @@ describe('HumanInput Agentflow Node', () => {
                 baseClasses: ['HumanInput'],
                 category: 'Agent Flows',
                 inputs: {
-                    humanInput: JSON.stringify({
-                        type: 'reject',
-                        startNodeId: 'start-node-1',
-                        feedback: 'User rejected'
-                    }),
+                    humanInputDescriptionType: 'fixed',
+                    humanInputDescription: 'Do you approve?',
                     humanInputEnableFeedback: true
                 },
                 inputParams: []
             }
 
             const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {},
-                    chatHistory: []
-                },
                 pastChatHistory: []
             }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {}, messages: [] }, options)
 
             expect(result.output.conditions[0].isFulfilled).toBe(false)
             expect(result.output.conditions[1].type).toBe('reject')
@@ -414,6 +221,13 @@ describe('HumanInput Agentflow Node', () => {
         })
 
         it('should not include feedback when feedback disabled', async () => {
+            // Set up mock to return proceed response
+            mockInterruptReturnValue = {
+                type: 'proceed',
+                startNodeId: 'start-node-1',
+                feedback: 'This should not appear'
+            }
+
             const nodeData: INodeData = {
                 id: 'test-node-10',
                 label: 'Test Human Input',
@@ -423,30 +237,30 @@ describe('HumanInput Agentflow Node', () => {
                 baseClasses: ['HumanInput'],
                 category: 'Agent Flows',
                 inputs: {
-                    humanInput: JSON.stringify({
-                        type: 'proceed',
-                        startNodeId: 'start-node-1',
-                        feedback: 'This should not appear'
-                    }),
+                    humanInputDescriptionType: 'fixed',
+                    humanInputDescription: 'Do you approve?',
                     humanInputEnableFeedback: false
                 },
                 inputParams: []
             }
 
             const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {},
-                    chatHistory: []
-                },
                 pastChatHistory: []
             }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {}, messages: [] }, options)
 
             expect(result.output.conditions[0].feedback).toBeUndefined()
         })
 
-        it('should add feedback to chatHistory when present', async () => {
+        it('should add feedback to messages when present', async () => {
+            // Set up mock to return proceed response with feedback
+            mockInterruptReturnValue = {
+                type: 'proceed',
+                startNodeId: 'start-node-1',
+                feedback: 'User feedback message'
+            }
+
             const nodeData: INodeData = {
                 id: 'test-node-11',
                 label: 'Test Human Input',
@@ -456,35 +270,36 @@ describe('HumanInput Agentflow Node', () => {
                 baseClasses: ['HumanInput'],
                 category: 'Agent Flows',
                 inputs: {
-                    humanInput: JSON.stringify({
-                        type: 'proceed',
-                        startNodeId: 'start-node-1',
-                        feedback: 'User feedback message'
-                    }),
+                    humanInputDescriptionType: 'fixed',
+                    humanInputDescription: 'Do you approve?',
                     humanInputEnableFeedback: true
                 },
                 inputParams: []
             }
 
             const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {},
-                    chatHistory: []
-                },
                 pastChatHistory: []
             }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: {}, messages: [] }, options)
 
-            expect(result.chatHistory).toBeDefined()
-            expect(result.chatHistory).toHaveLength(1)
-            expect(result.chatHistory[0].role).toBe('user')
-            expect(result.chatHistory[0].content).toBe('User feedback message')
+            // Check that messages array contains the feedback as HumanMessage
+            expect(result.messages).toBeDefined()
+            expect(result.messages.length).toBe(2) // AIMessage (description) + HumanMessage (feedback)
+            // Second message should be HumanMessage with feedback
+            expect(result.messages[1].content).toBe('User feedback message')
         })
     })
 
     describe('Output Structure', () => {
-        it('should have correct output structure for initial display', async () => {
+        it('should have correct output structure after resume', async () => {
+            // Set up mock to return proceed response
+            mockInterruptReturnValue = {
+                type: 'proceed',
+                startNodeId: 'start-node-1',
+                feedback: ''
+            }
+
             const nodeData: INodeData = {
                 id: 'test-node-12',
                 label: 'Test Human Input',
@@ -506,23 +321,125 @@ describe('HumanInput Agentflow Node', () => {
             }
 
             const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: { test: 'state' }
-                },
                 pastChatHistory: []
             }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, { state: { test: 'state' }, messages: [] }, options)
 
-            expect(result).toHaveProperty('id')
-            expect(result).toHaveProperty('name')
-            expect(result).toHaveProperty('input')
-            expect(result).toHaveProperty('output')
+            expect(result).toHaveProperty('messages')
             expect(result).toHaveProperty('state')
+            expect(result).toHaveProperty('output')
+            expect(result).toHaveProperty('input')
             expect(result).toHaveProperty('chatHistory')
 
+            expect(result.output).toHaveProperty('conditions')
             expect(result.output).toHaveProperty('content')
             expect(result.state).toEqual({ test: 'state' })
+        })
+    })
+
+    describe('generateDescription method (internal)', () => {
+        it('should use user-defined description when provided', async () => {
+            // We can test the description generation by checking the interrupt payload
+            // or by checking the output content after resume
+            mockInterruptReturnValue = {
+                type: 'proceed',
+                startNodeId: 'start-node-1',
+                feedback: ''
+            }
+
+            const nodeData: INodeData = {
+                id: 'test-node-13',
+                label: 'Test Human Input',
+                name: 'humanInputAgentflow',
+                version: 1,
+                type: 'HumanInput',
+                baseClasses: ['HumanInput'],
+                category: 'Agent Flows',
+                inputs: {
+                    humanInputDescriptionType: 'fixed',
+                    humanInputDescription: 'Custom description here',
+                    humanInputEnableFeedback: true
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {
+                pastChatHistory: []
+            }
+
+            const result = await nodeClass.run(nodeData, { state: {}, messages: [] }, options)
+
+            expect(result.output.content).toBe('Custom description here')
+        })
+
+        it('should use fallback description when no user description provided', async () => {
+            mockInterruptReturnValue = {
+                type: 'proceed',
+                startNodeId: 'start-node-1',
+                feedback: ''
+            }
+
+            const nodeData: INodeData = {
+                id: 'test-node-14',
+                label: 'Test Human Input',
+                name: 'humanInputAgentflow',
+                version: 1,
+                type: 'HumanInput',
+                baseClasses: ['HumanInput'],
+                category: 'Agent Flows',
+                inputs: {
+                    humanInputDescriptionType: 'fixed',
+                    // No humanInputDescription
+                    humanInputEnableFeedback: true
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {
+                pastChatHistory: []
+            }
+
+            const result = await nodeClass.run(nodeData, { state: {}, messages: [] }, options)
+
+            // Should use default "Do you want to proceed?"
+            expect(result.output.content).toBe('Do you want to proceed?')
+        })
+
+        it('should include last message in fallback when available', async () => {
+            mockInterruptReturnValue = {
+                type: 'proceed',
+                startNodeId: 'start-node-1',
+                feedback: ''
+            }
+
+            const nodeData: INodeData = {
+                id: 'test-node-15',
+                label: 'Test Human Input',
+                name: 'humanInputAgentflow',
+                version: 1,
+                type: 'HumanInput',
+                baseClasses: ['HumanInput'],
+                category: 'Agent Flows',
+                inputs: {
+                    humanInputDescriptionType: 'fixed',
+                    // No humanInputDescription - will use fallback
+                    humanInputEnableFeedback: true
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {
+                pastChatHistory: [
+                    { role: 'assistant', content: 'Previous LLM response' }
+                ]
+            }
+
+            const result = await nodeClass.run(nodeData, { state: {}, messages: [] }, options)
+
+            // Should include last message content in fallback
+            expect(result.output.content).toContain('Previous LLM response')
+            expect(result.output.content).toContain('Do you want to proceed?')
         })
     })
 })
