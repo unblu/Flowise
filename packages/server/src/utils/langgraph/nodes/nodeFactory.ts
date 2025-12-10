@@ -1,4 +1,5 @@
 import { RunnableConfig } from '@langchain/core/runnables'
+import { isGraphInterrupt } from '@langchain/langgraph'
 import TurndownService from 'turndown'
 import get from 'lodash/get'
 import { IReactFlowNode } from '../../../Interface'
@@ -294,6 +295,11 @@ export async function createNodeFunction(
 
             return stateUpdate
         } catch (error: any) {
+            // IMPORTANT: GraphInterrupt must be re-thrown to properly pause execution
+            // This is thrown by nodes that call interrupt() for human-in-the-loop
+            if (isGraphInterrupt(error)) {
+                throw error
+            }
             const duration = nodeTimer.stop()
             lgLog.exec.nodeError(nodeId, nodeName, nodeLabel || nodeId, error, duration, logCtx)
             throw error

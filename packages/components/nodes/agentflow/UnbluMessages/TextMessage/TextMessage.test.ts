@@ -1,11 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import type { INodeData, ICommonObject, IServerSideEventStreamer } from '../../../../src/Interface'
+import type { INodeData, ICommonObject } from '../../../../src/Interface'
+
+// Mock @langchain/langgraph interrupt function
+vi.mock('@langchain/langgraph', () => ({
+    interrupt: vi.fn()
+}))
+
+import { interrupt } from '@langchain/langgraph'
 
 describe('UnbluTextMessage_Agentflow', () => {
     let nodeClass: any
     let UnbluTextMessage_Agentflow: any
 
     beforeEach(async () => {
+        vi.clearAllMocks()
         const module = await import('./TextMessage')
         UnbluTextMessage_Agentflow = module.nodeClass
         nodeClass = new UnbluTextMessage_Agentflow()
@@ -47,12 +55,22 @@ describe('UnbluTextMessage_Agentflow', () => {
             expect(inputNames).toContain('fallbackText')
             expect(inputNames).toContain('locale')
             expect(inputNames).toContain('quickReplies')
-            expect(inputNames).toContain('waitForResponse')
+        })
+
+        it('should NOT have waitForResponse input (removed - quickReplies auto-triggers)', () => {
+            const inputNames = nodeClass.inputs.map((input: { name: string }) => input.name)
+            expect(inputNames).not.toContain('waitForResponse')
+        })
+
+        it('should have outputs defined', () => {
+            expect(nodeClass.outputs).toBeDefined()
+            expect(nodeClass.outputs).toHaveLength(1)
+            expect(nodeClass.outputs[0].name).toBe('next')
         })
     })
 
-    describe('run() - Immediate Execution (waitForResponse = false)', () => {
-        it('should return TextPostMessageData with simple text', async () => {
+    describe('run() - No Quick Replies (Immediate Return)', () => {
+        it('should return LangGraph-compatible state update with simple text', async () => {
             const nodeData: INodeData = {
                 id: 'test-node-1',
                 label: 'Unblu Text Message',
@@ -63,27 +81,29 @@ describe('UnbluTextMessage_Agentflow', () => {
                 version: 1.0,
                 inputs: {
                     text: 'Hello, how can I help you?',
-                    textType: 'SIMPLE_TEXT',
-                    waitForResponse: false
+                    textType: 'SIMPLE_TEXT'
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: { sessionId: 'test-session' },
-                    chatHistory: []
-                }
-            }
+            const options: ICommonObject = {}
+            const input = { state: { sessionId: 'test-session' }, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.id).toBe('test-node-1')
-            expect(result.name).toBe('unbluTextMessageAgentflow')
+            // Should NOT call interrupt when no quickReplies
+            expect(interrupt).not.toHaveBeenCalled()
+
+            // LangGraph state update format
+            expect(result.messages).toBeDefined()
+            expect(result.messages).toHaveLength(1)
+            expect(result.state).toEqual({ sessionId: 'test-session' })
             expect(result.output.$_type).toBe('TextPostMessageData')
             expect(result.output.type).toBe('TEXT')
             expect(result.output.text).toBe('Hello, how can I help you?')
             expect(result.output.textType).toBe('SIMPLE_TEXT')
+            expect(result.output.content).toBe('Hello, how can I help you?')
+            expect(result.chatHistory).toEqual([{ role: 'assistant', content: 'Hello, how can I help you?' }])
         })
 
         it('should return TextPostMessageData with markdown text', async () => {
@@ -97,20 +117,15 @@ describe('UnbluTextMessage_Agentflow', () => {
                 version: 1.0,
                 inputs: {
                     text: '**Bold** and *italic* text',
-                    textType: 'MARKDOWN',
-                    waitForResponse: false
+                    textType: 'MARKDOWN'
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {},
-                    chatHistory: []
-                }
-            }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
             expect(result.output.$_type).toBe('TextPostMessageData')
             expect(result.output.textType).toBe('MARKDOWN')
@@ -129,17 +144,15 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: '**Hello!**',
                     textType: 'MARKDOWN',
-                    fallbackText: 'Hello!',
-                    waitForResponse: false
+                    fallbackText: 'Hello!'
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
             expect(result.output.fallbackText).toBe('Hello!')
         })
@@ -156,22 +169,20 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Guten Tag!',
                     textType: 'SIMPLE_TEXT',
-                    locale: 'de-CH',
-                    waitForResponse: false
+                    locale: 'de-CH'
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
             expect(result.output.locale).toBe('de-CH')
         })
 
-        it('should include quickReplies when provided', async () => {
+        it('should not include optional fields when not provided', async () => {
             const nodeData: INodeData = {
                 id: 'test-node-5',
                 label: 'Unblu Text Message',
@@ -181,32 +192,27 @@ describe('UnbluTextMessage_Agentflow', () => {
                 category: 'Unblu Messages',
                 version: 1.0,
                 inputs: {
-                    text: 'What would you like to do?',
-                    textType: 'SIMPLE_TEXT',
-                    quickReplies: [{ text: 'Option A' }, { text: 'Option B' }, { text: 'Option C' }],
-                    waitForResponse: false
+                    text: 'Simple message',
+                    textType: 'SIMPLE_TEXT'
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.quickReplies).toHaveLength(3)
-            expect(result.output.quickReplies[0].$_type).toBe('QuickReply')
-            expect(result.output.quickReplies[0].text).toBe('Option A')
-            expect(result.output.quickReplies[1].text).toBe('Option B')
-            expect(result.output.quickReplies[2].text).toBe('Option C')
+            expect(result.output.fallbackText).toBeUndefined()
+            expect(result.output.locale).toBeUndefined()
+            expect(result.output.quickReplies).toBeUndefined()
         })
+    })
 
-        it('should truncate quickReply text to 40 characters', async () => {
-            const longText = 'This is a very long quick reply text that exceeds 40 characters'
-
+    describe('run() - With Quick Replies (Interrupt & Wait)', () => {
+        it('should call interrupt() when quickReplies are provided', async () => {
             const nodeData: INodeData = {
-                id: 'test-node-6',
+                id: 'test-node-qr-1',
                 label: 'Unblu Text Message',
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
@@ -214,28 +220,115 @@ describe('UnbluTextMessage_Agentflow', () => {
                 category: 'Unblu Messages',
                 version: 1.0,
                 inputs: {
-                    text: 'Choose an option:',
+                    text: 'What would you like to do?',
                     textType: 'SIMPLE_TEXT',
-                    quickReplies: [{ text: longText }],
-                    waitForResponse: false
+                    quickReplies: [{ text: 'Option A' }, { text: 'Option B' }]
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
+            const options: ICommonObject = {}
+            const input = { state: { sessionId: 'test-session' }, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            // Mock interrupt to return a selected quick reply
+            ;(interrupt as any).mockReturnValue({
+                type: 'quickReply_0',
+                feedback: 'Option A'
+            })
 
-            expect(result.output.quickReplies[0].text.length).toBeLessThanOrEqual(40)
+            const result = await nodeClass.run(nodeData, input, options)
+
+            // Verify interrupt was called with quickReplies in payload
+            expect(interrupt).toHaveBeenCalledWith({
+                description: 'What would you like to do?',
+                messageData: expect.objectContaining({
+                    $_type: 'TextPostMessageData',
+                    quickReplies: [
+                        { $_type: 'QuickReply', text: 'Option A' },
+                        { $_type: 'QuickReply', text: 'Option B' }
+                    ]
+                }),
+                nodeId: 'test-node-qr-1',
+                quickReplies: [
+                    { $_type: 'QuickReply', text: 'Option A' },
+                    { $_type: 'QuickReply', text: 'Option B' }
+                ],
+                enableFeedback: false
+            })
         })
 
-        it('should limit quickReplies to 13', async () => {
-            const quickReplies = Array.from({ length: 20 }, (_, i) => ({ text: `Option ${i + 1}` }))
+        it('should return selected quickReply value as output.content after resume', async () => {
+            const nodeData: INodeData = {
+                id: 'test-node-qr-2',
+                label: 'Unblu Text Message',
+                name: 'unbluTextMessageAgentflow',
+                type: 'UnbluTextMessage',
+                baseClasses: ['UnbluTextMessage'],
+                category: 'Unblu Messages',
+                version: 1.0,
+                inputs: {
+                    text: 'Choose your preference:',
+                    textType: 'SIMPLE_TEXT',
+                    quickReplies: [{ text: 'Yes' }, { text: 'No' }, { text: 'Maybe' }]
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
+
+            // User selected "No"
+            ;(interrupt as any).mockReturnValue({
+                type: 'quickReply_1',
+                feedback: 'No'
+            })
+
+            const result = await nodeClass.run(nodeData, input, options)
+
+            // The selected quick reply should be the content (passed to next node)
+            expect(result.output.content).toBe('No')
+            expect(result.output.selectedQuickReply).toBe('No')
+
+            // Chat history should show bot message and user selection
+            expect(result.chatHistory).toEqual([
+                { role: 'assistant', content: 'Choose your preference:' },
+                { role: 'user', content: 'No' }
+            ])
+        })
+
+        it('should include quickReplies in messageData', async () => {
+            const nodeData: INodeData = {
+                id: 'test-node-qr-3',
+                label: 'Unblu Text Message',
+                name: 'unbluTextMessageAgentflow',
+                type: 'UnbluTextMessage',
+                baseClasses: ['UnbluTextMessage'],
+                category: 'Unblu Messages',
+                version: 1.0,
+                inputs: {
+                    text: 'Select:',
+                    textType: 'SIMPLE_TEXT',
+                    quickReplies: [{ text: 'A' }, { text: 'B' }]
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
+
+            ;(interrupt as any).mockReturnValue({ feedback: 'A' })
+
+            const result = await nodeClass.run(nodeData, input, options)
+
+            expect(result.output.quickReplies).toHaveLength(2)
+            expect(result.output.quickReplies[0]).toEqual({ $_type: 'QuickReply', text: 'A' })
+        })
+
+        it('should truncate quickReply text to 40 characters', async () => {
+            const longText = 'This is a very long quick reply text that exceeds 40 characters'
 
             const nodeData: INodeData = {
-                id: 'test-node-7',
+                id: 'test-node-qr-4',
                 label: 'Unblu Text Message',
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
@@ -245,24 +338,53 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Choose:',
                     textType: 'SIMPLE_TEXT',
-                    quickReplies: quickReplies,
-                    waitForResponse: false
+                    quickReplies: [{ text: longText }]
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
+
+            ;(interrupt as any).mockReturnValue({ feedback: longText.substring(0, 40) })
+
+            const result = await nodeClass.run(nodeData, input, options)
+
+            expect(result.output.quickReplies[0].text.length).toBeLessThanOrEqual(40)
+        })
+
+        it('should limit quickReplies to 13', async () => {
+            const quickReplies = Array.from({ length: 20 }, (_, i) => ({ text: `Option ${i + 1}` }))
+
+            const nodeData: INodeData = {
+                id: 'test-node-qr-5',
+                label: 'Unblu Text Message',
+                name: 'unbluTextMessageAgentflow',
+                type: 'UnbluTextMessage',
+                baseClasses: ['UnbluTextMessage'],
+                category: 'Unblu Messages',
+                version: 1.0,
+                inputs: {
+                    text: 'Choose:',
+                    textType: 'SIMPLE_TEXT',
+                    quickReplies: quickReplies
+                },
+                inputParams: []
             }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
+
+            ;(interrupt as any).mockReturnValue({ feedback: 'Option 1' })
+
+            const result = await nodeClass.run(nodeData, input, options)
 
             expect(result.output.quickReplies.length).toBeLessThanOrEqual(13)
         })
 
-        it('should not include optional fields when not provided', async () => {
+        it('should handle user selecting via type field (no feedback)', async () => {
             const nodeData: INodeData = {
-                id: 'test-node-8',
+                id: 'test-node-qr-6',
                 label: 'Unblu Text Message',
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
@@ -270,181 +392,22 @@ describe('UnbluTextMessage_Agentflow', () => {
                 category: 'Unblu Messages',
                 version: 1.0,
                 inputs: {
-                    text: 'Simple message',
+                    text: 'Select:',
                     textType: 'SIMPLE_TEXT',
-                    waitForResponse: false
+                    quickReplies: [{ text: 'OK' }]
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            // Only type, no feedback
+            ;(interrupt as any).mockReturnValue({ type: 'Selected Value' })
 
-            expect(result.output.fallbackText).toBeUndefined()
-            expect(result.output.locale).toBeUndefined()
-            expect(result.output.quickReplies).toBeUndefined()
-        })
-    })
+            const result = await nodeClass.run(nodeData, input, options)
 
-    describe('run() - Wait for Response (waitForResponse = true)', () => {
-        it('should return waiting output on initial execution', async () => {
-            const nodeData: INodeData = {
-                id: 'test-node-wait-1',
-                label: 'Unblu Text Message',
-                name: 'unbluTextMessageAgentflow',
-                type: 'UnbluTextMessage',
-                baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
-                version: 1.0,
-                inputs: {
-                    text: 'Please confirm your choice',
-                    textType: 'SIMPLE_TEXT',
-                    waitForResponse: true
-                },
-                inputParams: []
-            }
-
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: { sessionId: 'test-session' },
-                    chatHistory: []
-                }
-            }
-
-            const result = await nodeClass.run(nodeData, '', options)
-
-            expect(result.id).toBe('test-node-wait-1')
-            expect(result.output.$_type).toBe('TextPostMessageData')
-            expect(result.output.content).toBe('Please confirm your choice')
-            expect(result.chatHistory).toBeDefined()
-            expect(result.chatHistory[0].role).toBe('assistant')
-            expect(result.chatHistory[0].content).toBe('Please confirm your choice')
-        })
-
-        it('should stream text via SSE when available', async () => {
-            const mockStreamer: IServerSideEventStreamer = {
-                streamTokenEvent: vi.fn(),
-                streamStartEvent: vi.fn(),
-                streamCustomEvent: vi.fn(),
-                streamSourceDocumentsEvent: vi.fn(),
-                streamUsedToolsEvent: vi.fn(),
-                streamCalledToolsEvent: vi.fn(),
-                streamFileAnnotationsEvent: vi.fn(),
-                streamToolEvent: vi.fn(),
-                streamAgentReasoningEvent: vi.fn(),
-                streamAgentFlowExecutedDataEvent: vi.fn(),
-                streamAgentFlowEvent: vi.fn(),
-                streamNextAgentEvent: vi.fn(),
-                streamNextAgentFlowEvent: vi.fn(),
-                streamActionEvent: vi.fn(),
-                streamArtifactsEvent: vi.fn(),
-                streamAbortEvent: vi.fn(),
-                streamEndEvent: vi.fn(),
-                streamUsageMetadataEvent: vi.fn(),
-                streamTTSStartEvent: vi.fn(),
-                streamTTSDataEvent: vi.fn(),
-                streamTTSEndEvent: vi.fn()
-            }
-
-            const nodeData: INodeData = {
-                id: 'test-node-stream-1',
-                label: 'Unblu Text Message',
-                name: 'unbluTextMessageAgentflow',
-                type: 'UnbluTextMessage',
-                baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
-                version: 1.0,
-                inputs: {
-                    text: 'Streaming message',
-                    textType: 'SIMPLE_TEXT',
-                    waitForResponse: true
-                },
-                inputParams: []
-            }
-
-            const options: ICommonObject = {
-                sseStreamer: mockStreamer,
-                chatId: 'test-chat-id',
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
-
-            await nodeClass.run(nodeData, '', options)
-
-            expect(mockStreamer.streamTokenEvent).toHaveBeenCalledWith('test-chat-id', 'Streaming message')
-        })
-
-        it('should handle user response on resume execution', async () => {
-            const nodeData: INodeData = {
-                id: 'test-node-resume-1',
-                label: 'Unblu Text Message',
-                name: 'unbluTextMessageAgentflow',
-                type: 'UnbluTextMessage',
-                baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
-                version: 1.0,
-                inputs: {
-                    text: 'Please confirm',
-                    textType: 'SIMPLE_TEXT',
-                    waitForResponse: true,
-                    humanInput: JSON.stringify({
-                        type: 'proceed',
-                        startNodeId: 'test-node-resume-1',
-                        feedback: 'Yes, I confirm'
-                    })
-                },
-                inputParams: []
-            }
-
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: { sessionId: 'test-session' },
-                    chatHistory: []
-                }
-            }
-
-            const result = await nodeClass.run(nodeData, '', options)
-
-            expect(result.output.userResponse).toBe('Yes, I confirm')
-            expect(result.chatHistory).toBeDefined()
-            expect(result.chatHistory[0].role).toBe('user')
-            expect(result.chatHistory[0].content).toBe('Yes, I confirm')
-        })
-
-        it('should handle user response without feedback', async () => {
-            const nodeData: INodeData = {
-                id: 'test-node-resume-2',
-                label: 'Unblu Text Message',
-                name: 'unbluTextMessageAgentflow',
-                type: 'UnbluTextMessage',
-                baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
-                version: 1.0,
-                inputs: {
-                    text: 'Please confirm',
-                    textType: 'SIMPLE_TEXT',
-                    waitForResponse: true,
-                    humanInput: JSON.stringify({
-                        type: 'proceed',
-                        startNodeId: 'test-node-resume-2'
-                    })
-                },
-                inputParams: []
-            }
-
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: { sessionId: 'test-session' },
-                    chatHistory: []
-                }
-            }
-
-            const result = await nodeClass.run(nodeData, '', options)
-
-            expect(result.output.userResponse).toBe('proceed')
-            expect(result.chatHistory).toBeUndefined()
+            expect(result.output.content).toBe('Selected Value')
         })
     })
 
@@ -460,17 +423,15 @@ describe('UnbluTextMessage_Agentflow', () => {
                 version: 1.0,
                 inputs: {
                     text: '',
-                    textType: 'SIMPLE_TEXT',
-                    waitForResponse: false
+                    textType: 'SIMPLE_TEXT'
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
             expect(result.output.text).toBe('')
         })
@@ -488,20 +449,19 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
             expect(result.output.$_type).toBe('TextPostMessageData')
             expect(result.output.text).toBe('')
             expect(result.output.textType).toBe('SIMPLE_TEXT')
         })
 
-        it('should handle undefined options gracefully', async () => {
+        it('should handle string input (backwards compatibility)', async () => {
             const nodeData: INodeData = {
-                id: 'test-node-undef',
+                id: 'test-node-string',
                 label: 'Unblu Text Message',
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
@@ -510,21 +470,21 @@ describe('UnbluTextMessage_Agentflow', () => {
                 version: 1.0,
                 inputs: {
                     text: 'Test',
-                    textType: 'SIMPLE_TEXT',
-                    waitForResponse: false
+                    textType: 'SIMPLE_TEXT'
                 },
                 inputParams: []
             }
 
             const options: ICommonObject = {}
 
-            const result = await nodeClass.run(nodeData, '', options)
+            // Pass string input instead of object
+            const result = await nodeClass.run(nodeData, 'string-input', options)
 
             expect(result.output.$_type).toBe('TextPostMessageData')
             expect(result.state).toEqual({})
         })
 
-        it('should preserve state from options', async () => {
+        it('should preserve state from LangGraph input', async () => {
             const nodeData: INodeData = {
                 id: 'test-node-state',
                 label: 'Unblu Text Message',
@@ -535,29 +495,27 @@ describe('UnbluTextMessage_Agentflow', () => {
                 version: 1.0,
                 inputs: {
                     text: 'Test',
-                    textType: 'SIMPLE_TEXT',
-                    waitForResponse: false
+                    textType: 'SIMPLE_TEXT'
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: {
-                    state: {
-                        customKey: 'customValue',
-                        counter: 42
-                    },
-                    chatHistory: []
-                }
+            const options: ICommonObject = {}
+            const input = {
+                state: {
+                    customKey: 'customValue',
+                    counter: 42
+                },
+                messages: []
             }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
             expect(result.state.customKey).toBe('customValue')
             expect(result.state.counter).toBe(42)
         })
 
-        it('should handle empty quickReplies array', async () => {
+        it('should handle empty quickReplies array (no interrupt)', async () => {
             const nodeData: INodeData = {
                 id: 'test-node-empty-qr',
                 label: 'Unblu Text Message',
@@ -569,19 +527,20 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Test',
                     textType: 'SIMPLE_TEXT',
-                    quickReplies: [],
-                    waitForResponse: false
+                    quickReplies: []
                 },
                 inputParams: []
             }
 
-            const options: ICommonObject = {
-                agentflowRuntime: { state: {}, chatHistory: [] }
-            }
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
 
-            const result = await nodeClass.run(nodeData, '', options)
+            const result = await nodeClass.run(nodeData, input, options)
 
+            // Empty quickReplies should NOT trigger interrupt
+            expect(interrupt).not.toHaveBeenCalled()
             expect(result.output.quickReplies).toBeUndefined()
+            expect(result.output.content).toBe('Test')
         })
     })
 })

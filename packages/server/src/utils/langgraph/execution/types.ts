@@ -69,11 +69,10 @@ export interface NativeFlowExecutionResult {
  */
 export interface HumanInputAction {
     id: string
-    mapping: {
-        approve: string
-        reject: string
-    }
+    /** Maps button keys to their display values. Can be approve/reject or quickReply_N keys */
+    mapping: Record<string, string>
     elements: Array<{
+        /** Button type: agentflowv2-approve-button, agentflowv2-reject-button, or agentflowv2-quickreply-button */
         type: string
         label: string
     }>

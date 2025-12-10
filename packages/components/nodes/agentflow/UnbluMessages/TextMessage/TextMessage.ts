@@ -1,5 +1,15 @@
-import { ICommonObject, INode, INodeData, INodeParams } from '../../../../src/Interface'
-import { IQuickReply, IUnbluMessageOptions, UnbluMessageUtils } from '../UnbluMessageBase'
+import { interrupt } from '@langchain/langgraph'
+import { AIMessage, BaseMessageLike, HumanMessage } from '@langchain/core/messages'
+import { ICommonObject, IHumanInput, INode, INodeData, INodeParams, INodeOutputsValue } from '../../../../src/Interface'
+import { getStateFromInput, getMessagesFromInput } from '../../utils'
+
+/**
+ * QuickReply structure following Unblu API format
+ */
+interface IQuickReply {
+    $_type: 'QuickReply'
+    text: string
+}
 
 /**
  * TextPostMessageData structure following Unblu REST API format
@@ -26,6 +36,7 @@ class UnbluTextMessage_Agentflow implements INode {
     color: string
     baseClasses: string[]
     inputs: INodeParams[]
+    outputs: INodeOutputsValue[]
 
     constructor() {
         this.label = 'Unblu Text Message'
@@ -92,48 +103,68 @@ class UnbluTextMessage_Agentflow implements INode {
                 label: 'Quick Replies',
                 name: 'quickReplies',
                 type: 'array',
-                description: 'Optional quick reply buttons (max 13, each max 40 characters)',
+                description:
+                    'Quick reply buttons shown to the user (max 13, each max 40 characters). When provided, the workflow automatically waits for the user to select one.',
                 optional: true,
-                additionalParams: true,
                 array: [
                     {
-                        label: 'Replie',
+                        label: 'Reply',
                         name: 'text',
                         type: 'string',
                         placeholder: 'Quick reply text (max 40 chars)'
                     }
                 ]
-            },
+            }
+        ]
+        this.outputs = [
             {
-                label: 'Wait for Response',
-                name: 'waitForResponse',
-                type: 'boolean',
-                description: 'Pause the workflow and wait for the user to respond before continuing',
-                default: false
+                label: 'Next',
+                name: 'next'
             }
         ]
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
-        const unbluOptions = options as IUnbluMessageOptions
+    /**
+     * Build QuickReply array from datagrid input
+     */
+    private buildQuickReplies(quickRepliesInput: ICommonObject[] | undefined): IQuickReply[] | undefined {
+        if (!quickRepliesInput || quickRepliesInput.length === 0) {
+            return undefined
+        }
 
+        return quickRepliesInput.map((qr) => ({
+            $_type: 'QuickReply' as const,
+            text: String(qr.text || '').substring(0, 40) // Max 40 chars per Unblu API
+        }))
+    }
+
+    /**
+     * LangGraph-compatible execution
+     *
+     * Behavior:
+     * - If quickReplies are provided: automatically waits for user selection via interrupt()
+     * - After user selects a quick reply: the selected value becomes output.content
+     * - If no quickReplies: returns the text message immediately
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         // Extract inputs
         const text = (nodeData.inputs?.text as string) || ''
         const textType = (nodeData.inputs?.textType as 'SIMPLE_TEXT' | 'MARKDOWN') || 'SIMPLE_TEXT'
         const fallbackText = nodeData.inputs?.fallbackText as string | undefined
         const locale = nodeData.inputs?.locale as string | undefined
         const quickRepliesInput = nodeData.inputs?.quickReplies as ICommonObject[] | undefined
-        const waitForResponse = nodeData.inputs?.waitForResponse as boolean
 
-        // Get humanInput if this is a resume execution
-        const humanInput = UnbluMessageUtils.getHumanInput(nodeData)
+        // Extract state and messages from LangGraph input
+        const state = getStateFromInput(input)
+        const runtimeMessages = getMessagesFromInput(input)
 
-        // Get state and chat history
-        const state = UnbluMessageUtils.getState(unbluOptions)
-        const chatHistory = UnbluMessageUtils.getChatHistory(unbluOptions)
+        // For backwards compatibility, also check options
+        const pastChatHistory = (options.pastChatHistory as BaseMessageLike[]) ?? []
+        const allMessages = [...pastChatHistory, ...runtimeMessages]
 
         // Build QuickReplies array (max 13 per Unblu API)
-        const quickReplies = UnbluMessageUtils.buildQuickReplies(quickRepliesInput?.slice(0, 13))
+        const quickReplies = this.buildQuickReplies(quickRepliesInput?.slice(0, 13))
+        const hasQuickReplies = quickReplies && quickReplies.length > 0
 
         // Build the TextPostMessageData output structure
         const messageData: ITextPostMessageData = {
@@ -150,44 +181,77 @@ class UnbluTextMessage_Agentflow implements INode {
         if (locale) {
             messageData.locale = locale
         }
-        if (quickReplies && quickReplies.length > 0) {
+        if (hasQuickReplies) {
             messageData.quickReplies = quickReplies
         }
 
-        // Build input object for tracking
+        // Build input object for UI display
         const inputData: ICommonObject = {
             text,
-            textType,
-            waitForResponse
+            textType
         }
         if (fallbackText) inputData.fallbackText = fallbackText
         if (locale) inputData.locale = locale
         if (quickRepliesInput) inputData.quickReplies = quickRepliesInput
 
-        // Path 2: Resume execution - user has responded
-        if (humanInput && waitForResponse) {
-            const messages = [
-                ...chatHistory,
-                {
-                    role: 'user',
-                    content: humanInput.feedback || humanInput.type
-                }
-            ]
+        // If quickReplies are provided, automatically use interrupt pattern
+        // This shows the message with buttons and waits for user selection
+        if (hasQuickReplies) {
+            // Build the interrupt payload with quickReplies for the UI
+            const interruptPayload = {
+                description: text,
+                messageData: messageData,
+                nodeId: nodeData.id,
+                // Quick replies are shown as buttons in the UI
+                quickReplies: quickReplies,
+                // Disable free-form feedback since we want button selection
+                enableFeedback: false
+            }
 
-            return UnbluMessageUtils.createResponseOutput(nodeData, this.name, humanInput, messages, messageData, state)
+            // Call interrupt() - pauses execution until user selects a quick reply
+            // On resume: returns the humanInput with the selected value
+            const humanInput: IHumanInput = interrupt(interruptPayload)
+
+            // User has selected a quick reply - the selected value is in feedback or type
+            const selectedValue = humanInput?.feedback || humanInput?.type || ''
+
+            // Build response messages
+            const responseMessages: BaseMessageLike[] = [new AIMessage(text)]
+            if (selectedValue) {
+                responseMessages.push(new HumanMessage(selectedValue))
+            }
+
+            // Return with the SELECTED QUICK REPLY VALUE as content
+            // This is what gets passed to the next node
+            return {
+                messages: responseMessages,
+                state,
+                output: {
+                    ...messageData,
+                    selectedQuickReply: selectedValue,
+                    content: selectedValue // The selected quick reply is the output
+                },
+                input: { ...inputData, messages: allMessages },
+                chatHistory: [
+                    { role: 'assistant', content: text },
+                    ...(selectedValue ? [{ role: 'user', content: selectedValue }] : [])
+                ]
+            }
         }
 
-        // Path 1: Initial execution
-        if (waitForResponse) {
-            // Stream the message text if SSE is available
-            UnbluMessageUtils.streamText(unbluOptions, text)
+        // No quick replies - return immediately with the message
+        const messages: BaseMessageLike[] = [new AIMessage(text)]
 
-            // Return output that will trigger STOPPED state
-            return UnbluMessageUtils.createWaitingOutput(nodeData, this.name, inputData, messageData, state, text)
+        return {
+            messages,
+            state,
+            output: {
+                ...messageData,
+                content: text
+            },
+            input: inputData,
+            chatHistory: [{ role: 'assistant', content: text }]
         }
-
-        // No waiting - return immediately with the message data
-        return UnbluMessageUtils.createImmediateOutput(nodeData, this.name, inputData, messageData, state)
     }
 }
 
