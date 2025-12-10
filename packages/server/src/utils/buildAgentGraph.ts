@@ -169,30 +169,35 @@ export const buildAgentGraph = async ({
             if (streamResults) {
                 let isStreamingStarted = false
                 for await (const output of await streamResults) {
-                    if (!output?.__end__) {
+                    // Check if this is the final output (END state)
+                    const outputKeys = Object.keys(output)
+                    const isEndState = outputKeys.length === 1 && outputKeys[0] === '__end__'
+
+                    if (!isEndState) {
                         for (const agentName of Object.keys(output)) {
                             if (!mapNameToLabel[agentName]) continue
 
-                            const nodeId = output[agentName]?.messages
-                                ? output[agentName].messages[output[agentName].messages.length - 1]?.additional_kwargs?.nodeId
+                            const agentOutput = (output as any)[agentName]
+                            const nodeId = agentOutput?.messages
+                                ? agentOutput.messages[agentOutput.messages.length - 1]?.additional_kwargs?.nodeId
                                 : ''
-                            const usedTools = output[agentName]?.messages
-                                ? output[agentName].messages.map((msg: BaseMessage) => msg.additional_kwargs?.usedTools)
+                            const usedTools = agentOutput?.messages
+                                ? agentOutput.messages.map((msg: BaseMessage) => msg.additional_kwargs?.usedTools)
                                 : []
-                            const sourceDocuments = output[agentName]?.messages
-                                ? output[agentName].messages.map((msg: BaseMessage) => msg.additional_kwargs?.sourceDocuments)
+                            const sourceDocuments = agentOutput?.messages
+                                ? agentOutput.messages.map((msg: BaseMessage) => msg.additional_kwargs?.sourceDocuments)
                                 : []
-                            const artifacts = output[agentName]?.messages
-                                ? output[agentName].messages.map((msg: BaseMessage) => msg.additional_kwargs?.artifacts)
+                            const artifacts = agentOutput?.messages
+                                ? agentOutput.messages.map((msg: BaseMessage) => msg.additional_kwargs?.artifacts)
                                 : []
-                            const messages = output[agentName]?.messages
-                                ? output[agentName].messages.map((msg: BaseMessage) => (typeof msg === 'string' ? msg : msg.content))
+                            const messages = agentOutput?.messages
+                                ? agentOutput.messages.map((msg: BaseMessage) => (typeof msg === 'string' ? msg : msg.content))
                                 : []
-                            lastMessageRaw = output[agentName]?.messages
-                                ? output[agentName].messages[output[agentName].messages.length - 1]
+                            lastMessageRaw = agentOutput?.messages
+                                ? agentOutput.messages[agentOutput.messages.length - 1]
                                 : {}
 
-                            const state = omit(output[agentName], ['messages'])
+                            const state = omit(agentOutput, ['messages'])
 
                             if (usedTools && usedTools.length) {
                                 const cleanedTools = usedTools.filter((tool: IUsedTool) => tool)
@@ -238,8 +243,8 @@ export const buildAgentGraph = async ({
                             const reasoning = {
                                 agentName: mapNameToLabel[agentName].label,
                                 messages,
-                                next: output[agentName]?.next,
-                                instructions: output[agentName]?.instructions,
+                                next: agentOutput?.next,
+                                instructions: agentOutput?.instructions,
                                 usedTools: flatten(usedTools) as IUsedTool[],
                                 sourceDocuments: flatten(sourceDocuments) as Document[],
                                 artifacts: flatten(artifacts) as ICommonObject[],
@@ -249,12 +254,12 @@ export const buildAgentGraph = async ({
                             }
                             agentReasoning.push(reasoning)
 
-                            finalSummarization = output[agentName]?.summarization ?? ''
+                            finalSummarization = agentOutput?.summarization ?? ''
 
                             lastWorkerResult =
-                                output[agentName]?.messages?.length &&
-                                output[agentName].messages[output[agentName].messages.length - 1]?.additional_kwargs?.type === 'worker'
-                                    ? output[agentName].messages[output[agentName].messages.length - 1].content
+                                agentOutput?.messages?.length &&
+                                agentOutput.messages[agentOutput.messages.length - 1]?.additional_kwargs?.type === 'worker'
+                                    ? agentOutput.messages[agentOutput.messages.length - 1].content
                                     : lastWorkerResult
 
                             if (shouldStreamResponse) {
@@ -278,10 +283,14 @@ export const buildAgentGraph = async ({
                             }
                         }
                     } else {
-                        finalResult = output.__end__.messages.length ? output.__end__.messages.pop()?.content : ''
-                        if (Array.isArray(finalResult)) finalResult = output.__end__.instructions
-                        if (shouldStreamResponse && sseStreamer) {
-                            sseStreamer.streamTokenEvent(chatId, finalResult)
+                        // Handle end state - in LangGraph 1.x the structure is different
+                        const endData = (output as any).__end__
+                        if (endData) {
+                            finalResult = endData.messages?.length ? endData.messages[endData.messages.length - 1]?.content : ''
+                            if (Array.isArray(finalResult)) finalResult = endData.instructions || ''
+                            if (shouldStreamResponse && sseStreamer) {
+                                sseStreamer.streamTokenEvent(chatId, finalResult)
+                            }
                         }
                     }
                 }
@@ -445,22 +454,35 @@ const compileMultiAgentsGraph = async (params: MultiAgentsGraphParams) => {
 
     let question = params.question
 
-    const channels: ITeamState = {
+    const channels: any = {
         messages: {
             value: (x: BaseMessage[], y: BaseMessage[]) => x.concat(y),
             default: () => []
         },
-        next: 'initialState',
-        instructions: "Solve the user's request.",
-        team_members: []
+        next: {
+            value: (x?: string, y?: string) => y ?? x ?? 'initialState',
+            default: () => 'initialState'
+        },
+        instructions: {
+            value: (x?: string, y?: string) => y ?? x ?? "Solve the user's request.",
+            default: () => "Solve the user's request."
+        },
+        team_members: {
+            value: (x?: any[], y?: any[]) => y ?? x ?? [],
+            default: () => []
+        }
     }
 
-    if (summarization) channels.summarization = 'summarize'
+    if (summarization) {
+        channels.summarization = {
+            value: (x?: string, y?: string) => y ?? x ?? 'summarize',
+            default: () => 'summarize'
+        }
+    }
 
     const workflowGraph = new StateGraph<ITeamState>({
-        //@ts-ignore
         channels
-    })
+    } as any)
 
     const workerNodes = reactFlowNodes.filter((node) => workerNodeIds.includes(node.data.id))
 
@@ -652,7 +674,7 @@ const compileSeqAgentsGraph = async (params: SeqAgentsGraphParams) => {
 
     let question = params.question
 
-    let channels: ISeqAgentsState = {
+    let channels: any = {
         messages: {
             value: (x: BaseMessage[], y: BaseMessage[]) => x.concat(y),
             default: () => []
@@ -669,9 +691,8 @@ const compileSeqAgentsGraph = async (params: SeqAgentsGraphParams) => {
     }
 
     let seqGraph = new StateGraph<any>({
-        //@ts-ignore
         channels
-    })
+    } as any)
 
     /*** Validate Graph ***/
     const startAgentNodes: IReactFlowNode[] = reactFlowNodes.filter((node: IReactFlowNode) => node.data.name === 'seqStart')

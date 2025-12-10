@@ -1,0 +1,492 @@
+import { Request, Response, NextFunction } from 'express'
+import jwt from 'jsonwebtoken'
+import crypto from 'crypto'
+import { unbluAuthMiddleware, isUnbluAuthEnabled, UnbluJwtPayload } from '../../src/middlewares/unbluAuth'
+
+// Mock logger to avoid console output during tests
+vi.mock('../../src/utils/logger', () => ({
+    default: {
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+        info: vi.fn()
+    }
+}))
+
+// Helper to create mock request
+const createMockRequest = (authHeader?: string): Partial<Request> => ({
+    headers: authHeader ? { authorization: authHeader } : {}
+})
+
+// Helper to create mock response
+const createMockResponse = (): Partial<Response> => {
+    const res: Partial<Response> = {}
+    res.status = vi.fn().mockReturnValue(res)
+    res.json = vi.fn().mockReturnValue(res)
+    return res
+}
+
+// Helper to create mock next function
+const createMockNext = (): NextFunction => vi.fn()
+
+// Generate RSA key pair for RS256 tests
+const { privateKey: TEST_PRIVATE_KEY, publicKey: TEST_PUBLIC_KEY } = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
+})
+
+// Real Unblu token from issue (for decode-only tests)
+const REAL_UNBLU_TOKEN =
+    'eyJhbGciOiJSUzI1NiJ9.eyJleHAiOjE3NjUyNzg5NDcsInVuYmx1QWNjb3VudElkIjoid1p2Y0FuYkJTcE9wczlvdGVILU94dyIsImlhdCI6MTc2NTE5MjU0N30.KQXsdozOEkXoqGxy3y6B8rFsxG4hPAS6fLxT7Rzc2uulMtuhyFpLAiqFlgX1wGi4FRrOsVxjh1pMgUS-_i2RwuFMQOjvcT36zpE6lUw7T64dqOycgHTRNQ2Jj0yMoQaBI3Km2pgKlbrTkS9YimwO5wWYK65bUjrUsnEe-YaL7059U2sFq3fA2ay0zsJuX9akyeVnajl7rni5eHNDpAEWkzx9i64eukwB11ZcmgEYm_c3mzVqZkVRjnQYE5LqZaBIX-27EZRqI3RKKq6f_7Ju8ke1LbiaclPVRmcDTdHxSp_senbimx5fbt97u_AXSr3m754uTMiV4A_8d70EkKx1tA'
+
+// Helper to generate test JWT tokens (HS256 for decode-only tests)
+const generateTestToken = (payload: Partial<UnbluJwtPayload>, options?: jwt.SignOptions): string => {
+    return jwt.sign(payload, 'test-secret', {
+        algorithm: 'HS256',
+        expiresIn: '1h',
+        ...options
+    })
+}
+
+// Helper to generate RS256 signed tokens for signature verification tests
+const generateRS256Token = (payload: Partial<UnbluJwtPayload>, options?: jwt.SignOptions): string => {
+    return jwt.sign(payload, TEST_PRIVATE_KEY, {
+        algorithm: 'RS256',
+        expiresIn: '1h',
+        ...options
+    })
+}
+
+export function unbluAuthMiddlewareTest() {
+    describe('Unblu Auth Middleware', () => {
+        const originalEnv = process.env
+
+        beforeEach(() => {
+            // Reset environment variables before each test
+            vi.resetModules()
+            process.env = { ...originalEnv }
+            // Default: signature verification disabled
+            delete process.env.UNBLU_JWT_VERIFY_SIGNATURE
+            delete process.env.UNBLU_JWT_SECRET
+            delete process.env.UNBLU_JWT_ALGORITHM
+            delete process.env.UNBLU_JWT_MAX_AGE
+        })
+
+        afterAll(() => {
+            process.env = originalEnv
+        })
+
+        describe('isUnbluAuthEnabled', () => {
+            it('should return false when UNBLU_AUTH_ENABLED is not set', () => {
+                delete process.env.UNBLU_AUTH_ENABLED
+                expect(isUnbluAuthEnabled()).toBe(false)
+            })
+
+            it('should return false when UNBLU_AUTH_ENABLED is "false"', () => {
+                process.env.UNBLU_AUTH_ENABLED = 'false'
+                expect(isUnbluAuthEnabled()).toBe(false)
+            })
+
+            it('should return true when UNBLU_AUTH_ENABLED is "true"', () => {
+                process.env.UNBLU_AUTH_ENABLED = 'true'
+                expect(isUnbluAuthEnabled()).toBe(true)
+            })
+
+            it('should return true when UNBLU_AUTH_ENABLED is "1"', () => {
+                process.env.UNBLU_AUTH_ENABLED = '1'
+                expect(isUnbluAuthEnabled()).toBe(true)
+            })
+        })
+
+        describe('Authorization Header Validation', () => {
+            it('should return 401 when Authorization header is missing', () => {
+                const req = createMockRequest()
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Missing or invalid Authorization header'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should return 401 when Authorization header does not start with Bearer', () => {
+                const req = createMockRequest('Basic sometoken')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Missing or invalid Authorization header'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should return 401 when token is empty after Bearer', () => {
+                const req = createMockRequest('Bearer ')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Invalid token format'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+        })
+
+        describe('JWT Decoding (without signature verification - default mode)', () => {
+            it('should decode token and extract unbluAccountId', () => {
+                const token = generateTestToken({ unbluAccountId: 'test-account-123' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+                expect(req.user).toBeDefined()
+                expect(req.user?.activeWorkspaceId).toBe('test-account-123')
+                expect(req.user?.activeOrganizationId).toBe('test-account-123')
+            })
+
+            it('should use unbluAccountId as userId fallback when userId is not present', () => {
+                const token = generateTestToken({ unbluAccountId: 'account-456' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+                expect(req.user?.id).toBe('account-456')
+            })
+
+            it('should use provided userId when present', () => {
+                const token = generateTestToken({
+                    unbluAccountId: 'account-456',
+                    userId: 'user-789'
+                })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+                expect(req.user?.id).toBe('user-789')
+                expect(req.user?.activeWorkspaceId).toBe('account-456')
+            })
+
+            it('should decode real Unblu token without signature verification', () => {
+                const req = createMockRequest(`Bearer ${REAL_UNBLU_TOKEN}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+                expect(req.user).toBeDefined()
+                expect(req.user?.activeWorkspaceId).toBe('wZvcAnbBSpOps9oteH-Oxw')
+                expect(req.user?.activeOrganizationId).toBe('wZvcAnbBSpOps9oteH-Oxw')
+                expect(req.user?.id).toBe('wZvcAnbBSpOps9oteH-Oxw') // fallback to unbluAccountId
+            })
+
+            it('should return 401 when unbluAccountId is missing', () => {
+                const token = generateTestToken({ userId: 'user-only' } as any)
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Invalid token payload'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should return 401 for malformed token', () => {
+                const req = createMockRequest('Bearer not-a-valid-jwt')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Invalid token format'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+        })
+
+        describe('ID Validation', () => {
+            it('should reject unbluAccountId with invalid characters', () => {
+                const token = generateTestToken({ unbluAccountId: 'account<script>alert(1)</script>' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Invalid token payload'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should reject userId with invalid characters', () => {
+                const token = generateTestToken({
+                    unbluAccountId: 'valid-account',
+                    userId: 'user;DROP TABLE users;--'
+                })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Invalid token payload'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should reject unbluAccountId exceeding max length', () => {
+                const longId = 'a'.repeat(256)
+                const token = generateTestToken({ unbluAccountId: longId })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Invalid token payload'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should accept valid ID formats with hyphens and underscores', () => {
+                const token = generateTestToken({ unbluAccountId: 'wZvcAnbBSpOps9oteH-Oxw_123' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+                expect(req.user?.activeWorkspaceId).toBe('wZvcAnbBSpOps9oteH-Oxw_123')
+            })
+        })
+
+        describe('LoggedInUser Object', () => {
+            it('should create complete LoggedInUser object with all fields', () => {
+                const token = generateTestToken({
+                    unbluAccountId: 'account-123',
+                    userId: 'user-456',
+                    email: 'test@example.com',
+                    name: 'Test User',
+                    isAdmin: true,
+                    permissions: ['read', 'write']
+                })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+                expect(req.user).toEqual({
+                    id: 'user-456',
+                    email: 'test@example.com',
+                    name: 'Test User',
+                    roleId: '',
+                    activeOrganizationId: 'account-123',
+                    activeOrganizationSubscriptionId: '',
+                    activeOrganizationCustomerId: '',
+                    activeOrganizationProductId: '',
+                    isOrganizationAdmin: true,
+                    activeWorkspaceId: 'account-123',
+                    activeWorkspace: 'account-123',
+                    assignedWorkspaces: [
+                        {
+                            id: 'account-123',
+                            name: 'account-123',
+                            role: 'admin',
+                            organizationId: 'account-123'
+                        }
+                    ],
+                    isApiKeyValidated: true,
+                    permissions: ['read', 'write']
+                })
+            })
+
+            it('should set default values for optional fields', () => {
+                const token = generateTestToken({ unbluAccountId: 'account-only' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+                expect(req.user?.email).toBe('')
+                expect(req.user?.name).toBe('account-only') // fallback to userId which is unbluAccountId
+                expect(req.user?.isOrganizationAdmin).toBe(false)
+                expect(req.user?.permissions).toEqual([])
+                expect(req.user?.assignedWorkspaces[0].role).toBe('user') // not admin
+            })
+        })
+
+        describe('JWT Signature Verification (when enabled)', () => {
+            beforeEach(() => {
+                process.env.UNBLU_JWT_VERIFY_SIGNATURE = 'true'
+                process.env.UNBLU_JWT_SECRET = TEST_PUBLIC_KEY
+                process.env.UNBLU_JWT_ALGORITHM = 'RS256'
+            })
+
+            it('should verify and accept valid RS256 token', () => {
+                const token = generateRS256Token({ unbluAccountId: 'verified-account' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+                expect(req.user?.activeWorkspaceId).toBe('verified-account')
+            })
+
+            it('should reject token with invalid signature', () => {
+                const token = generateRS256Token({ unbluAccountId: 'test-account' })
+                // Tamper with the token
+                const tamperedToken = token.slice(0, -5) + 'XXXXX'
+
+                const req = createMockRequest(`Bearer ${tamperedToken}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Invalid token'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should reject expired token', () => {
+                // Create a token that expired 1 hour ago by setting exp claim directly
+                const payload = {
+                    unbluAccountId: 'expired-account',
+                    exp: Math.floor(Date.now() / 1000) - 3600 // 1 hour ago
+                }
+                const token = jwt.sign(payload, TEST_PRIVATE_KEY, { algorithm: 'RS256' })
+
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Token expired'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should return 500 when JWT secret/public key is not configured', () => {
+                delete process.env.UNBLU_JWT_SECRET
+                delete process.env.JWT_AUTH_TOKEN_SECRET
+
+                const token = generateRS256Token({ unbluAccountId: 'test-account' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(500)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Server misconfiguration: JWT secret not configured'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+
+            it('should reject token signed with wrong private key', () => {
+                // Generate a different key pair
+                const { privateKey: wrongPrivateKey } = crypto.generateKeyPairSync('rsa', {
+                    modulusLength: 2048,
+                    publicKeyEncoding: { type: 'spki', format: 'pem' },
+                    privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
+                })
+                const tokenWithWrongKey = jwt.sign({ unbluAccountId: 'test' }, wrongPrivateKey, {
+                    algorithm: 'RS256'
+                })
+
+                const req = createMockRequest(`Bearer ${tokenWithWrongKey}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(401)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Unauthorized: Invalid token'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+        })
+
+        describe('Algorithm Configuration', () => {
+            beforeEach(() => {
+                process.env.UNBLU_JWT_VERIFY_SIGNATURE = 'true'
+                process.env.UNBLU_JWT_SECRET = TEST_PUBLIC_KEY
+            })
+
+            it('should default to RS256 algorithm', () => {
+                // Default algorithm is RS256, so this should work without setting UNBLU_JWT_ALGORITHM
+                const token = generateRS256Token({ unbluAccountId: 'test' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(next).toHaveBeenCalled()
+            })
+
+            it('should reject invalid algorithm configuration', () => {
+                process.env.UNBLU_JWT_ALGORITHM = 'INVALID'
+
+                const token = generateTestToken({ unbluAccountId: 'test' })
+                const req = createMockRequest(`Bearer ${token}`)
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                unbluAuthMiddleware(req as Request, res as Response, next)
+
+                expect(res.status).toHaveBeenCalledWith(500)
+                expect(res.json).toHaveBeenCalledWith({
+                    error: 'Server misconfiguration: Invalid JWT algorithm'
+                })
+                expect(next).not.toHaveBeenCalled()
+            })
+        })
+    })
+}

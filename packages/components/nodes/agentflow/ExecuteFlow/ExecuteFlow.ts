@@ -1,17 +1,6 @@
-import {
-    ICommonObject,
-    IDatabaseEntity,
-    INode,
-    INodeData,
-    INodeOptionsValue,
-    INodeParams,
-    IServerSideEventStreamer
-} from '../../../src/Interface'
-import axios, { AxiosRequestConfig } from 'axios'
-import { getCredentialData, getCredentialParam, processTemplateVariables, parseJsonBody } from '../../../src/utils'
+import { ICommonObject, IDatabaseEntity, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
 import { DataSource } from 'typeorm'
-import { BaseMessageLike } from '@langchain/core/messages'
-import { updateFlowState } from '../utils'
+import { getStateFromInput, getMessagesFromInput, getUserInputFromInput } from '../utils'
 
 class ExecuteFlow_Agentflow implements INode {
     label: string
@@ -30,89 +19,29 @@ class ExecuteFlow_Agentflow implements INode {
     constructor() {
         this.label = 'Execute Flow'
         this.name = 'executeFlowAgentflow'
-        this.version = 1.1
+        this.version = 2.0
         this.type = 'ExecuteFlow'
         this.category = 'Agent Flows'
-        this.description = 'Execute another flow'
+        this.description = 'Execute another flow as a native LangGraph subgraph'
         this.baseClasses = [this.type]
         this.color = '#a3b18a'
-        this.credential = {
-            label: 'Connect Credential',
-            name: 'credential',
-            type: 'credential',
-            credentialNames: ['chatflowApi'],
-            optional: true
-        }
         this.inputs = [
             {
                 label: 'Select Flow',
                 name: 'executeFlowSelectedFlow',
                 type: 'asyncOptions',
+                description: 'Select a flow to execute as a subgraph',
                 loadMethod: 'listFlows'
             },
             {
-                label: 'Input',
+                label: 'Input Question',
                 name: 'executeFlowInput',
                 type: 'string',
-                rows: 4,
-                acceptVariable: true
-            },
-            {
-                label: 'Override Config',
-                name: 'executeFlowOverrideConfig',
-                description: 'Override the config passed to the flow',
-                type: 'json',
-                optional: true,
-                acceptVariable: true
-            },
-            {
-                label: 'Base URL',
-                name: 'executeFlowBaseURL',
-                type: 'string',
-                description:
-                    'Base URL to Flowise. By default, it is the URL of the incoming request. Useful when you need to execute flow through an alternative route.',
-                placeholder: 'http://localhost:3000',
-                optional: true
-            },
-            {
-                label: 'Return Response As',
-                name: 'executeFlowReturnResponseAs',
-                type: 'options',
-                options: [
-                    {
-                        label: 'User Message',
-                        name: 'userMessage'
-                    },
-                    {
-                        label: 'Assistant Message',
-                        name: 'assistantMessage'
-                    }
-                ],
-                default: 'userMessage'
-            },
-            {
-                label: 'Update Flow State',
-                name: 'executeFlowUpdateState',
-                description: 'Update runtime state during the execution of the workflow',
-                type: 'array',
-                optional: true,
+                description: 'Question/input to pass to the subgraph. Use {{state.variableName}} to access state variables.',
+                rows: 2,
                 acceptVariable: true,
-                array: [
-                    {
-                        label: 'Key',
-                        name: 'key',
-                        type: 'asyncOptions',
-                        loadMethod: 'listRuntimeStateKeys',
-                        freeSolo: true
-                    },
-                    {
-                        label: 'Value',
-                        name: 'value',
-                        type: 'string',
-                        acceptVariable: true,
-                        acceptNodeOutputAsVariable: true
-                    }
-                ]
+                optional: true,
+                placeholder: '{{state.userQuestion}}'
             }
         ]
     }
@@ -132,9 +61,14 @@ class ExecuteFlow_Agentflow implements INode {
             const chatflows = await appDataSource.getRepository(databaseEntities['ChatFlow']).findBy(searchOptions)
 
             for (let i = 0; i < chatflows.length; i += 1) {
+                // Don't allow selecting the current flow (avoid infinite recursion)
+                if (chatflows[i].id === options.chatflowid) {
+                    continue
+                }
+
                 let cfType = 'Chatflow'
                 if (chatflows[i].type === 'AGENTFLOW') {
-                    cfType = 'Agentflow V2'
+                    cfType = 'Agentflow'
                 } else if (chatflows[i].type === 'MULTIAGENT') {
                     cfType = 'Agentflow V1'
                 }
@@ -148,210 +82,54 @@ class ExecuteFlow_Agentflow implements INode {
 
             // order by label
             return returnData.sort((a, b) => a.label.localeCompare(b.label))
-        },
-        async listRuntimeStateKeys(_: INodeData, options: ICommonObject): Promise<INodeOptionsValue[]> {
-            const previousNodes = options.previousNodes as ICommonObject[]
-            const startAgentflowNode = previousNodes.find((node) => node.name === 'startAgentflow')
-            const state = startAgentflowNode?.inputs?.startState as ICommonObject[]
-            return state.map((item) => ({ label: item.key, name: item.key }))
         }
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
-        const baseURL = (nodeData.inputs?.executeFlowBaseURL as string) || (options.baseURL as string)
-        const selectedFlowId = nodeData.inputs?.executeFlowSelectedFlow as string
-        const flowInput = nodeData.inputs?.executeFlowInput as string
-        const returnResponseAs = nodeData.inputs?.executeFlowReturnResponseAs as string
-        const _executeFlowUpdateState = nodeData.inputs?.executeFlowUpdateState
-        const isInternal = options.isInternal as boolean
-        const humanInput = nodeData.inputs?.humanInput
+    /**
+     * LangGraph-compatible execution
+     *
+     * Note: The actual subgraph execution happens automatically by LangGraph
+     * because the subgraph is embedded at compile-time in subgraphBuilder.ts.
+     *
+     * This run method just handles the input question transformation.
+     * LangGraph will pass the state through the embedded subgraph and return the result.
+     *
+     * Returns a state update with:
+     * - state: Current state (will be passed to subgraph)
+     * - messages: Current messages (will be passed to subgraph)
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
+        const inputQuestion = nodeData.inputs?.executeFlowInput as string
 
-        let overrideConfig = nodeData.inputs?.executeFlowOverrideConfig
-        if (typeof overrideConfig === 'string' && overrideConfig.startsWith('{') && overrideConfig.endsWith('}')) {
-            try {
-                overrideConfig = parseJsonBody(overrideConfig)
-            } catch (parseError) {
-                throw new Error(`Invalid JSON in executeFlowOverrideConfig: ${parseError.message}`)
-            }
+        // Get current state and messages from LangGraph input
+        const currentState = getStateFromInput(input)
+        const messages = getMessagesFromInput(input)
+        const userInput = getUserInputFromInput(input)
+
+        // Build question for subgraph
+        // The inputQuestion can contain state variable references like {{state.variableName}}
+        let question = inputQuestion || userInput || ''
+
+        // Replace state variables in question if needed
+        if (question && question.includes('{{state.')) {
+            const stateVarRegex = /\{\{state\.(\w+)\}\}/g
+            question = question.replace(stateVarRegex, (_: string, varName: string) => {
+                return currentState[varName] || ''
+            })
         }
 
-        const state = options.agentflowRuntime?.state as ICommonObject
-        const runtimeChatHistory = (options.agentflowRuntime?.chatHistory as BaseMessageLike[]) ?? []
-        const isLastNode = options.isLastNode as boolean
-        const sseStreamer: IServerSideEventStreamer | undefined = options.sseStreamer
+        // If we have a custom question, update __userInput for the subgraph
+        const updatedInput = typeof input === 'object' ? { ...input } : { __userInput: input }
+        if (question !== userInput) {
+            updatedInput.__userInput = question
+        }
 
-        try {
-            const credentialData = await getCredentialData(nodeData.credential ?? '', options)
-            const chatflowApiKey = getCredentialParam('chatflowApiKey', credentialData, nodeData)
-
-            if (selectedFlowId === options.chatflowid) throw new Error('Cannot call the same agentflow!')
-
-            let headers: Record<string, string> = {
-                'Content-Type': 'application/json',
-                'flowise-tool': 'true'
-            }
-
-            // Pass through authentication headers from parent flow if available
-            const authHeaders = options.authHeaders as Record<string, string> | undefined
-            if (authHeaders) {
-                // Forward authorization header from parent request
-                if (authHeaders['Authorization']) {
-                    headers['Authorization'] = authHeaders['Authorization']
-                }
-                // Forward x-request-from header to maintain internal request context
-                if (authHeaders['x-request-from']) {
-                    headers['x-request-from'] = authHeaders['x-request-from']
-                }
-                // Forward cookie header to maintain session for internal requests
-                if (authHeaders['Cookie']) {
-                    headers['Cookie'] = authHeaders['Cookie']
-                }
-            }
-
-            // Override with credential API key if explicitly provided
-            if (chatflowApiKey) {
-                headers['Authorization'] = `Bearer ${chatflowApiKey}`
-            }
-
-            // Use internal-prediction route if the parent flow is internal (e.g., called from UI)
-            // This bypasses API key authentication and uses session-based auth instead
-            const route = isInternal ? 'internal-prediction' : 'prediction'
-            const finalUrl = `${baseURL}/api/v1/${route}/${selectedFlowId}`
-
-            // Pass human input through to sub-workflow if this is a resume operation
-            // The sub-workflow will auto-detect which node to resume from its own execution data
-            // This works for arbitrarily nested workflows without complex node ID remapping
-            let subflowHumanInput = undefined
-            if (humanInput) {
-                // Remove startNodeId to let the sub-workflow auto-detect the correct node
-                // This ensures each workflow level finds its own STOPPED node
-                // Preserved fields: type ('proceed' | 'reject'), feedback (optional)
-                // Removed fields: startNodeId (will be auto-detected by sub-workflow)
-                const { startNodeId, ...humanInputWithoutNodeId } = humanInput
-                subflowHumanInput = humanInputWithoutNodeId
-            }
-
-            const requestConfig: AxiosRequestConfig = {
-                method: 'POST',
-                url: finalUrl,
-                headers,
-                data: {
-                    question: flowInput,
-                    chatId: options.chatId,
-                    overrideConfig,
-                    // Pass human input to sub-workflow if this is a resume operation
-                    humanInput: subflowHumanInput
-                }
-            }
-
-            const response = await axios(requestConfig)
-
-            let resultText = ''
-            if (response.data.text) resultText = response.data.text
-            else if (response.data.json) resultText = '```json\n' + JSON.stringify(response.data.json, null, 2)
-            else resultText = JSON.stringify(response.data, null, 2)
-
-            if (isLastNode && sseStreamer) {
-                sseStreamer.streamTokenEvent(options.chatId, resultText)
-            }
-
-            // Update flow state if needed
-            let newState = { ...state }
-            if (_executeFlowUpdateState && Array.isArray(_executeFlowUpdateState) && _executeFlowUpdateState.length > 0) {
-                newState = updateFlowState(state, _executeFlowUpdateState)
-            }
-
-            // Process template variables in state
-            newState = processTemplateVariables(newState, resultText)
-
-            // Only add to runtime chat history if this is the first node
-            const inputMessages = []
-            if (!runtimeChatHistory.length) {
-                inputMessages.push({ role: 'user', content: flowInput })
-            }
-
-            let returnRole = 'user'
-            if (returnResponseAs === 'assistantMessage') {
-                returnRole = 'assistant'
-            }
-
-            const returnOutput: any = {
-                id: nodeData.id,
-                name: this.name,
-                input: {
-                    messages: [
-                        {
-                            role: 'user',
-                            content: flowInput
-                        }
-                    ]
-                },
-                output: {
-                    content: resultText,
-                    // Include full API response for transparency and debugging
-                    fullResponse: response.data
-                },
-                state: newState,
-                chatHistory: [
-                    ...inputMessages,
-                    {
-                        role: returnRole,
-                        content: resultText,
-                        name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
-                    }
-                ]
-            }
-
-            // Check if the sub-workflow was stopped (e.g., waiting for human input)
-            // If so, propagate the stop signal to the parent workflow
-            if (response.data.agentFlowExecutedData) {
-                const subflowExecutedData = response.data.agentFlowExecutedData
-                const hasStoppedNode = subflowExecutedData.some((data: any) => data.status === 'STOPPED')
-
-                if (hasStoppedNode) {
-                    // Mark this output as requiring a stop in the parent workflow
-                    returnOutput.output.isWaitingForHumanInput = true
-
-                    // Find the stopped node to extract human input information
-                    const stoppedNode = subflowExecutedData.find((data: any) => data.status === 'STOPPED')
-                    if (stoppedNode?.data?.output?.humanInputAction) {
-                        returnOutput.output.humanInputAction = stoppedNode.data.output.humanInputAction
-                    }
-                }
-            }
-
-            return returnOutput
-        } catch (error) {
-            console.error('ExecuteFlow Error:', error)
-
-            // Format error response
-            const errorResponse: any = {
-                id: nodeData.id,
-                name: this.name,
-                input: {
-                    messages: [
-                        {
-                            role: 'user',
-                            content: flowInput
-                        }
-                    ]
-                },
-                error: {
-                    name: error.name || 'Error',
-                    message: error.message || 'An error occurred during the execution of the flow'
-                },
-                state
-            }
-
-            // Add more error details if available
-            if (error.response) {
-                errorResponse.error.status = error.response.status
-                errorResponse.error.statusText = error.response.statusText
-                errorResponse.error.data = error.response.data
-                errorResponse.error.headers = error.response.headers
-            }
-
-            throw new Error(error)
+        // Return LangGraph-compatible state update
+        // LangGraph will handle the actual subgraph invocation
+        return {
+            state: currentState,
+            messages: messages,
+            __userInput: updatedInput.__userInput
         }
     }
 }
