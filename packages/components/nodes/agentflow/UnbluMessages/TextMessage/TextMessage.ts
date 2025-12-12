@@ -2,14 +2,7 @@ import { interrupt } from '@langchain/langgraph'
 import { AIMessage, BaseMessageLike, HumanMessage } from '@langchain/core/messages'
 import { ICommonObject, IHumanInput, INode, INodeData, INodeParams, INodeOutputsValue } from '../../../../src/Interface'
 import { getStateFromInput, getMessagesFromInput } from '../../utils'
-
-/**
- * QuickReply structure following Unblu API format
- */
-interface IQuickReply {
-    $_type: 'QuickReply'
-    text: string
-}
+import { UnbluMessageUtils, IQuickReply } from '../UnbluMessageBase'
 
 /**
  * TextPostMessageData structure following Unblu REST API format
@@ -125,20 +118,6 @@ class UnbluTextMessage_Agentflow implements INode {
     }
 
     /**
-     * Build QuickReply array from datagrid input
-     */
-    private buildQuickReplies(quickRepliesInput: ICommonObject[] | undefined): IQuickReply[] | undefined {
-        if (!quickRepliesInput || quickRepliesInput.length === 0) {
-            return undefined
-        }
-
-        return quickRepliesInput.map((qr) => ({
-            $_type: 'QuickReply' as const,
-            text: String(qr.text || '').substring(0, 40) // Max 40 chars per Unblu API
-        }))
-    }
-
-    /**
      * LangGraph-compatible execution
      *
      * Behavior:
@@ -163,7 +142,7 @@ class UnbluTextMessage_Agentflow implements INode {
         const allMessages = [...pastChatHistory, ...runtimeMessages]
 
         // Build QuickReplies array (max 13 per Unblu API)
-        const quickReplies = this.buildQuickReplies(quickRepliesInput?.slice(0, 13))
+        const quickReplies = UnbluMessageUtils.buildQuickReplies(quickRepliesInput?.slice(0, 13))
         const hasQuickReplies = quickReplies && quickReplies.length > 0
 
         // Build the TextPostMessageData output structure
