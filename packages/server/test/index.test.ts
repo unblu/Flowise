@@ -34,6 +34,8 @@ import { annotationTest } from './utils/langgraph/annotation.test'
 import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
 import { nativeBuilderTest } from './utils/langgraph/nativeBuilder.test'
 import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test'
+import { unbluUserProvisioningServiceTest } from './unblu/services/unblu-user-provisioning.service.test'
+import { unbluJwtApiTest } from './api/unblu-jwt-api.test'
 import { createTestFixtures, cleanupTestFixtures } from './fixtures'
 
 // ⏱️ Test timeout is configured in vitest.config.ts (360000ms = 6 minutes)
@@ -153,6 +155,7 @@ describe('Services Test', () => {
     agentflowHumanInputTest()
     documentStoreServiceTest()
     variablesServiceTest()
+    unbluUserProvisioningServiceTest()
 })
 
 describe('Utils Test', () => {
@@ -163,6 +166,10 @@ describe('Utils Test', () => {
 
 describe('Middlewares Test', () => {
     unbluAuthMiddlewareTest()
+})
+
+describe('Unblu JWT API Test', () => {
+    unbluJwtApiTest()
 })
 
 describe('LangGraph Test', () => {

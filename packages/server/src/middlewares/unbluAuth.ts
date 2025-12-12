@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken'
 import { StatusCodes } from 'http-status-codes'
 import { LoggedInUser } from '../unblu/Interface.Enterprise'
 import logger from '../utils/logger'
+import { UnbluUserProvisioningService } from '../unblu/services/unblu-user-provisioning.service'
 
 /**
  * JWT payload structure expected from Unblu tokens
@@ -41,10 +42,11 @@ const isSignatureVerificationEnabled = (): boolean => {
  * This middleware:
  * 1. Extracts JWT from Authorization header
  * 2. Decodes the JWT (optionally verifies signature if UNBLU_JWT_VERIFY_SIGNATURE is enabled)
- * 3. Sets user context (userId, unbluAccountId) in the request
- * 4. Uses unbluAccountId as both workspaceId and organizationId
+ * 3. Auto-provisions User, Organization, Workspace if they don't exist
+ * 4. Sets user context (userId, unbluAccountId) in the request
+ * 5. Uses unbluAccountId as both workspaceId and organizationId
  */
-export const unbluAuthMiddleware = (req: Request, res: Response, next: NextFunction) => {
+export const unbluAuthMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     // Express.js normalizes headers to lowercase
     const authHeader = req.headers.authorization as string | undefined
 
@@ -127,36 +129,54 @@ export const unbluAuthMiddleware = (req: Request, res: Response, next: NextFunct
             return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token payload' })
         }
 
+        // Auto-provision User, Organization, Workspace if they don't exist
+        const provisioningService = new UnbluUserProvisioningService()
+        const provisioningResult = await provisioningService.provisionOrGetUser({
+            unbluAccountId: decoded.unbluAccountId,
+            userId: decoded.userId,
+            email: decoded.email,
+            name: decoded.name,
+            isAdmin: decoded.isAdmin
+        })
+
         // Create a complete LoggedInUser object for the request context
-        // Using unbluAccountId as both workspaceId and organizationId as per requirements
+        // Using database-backed IDs from provisioning result
         const loggedInUser: LoggedInUser = {
-            id: userId,
-            email: decoded.email || '',
-            name: decoded.name || userId,
-            roleId: '', // Unblu auth doesn't use roleId, set to empty string
-            activeOrganizationId: decoded.unbluAccountId,
+            id: provisioningResult.user.id,
+            email: provisioningResult.user.email,
+            name: provisioningResult.user.name,
+            roleId: provisioningResult.ownerRole.id,
+            activeOrganizationId: provisioningResult.organization.id,
             activeOrganizationSubscriptionId: '', // Not applicable for Unblu auth
             activeOrganizationCustomerId: '', // Not applicable for Unblu auth
             activeOrganizationProductId: '', // Not applicable for Unblu auth
             isOrganizationAdmin: decoded.isAdmin || false,
-            activeWorkspaceId: decoded.unbluAccountId,
-            activeWorkspace: decoded.unbluAccountId, // Use unbluAccountId as workspace name
+            activeWorkspaceId: provisioningResult.workspace.id,
+            activeWorkspace: provisioningResult.workspace.name,
             assignedWorkspaces: [
                 {
-                    id: decoded.unbluAccountId,
-                    name: decoded.unbluAccountId,
+                    id: provisioningResult.workspace.id,
+                    name: provisioningResult.workspace.name,
                     role: decoded.isAdmin ? 'admin' : 'user',
-                    organizationId: decoded.unbluAccountId
+                    organizationId: provisioningResult.organization.id
                 }
             ],
             isApiKeyValidated: true,
-            permissions: decoded.permissions || []
+            permissions: decoded.permissions || [],
+            // Enable all features for Unblu auth users (bypasses plan-based feature checks)
+            features: {
+                'feat:workspaces': 'true',
+                'feat:roles': 'true',
+                'feat:logs': 'true',
+                'feat:evaluations': 'true'
+            },
+            isUnbluAuth: true
         }
 
         // Set the user in the request object
         req.user = loggedInUser
 
-        logger.debug(`[Unblu Auth] Authenticated user: ${userId}, account: ${decoded.unbluAccountId}`)
+        logger.debug(`[Unblu Auth] Authenticated user: ${provisioningResult.user.id}, workspace: ${provisioningResult.workspace.id}`)
         next()
     } catch (error) {
         // Note: TokenExpiredError extends JsonWebTokenError, so check it first
