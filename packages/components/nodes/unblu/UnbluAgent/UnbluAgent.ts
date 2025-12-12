@@ -1,0 +1,121 @@
+import { convertMultiOptionsToStringArray, getCredentialData, getCredentialParam } from '../../../src/utils'
+import { createUnbluAgentTools } from './core'
+import type { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
+
+class UnbluAgent_Tools implements INode {
+    label: string
+    name: string
+    version: number
+    type: string
+    icon: string
+    category: string
+    description: string
+    baseClasses: string[]
+    credential: INodeParams
+    inputs: INodeParams[]
+
+    constructor() {
+        this.label = 'Unblu Agent'
+        this.name = 'unbluAgent'
+        this.version = 1.0
+        this.type = 'UnbluAgent'
+        this.icon = 'unblu.svg'
+        this.category = 'Unblu'
+        this.description = 'Check agent availability and manage agent operations in Unblu'
+        this.baseClasses = [this.type, 'Tool']
+        this.credential = {
+            label: 'Connect Credential',
+            name: 'credential',
+            type: 'credential',
+            credentialNames: ['unbluApi']
+        }
+        this.inputs = [
+            {
+                label: 'Agent Actions',
+                name: 'agentActions',
+                type: 'multiOptions',
+                options: [
+                    { label: 'Get User', name: 'getUser' },
+                    { label: 'List Users', name: 'listUsers' },
+                    { label: 'Get User by Username', name: 'getUserByUsername' }
+                ]
+            },
+            // User ID - used by getUser
+            {
+                label: 'User ID',
+                name: 'userId',
+                type: 'string',
+                description: 'ID of the user/agent',
+                show: { agentActions: ['getUser'] },
+                additionalParams: true,
+                optional: true
+            },
+            // Username - used by getUserByUsername
+            {
+                label: 'Username',
+                name: 'username',
+                type: 'string',
+                description: 'Username of the agent',
+                show: { agentActions: ['getUserByUsername'] },
+                additionalParams: true,
+                optional: true
+            },
+            // List Users Parameters
+            {
+                label: 'Max Results',
+                name: 'maxResults',
+                type: 'number',
+                description: 'Maximum number of users to return',
+                default: 50,
+                show: { agentActions: ['listUsers'] },
+                additionalParams: true,
+                optional: true
+            },
+            {
+                label: 'Team ID',
+                name: 'teamId',
+                type: 'string',
+                description: 'Filter users by team ID',
+                show: { agentActions: ['listUsers'] },
+                additionalParams: true,
+                optional: true
+            }
+        ]
+    }
+
+    async init(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
+        const credentialData = await getCredentialData(nodeData.credential ?? '', options)
+        const apiSecret = getCredentialParam('unbluApiSecret', credentialData, nodeData)
+        const baseUrl = getCredentialParam('unbluBaseUrl', credentialData, nodeData)
+
+        if (!apiSecret) {
+            throw new Error('No API secret found in credential')
+        }
+        if (!baseUrl) {
+            throw new Error('No base URL found in credential')
+        }
+
+        const actions = convertMultiOptionsToStringArray(nodeData.inputs?.agentActions)
+        const defaultParams = this.transformNodeInputsToToolArgs(nodeData)
+
+        return createUnbluAgentTools({
+            actions,
+            apiSecret,
+            baseUrl,
+            defaultParams
+        })
+    }
+
+    transformNodeInputsToToolArgs(nodeData: INodeData): Record<string, any> {
+        const defaultParams: Record<string, any> = {}
+
+        if (nodeData.inputs?.userId) defaultParams.userId = nodeData.inputs.userId
+        if (nodeData.inputs?.username) defaultParams.username = nodeData.inputs.username
+        if (nodeData.inputs?.maxResults) defaultParams.maxResults = nodeData.inputs.maxResults
+        if (nodeData.inputs?.teamId) defaultParams.teamId = nodeData.inputs.teamId
+
+        return defaultParams
+    }
+}
+
+module.exports = { nodeClass: UnbluAgent_Tools }

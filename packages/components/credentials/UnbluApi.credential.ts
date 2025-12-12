@@ -8,16 +8,24 @@ class UnbluApiCredential implements INodeCredential {
     inputs: INodeParams[]
 
     constructor() {
-        this.label = 'Unblu API Secret'
+        this.label = 'Unblu API'
         this.name = 'unbluApi'
         this.version = 1.0
-        this.description = 'Unblu API secret key for authentication'
+        this.description =
+            'Refer to <a target="_blank" href="https://www.unblu.com/en/docs/latest/knowledge-base/configuration/basics/apikeys.html">official guide</a> on how to get API keys from Unblu'
         this.inputs = [
+            {
+                label: 'Base URL',
+                name: 'unbluBaseUrl',
+                type: 'string',
+                placeholder: 'https://unblu.example.com/app',
+                description: 'Your Unblu server base URL (e.g., https://unblu.example.com/app)'
+            },
             {
                 label: 'API Secret',
                 name: 'unbluApiSecret',
                 type: 'password',
-                description: 'Your Unblu API secret key'
+                description: 'Your Unblu API secret key (used as Bearer token)'
             }
         ]
     }
