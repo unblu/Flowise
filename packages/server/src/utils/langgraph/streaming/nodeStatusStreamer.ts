@@ -5,6 +5,33 @@ import { NodeMetadataMap } from '../execution/types'
 import logger from '../../../utils/logger'
 
 /**
+ * Extract the node type from a node ID
+ *
+ * Node IDs follow the pattern: {nodeType}_{index} (e.g., humanInputAgentflow_0)
+ * This function extracts the node type by removing the trailing _N suffix.
+ *
+ * This is important for subgraph nodes that are not in the parent flow's metadata map.
+ * Instead of falling back to the full nodeId, we can extract the actual node type.
+ *
+ * Examples:
+ * - humanInputAgentflow_0 -> humanInputAgentflow
+ * - conditionAgentflow_5 -> conditionAgentflow
+ * - custom_function_node_12 -> custom_function_node
+ *
+ * @param nodeId - The full node ID
+ * @returns The node type (without the _N suffix)
+ */
+export function extractNodeTypeFromId(nodeId: string): string {
+    // Match pattern: anything followed by underscore and one or more digits at the end
+    const match = nodeId.match(/^(.+)_(\d+)$/)
+    if (match) {
+        return match[1]
+    }
+    // If no match, return original ID
+    return nodeId
+}
+
+/**
  * NodeStatusStreamer - Handles all UI streaming for LangGraph execution
  *
  * This class is responsible for keeping the UI in sync with the graph execution.
@@ -64,7 +91,8 @@ export class NodeStatusStreamer {
         }
 
         const nodeMeta = this.nodeMetadataMap[nodeId]
-        const nodeLabel = nodeMeta?.label || nodeId
+        // Use extractNodeTypeFromId as fallback for subgraph nodes not in metadata map
+        const nodeLabel = nodeMeta?.label || extractNodeTypeFromId(nodeId)
 
         logger.debug(`[NodeStreamer] Streaming ${status} for node: ${nodeId}`)
 
@@ -95,7 +123,7 @@ export class NodeStatusStreamer {
                 nodeLabel,
                 data: {
                     id: nodeId,
-                    name: nodeMeta?.name || nodeId,
+                    name: nodeMeta?.name || extractNodeTypeFromId(nodeId),
                     ...filteredResult,
                     ...(error && { error })
                 },
@@ -357,8 +385,8 @@ export function buildNodeMetadataMap(nodes: any[], edges: IReactFlowEdge[]): Nod
     const nodeMetadataMap: NodeMetadataMap = {}
     for (const node of nodes) {
         nodeMetadataMap[node.id] = {
-            label: node.data.label || node.data.name || node.id,
-            name: node.data.name || node.id,
+            label: node.data.label || node.data.name || extractNodeTypeFromId(node.id),
+            name: node.data.name || extractNodeTypeFromId(node.id),
             previousNodeIds: reverseEdges[node.id] || []
         }
     }
