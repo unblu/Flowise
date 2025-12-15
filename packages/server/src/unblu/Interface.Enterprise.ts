@@ -76,6 +76,7 @@ export type LoggedInUser = {
     isApiKeyValidated: boolean
     permissions?: string[]
     features?: Record<string, string>
+    isUnbluAuth?: boolean
 }
 
 export enum ErrorMessage {
