@@ -200,3 +200,20 @@ export const isUnbluAuthEnabled = (): boolean => {
     const enabled = process.env.UNBLU_AUTH_ENABLED
     return enabled === 'true' || enabled === '1'
 }
+
+/**
+ * Check if the request has a JWT cookie token
+ * Used for fallback authentication logic
+ */
+export const hasJwtCookie = (req: Request): boolean => {
+    return !!(req.cookies && req.cookies['token'])
+}
+
+/**
+ * Check if the request has an Unblu Bearer token in the Authorization header
+ * Used for fallback authentication logic
+ */
+export const hasUnbluBearerToken = (req: Request): boolean => {
+    const authHeader = req.headers.authorization as string | undefined
+    return !!(authHeader && authHeader.startsWith('Bearer '))
+}

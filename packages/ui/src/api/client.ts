@@ -5,8 +5,7 @@ import AuthUtils from '@/utils/authUtils'
 const apiClient = axios.create({
     baseURL: `${baseURL}/api/v1`,
     headers: {
-        'Content-type': 'application/json',
-        'x-request-from': 'internal'
+        'Content-type': 'application/json'
     },
     withCredentials: true
 })

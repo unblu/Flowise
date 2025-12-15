@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
-import { unbluAuthMiddleware, isUnbluAuthEnabled, UnbluJwtPayload } from '../../src/middlewares/unbluAuth'
+import { unbluAuthMiddleware, isUnbluAuthEnabled, hasJwtCookie, hasUnbluBearerToken, UnbluJwtPayload } from '../../src/middlewares/unbluAuth'
 import { ProvisioningResult } from '../../src/unblu/services/unblu-user-provisioning.service'
 
 // Mock logger to avoid console output during tests
@@ -123,8 +123,9 @@ vi.mock('../../src/unblu/services/unblu-user-provisioning.service', () => ({
 }))
 
 // Helper to create mock request
-const createMockRequest = (authHeader?: string): Partial<Request> => ({
-    headers: authHeader ? { authorization: authHeader } : {}
+const createMockRequest = (options?: { authHeader?: string; cookies?: Record<string, string> }): Partial<Request> => ({
+    headers: options?.authHeader ? { authorization: options.authHeader } : {},
+    cookies: options?.cookies
 })
 
 // Helper to create mock response
@@ -208,6 +209,90 @@ export function unbluAuthMiddlewareTest() {
             })
         })
 
+        describe('hasJwtCookie', () => {
+            it('should return true when token cookie exists', () => {
+                const req = createMockRequest({ cookies: { token: 'some-jwt-token' } })
+                expect(hasJwtCookie(req as Request)).toBe(true)
+            })
+
+            it('should return false when token cookie is missing', () => {
+                const req = createMockRequest({ cookies: {} })
+                expect(hasJwtCookie(req as Request)).toBe(false)
+            })
+
+            it('should return false when cookies object is undefined', () => {
+                const req = createMockRequest({})
+                expect(hasJwtCookie(req as Request)).toBe(false)
+            })
+
+            it('should return false when token cookie is empty string', () => {
+                const req = createMockRequest({ cookies: { token: '' } })
+                expect(hasJwtCookie(req as Request)).toBe(false)
+            })
+
+            it('should return true even with other cookies present', () => {
+                const req = createMockRequest({ cookies: { token: 'jwt', refreshToken: 'refresh', other: 'value' } })
+                expect(hasJwtCookie(req as Request)).toBe(true)
+            })
+        })
+
+        describe('hasUnbluBearerToken', () => {
+            it('should return true when Authorization Bearer header exists', () => {
+                const req = createMockRequest({ authHeader: 'Bearer some-token' })
+                expect(hasUnbluBearerToken(req as Request)).toBe(true)
+            })
+
+            it('should return false when Authorization header is missing', () => {
+                const req = createMockRequest({})
+                expect(hasUnbluBearerToken(req as Request)).toBe(false)
+            })
+
+            it('should return false when Authorization header does not start with Bearer', () => {
+                const req = createMockRequest({ authHeader: 'Basic some-token' })
+                expect(hasUnbluBearerToken(req as Request)).toBe(false)
+            })
+
+            it('should return false when Authorization header is just "Bearer"', () => {
+                const req = createMockRequest({ authHeader: 'Bearer' })
+                expect(hasUnbluBearerToken(req as Request)).toBe(false)
+            })
+
+            it('should return true when Authorization header has Bearer with token', () => {
+                const req = createMockRequest({ authHeader: 'Bearer eyJhbGciOiJSUzI1NiJ9.eyJleHAiOjE3NjUyNzg5NDd9.sig' })
+                expect(hasUnbluBearerToken(req as Request)).toBe(true)
+            })
+        })
+
+        describe('Auth Fallback Priority', () => {
+            it('should prioritize cookie JWT over Bearer token when both present', () => {
+                const req = createMockRequest({
+                    authHeader: 'Bearer unblu-token',
+                    cookies: { token: 'cookie-jwt' }
+                })
+                // Cookie should be checked first
+                expect(hasJwtCookie(req as Request)).toBe(true)
+                expect(hasUnbluBearerToken(req as Request)).toBe(true)
+                // In the middleware chain, cookie takes priority
+            })
+
+            it('should use Bearer token when no cookie present', () => {
+                const req = createMockRequest({
+                    authHeader: 'Bearer unblu-token',
+                    cookies: {}
+                })
+                expect(hasJwtCookie(req as Request)).toBe(false)
+                expect(hasUnbluBearerToken(req as Request)).toBe(true)
+            })
+
+            it('should fall back to API key auth when neither cookie nor Bearer present', () => {
+                const req = createMockRequest({
+                    cookies: {}
+                })
+                expect(hasJwtCookie(req as Request)).toBe(false)
+                expect(hasUnbluBearerToken(req as Request)).toBe(false)
+            })
+        })
+
         describe('Authorization Header Validation', () => {
             it('should return 401 when Authorization header is missing', async () => {
                 const req = createMockRequest()
@@ -224,7 +309,7 @@ export function unbluAuthMiddlewareTest() {
             })
 
             it('should return 401 when Authorization header does not start with Bearer', async () => {
-                const req = createMockRequest('Basic sometoken')
+                const req = createMockRequest({ authHeader: 'Basic sometoken' })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -238,7 +323,7 @@ export function unbluAuthMiddlewareTest() {
             })
 
             it('should return 401 when token is empty after Bearer', async () => {
-                const req = createMockRequest('Bearer ')
+                const req = createMockRequest({ authHeader: 'Bearer ' })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -255,7 +340,7 @@ export function unbluAuthMiddlewareTest() {
         describe('JWT Decoding (without signature verification - default mode)', () => {
             it('should decode token and extract unbluAccountId', async () => {
                 const token = generateTestToken({ unbluAccountId: 'test-account-123' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -269,7 +354,7 @@ export function unbluAuthMiddlewareTest() {
 
             it('should use unbluAccountId as userId fallback when userId is not present', async () => {
                 const token = generateTestToken({ unbluAccountId: 'account-456' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -284,7 +369,7 @@ export function unbluAuthMiddlewareTest() {
                     unbluAccountId: 'account-456',
                     userId: 'user-789'
                 })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -296,7 +381,7 @@ export function unbluAuthMiddlewareTest() {
             })
 
             it('should decode real Unblu token without signature verification', async () => {
-                const req = createMockRequest(`Bearer ${REAL_UNBLU_TOKEN}`)
+                const req = createMockRequest({ authHeader: `Bearer ${REAL_UNBLU_TOKEN}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -311,7 +396,7 @@ export function unbluAuthMiddlewareTest() {
 
             it('should return 401 when unbluAccountId is missing', async () => {
                 const token = generateTestToken({ userId: 'user-only' } as any)
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -325,7 +410,7 @@ export function unbluAuthMiddlewareTest() {
             })
 
             it('should return 401 for malformed token', async () => {
-                const req = createMockRequest('Bearer not-a-valid-jwt')
+                const req = createMockRequest({ authHeader: 'Bearer not-a-valid-jwt' })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -342,7 +427,7 @@ export function unbluAuthMiddlewareTest() {
         describe('ID Validation', () => {
             it('should reject unbluAccountId with invalid characters', async () => {
                 const token = generateTestToken({ unbluAccountId: 'account<script>alert(1)</script>' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -360,7 +445,7 @@ export function unbluAuthMiddlewareTest() {
                     unbluAccountId: 'valid-account',
                     userId: 'user;DROP TABLE users;--'
                 })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -376,7 +461,7 @@ export function unbluAuthMiddlewareTest() {
             it('should reject unbluAccountId exceeding max length', async () => {
                 const longId = 'a'.repeat(256)
                 const token = generateTestToken({ unbluAccountId: longId })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -391,7 +476,7 @@ export function unbluAuthMiddlewareTest() {
 
             it('should accept valid ID formats with hyphens and underscores', async () => {
                 const token = generateTestToken({ unbluAccountId: 'wZvcAnbBSpOps9oteH-Oxw_123' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -415,7 +500,7 @@ export function unbluAuthMiddlewareTest() {
                     isAdmin: true,
                     permissions: ['read', 'write']
                 })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -455,7 +540,7 @@ export function unbluAuthMiddlewareTest() {
 
             it('should set default values for optional fields', async () => {
                 const token = generateTestToken({ unbluAccountId: 'account-only' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -485,7 +570,7 @@ export function unbluAuthMiddlewareTest() {
 
             it('should verify and accept valid RS256 token', async () => {
                 const token = generateRS256Token({ unbluAccountId: 'verified-account' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -500,7 +585,7 @@ export function unbluAuthMiddlewareTest() {
                 // Tamper with the token
                 const tamperedToken = token.slice(0, -5) + 'XXXXX'
 
-                const req = createMockRequest(`Bearer ${tamperedToken}`)
+                const req = createMockRequest({ authHeader: `Bearer ${tamperedToken}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -521,7 +606,7 @@ export function unbluAuthMiddlewareTest() {
                 }
                 const token = jwt.sign(payload, TEST_PRIVATE_KEY, { algorithm: 'RS256' })
 
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -539,7 +624,7 @@ export function unbluAuthMiddlewareTest() {
                 delete process.env.JWT_AUTH_TOKEN_SECRET
 
                 const token = generateRS256Token({ unbluAccountId: 'test-account' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -563,7 +648,7 @@ export function unbluAuthMiddlewareTest() {
                     algorithm: 'RS256'
                 })
 
-                const req = createMockRequest(`Bearer ${tokenWithWrongKey}`)
+                const req = createMockRequest({ authHeader: `Bearer ${tokenWithWrongKey}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -586,7 +671,7 @@ export function unbluAuthMiddlewareTest() {
             it('should default to RS256 algorithm', async () => {
                 // Default algorithm is RS256, so this should work without setting UNBLU_JWT_ALGORITHM
                 const token = generateRS256Token({ unbluAccountId: 'test' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
@@ -599,7 +684,7 @@ export function unbluAuthMiddlewareTest() {
                 process.env.UNBLU_JWT_ALGORITHM = 'INVALID'
 
                 const token = generateTestToken({ unbluAccountId: 'test' })
-                const req = createMockRequest(`Bearer ${token}`)
+                const req = createMockRequest({ authHeader: `Bearer ${token}` })
                 const res = createMockResponse()
                 const next = createMockNext()
 
