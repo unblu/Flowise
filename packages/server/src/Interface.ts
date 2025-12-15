@@ -275,6 +275,14 @@ export interface IAgentflowExecutedData {
     data: INodeExecutionData
     previousNodeIds: string[]
     status?: ExecutionState
+    /** True if this node is from a subgraph (ExecuteFlow) */
+    isSubgraphNode?: boolean
+    /** The ExecuteFlow node ID that contains this subgraph node */
+    parentExecuteFlowNodeId?: string
+    /** The chatflowId of the subgraph this node belongs to */
+    subgraphFlowId?: string
+    /** Nesting depth: 0 = parent flow, 1 = first level subgraph, 2 = nested subgraph, etc. */
+    subgraphDepth?: number
 }
 
 export interface IMessage {

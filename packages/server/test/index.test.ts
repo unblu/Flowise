@@ -33,6 +33,7 @@ import { conditionalRoutingTest } from './utils/langgraph/conditionalRouting.tes
 import { annotationTest } from './utils/langgraph/annotation.test'
 import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
 import { nativeBuilderTest } from './utils/langgraph/nativeBuilder.test'
+import { nodeStatusStreamerTest } from './utils/langgraph/nodeStatusStreamer.test'
 import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test'
 import { unbluUserProvisioningServiceTest } from './unblu/services/unblu-user-provisioning.service.test'
 import { unbluJwtApiTest } from './api/unblu-jwt-api.test'
@@ -177,4 +178,5 @@ describe('LangGraph Test', () => {
     annotationTest()
     nodeFactoryTest()
     nativeBuilderTest()
+    nodeStatusStreamerTest()
 })

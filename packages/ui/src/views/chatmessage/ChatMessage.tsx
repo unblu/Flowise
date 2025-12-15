@@ -783,14 +783,21 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
             return allMessages
         })
         if (elem.type.includes('agentflowv2')) {
-            const type = elem.type.includes('approve') ? 'proceed' : 'reject'
-            setFeedbackType(type)
-
-            if (action.data && action.data.input && action.data.input.humanInputEnableFeedback) {
-                setPendingActionData(action.data)
-                setOpenFeedbackDialog(true)
+            // Handle quickreply buttons - send the label as feedback
+            if (elem.type === 'agentflowv2-quickreply-button') {
+                // For quick replies, send the selected value as feedback
+                onSubmitResponse(action.data, elem.label, 'proceed')
             } else {
-                onSubmitResponse(action.data, '', type)
+                // Handle approve/reject buttons
+                const type = elem.type.includes('approve') ? 'proceed' : 'reject'
+                setFeedbackType(type)
+
+                if (action.data && action.data.enableFeedback) {
+                    setPendingActionData(action.data)
+                    setOpenFeedbackDialog(true)
+                } else {
+                    onSubmitResponse(action.data, '', type)
+                }
             }
         } else {
             handleSubmit(undefined, elem.label, action)
@@ -2675,9 +2682,27 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                                                 >
                                                                     {elem.label}
                                                                 </Button>
+                                                            ) : elem.type === 'agentflowv2-quickreply-button' ? (
+                                                                <Button
+                                                                    sx={{
+                                                                        width: 'max-content',
+                                                                        borderRadius: '20px',
+                                                                        background: customization.isDarkMode ? 'transparent' : 'white'
+                                                                    }}
+                                                                    variant='outlined'
+                                                                    color='primary'
+                                                                    key={index}
+                                                                    onClick={() => handleActionClick(elem, message.action)}
+                                                                >
+                                                                    {elem.label}
+                                                                </Button>
                                                             ) : (
                                                                 <Button
-                                                                    sx={{ width: 'max-content', borderRadius: '20px', background: 'white' }}
+                                                                    sx={{
+                                                                        width: 'max-content',
+                                                                        borderRadius: '20px',
+                                                                        background: customization.isDarkMode ? 'transparent' : 'white'
+                                                                    }}
                                                                     variant='outlined'
                                                                     key={index}
                                                                     onClick={() => handleActionClick(elem, message.action)}

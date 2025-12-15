@@ -1,5 +1,6 @@
 import { CompiledStateGraph } from '@langchain/langgraph'
 import { clearCheckpointerCache } from '../checkpointer'
+import { SubgraphMetadata } from './types'
 import logger from '../../../utils/logger'
 
 /**
@@ -22,6 +23,15 @@ const interruptedThreadCache: Map<string, string> = new Map()
  * Thread isolation is handled via thread_id in the config, not in the graph itself.
  */
 const compiledGraphCache: Map<string, CompiledStateGraph<any, any, any, any, any, any, any>> = new Map()
+
+/**
+ * Global subgraph metadata cache - stores metadata for ExecuteFlow subgraphs
+ * Key: chatflowId, Value: SubgraphMetadata[]
+ *
+ * This cache stores metadata about all subgraphs (including nested) for a flow.
+ * Used by NodeStatusStreamer to properly annotate streaming events for subgraph nodes.
+ */
+const subgraphMetadataCache: Map<string, SubgraphMetadata[]> = new Map()
 
 // =============================================================================
 // Thread ID Cache (for interrupt/resume)
@@ -81,15 +91,36 @@ export function hasGraphCached(chatflowId: string): boolean {
 export function clearGraphCache(chatflowId?: string, includeCheckpointer: boolean = false): void {
     if (chatflowId) {
         compiledGraphCache.delete(chatflowId)
+        subgraphMetadataCache.delete(chatflowId)
         logger.debug(`[GraphCache] Cleared graph cache for ${chatflowId}`)
         if (includeCheckpointer) {
             clearCheckpointerCache(chatflowId)
         }
     } else {
         compiledGraphCache.clear()
+        subgraphMetadataCache.clear()
         logger.debug(`[GraphCache] Cleared all graph caches`)
         if (includeCheckpointer) {
             clearCheckpointerCache()
         }
     }
+}
+
+// =============================================================================
+// Subgraph Metadata Cache
+// =============================================================================
+
+/**
+ * Get cached subgraph metadata for a flow
+ */
+export function getCachedSubgraphMetadata(chatflowId: string): SubgraphMetadata[] | undefined {
+    return subgraphMetadataCache.get(chatflowId)
+}
+
+/**
+ * Cache subgraph metadata for a flow
+ */
+export function cacheSubgraphMetadata(chatflowId: string, metadata: SubgraphMetadata[]): void {
+    subgraphMetadataCache.set(chatflowId, metadata)
+    logger.debug(`[GraphCache] Cached subgraph metadata for ${chatflowId} (${metadata.length} subgraphs)`)
 }
