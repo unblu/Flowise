@@ -98,10 +98,10 @@ describe('UnbluTextMessage_Agentflow', () => {
             expect(result.messages).toBeDefined()
             expect(result.messages).toHaveLength(1)
             expect(result.state).toEqual({ sessionId: 'test-session' })
-            expect(result.output.$_type).toBe('TextPostMessageData')
-            expect(result.output.type).toBe('TEXT')
-            expect(result.output.text).toBe('Hello, how can I help you?')
-            expect(result.output.textType).toBe('SIMPLE_TEXT')
+            expect(result.output.nodeResult.$_type).toBe('TextPostMessageData')
+            expect(result.output.nodeResult.type).toBe('TEXT')
+            expect(result.output.nodeResult.text).toBe('Hello, how can I help you?')
+            expect(result.output.nodeResult.textType).toBe('SIMPLE_TEXT')
             expect(result.output.content).toBe('Hello, how can I help you?')
             expect(result.chatHistory).toEqual([{ role: 'assistant', content: 'Hello, how can I help you?' }])
         })
@@ -127,9 +127,9 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.$_type).toBe('TextPostMessageData')
-            expect(result.output.textType).toBe('MARKDOWN')
-            expect(result.output.text).toBe('**Bold** and *italic* text')
+            expect(result.output.nodeResult.$_type).toBe('TextPostMessageData')
+            expect(result.output.nodeResult.textType).toBe('MARKDOWN')
+            expect(result.output.nodeResult.text).toBe('**Bold** and *italic* text')
         })
 
         it('should include fallbackText when provided', async () => {
@@ -154,7 +154,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.fallbackText).toBe('Hello!')
+            expect(result.output.nodeResult.fallbackText).toBe('Hello!')
         })
 
         it('should include locale when provided', async () => {
@@ -179,7 +179,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.locale).toBe('de-CH')
+            expect(result.output.nodeResult.locale).toBe('de-CH')
         })
 
         it('should not include optional fields when not provided', async () => {
@@ -203,9 +203,9 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.fallbackText).toBeUndefined()
-            expect(result.output.locale).toBeUndefined()
-            expect(result.output.quickReplies).toBeUndefined()
+            expect(result.output.nodeResult.fallbackText).toBeUndefined()
+            expect(result.output.nodeResult.locale).toBeUndefined()
+            expect(result.output.nodeResult.quickReplies).toBeUndefined()
         })
     })
 
@@ -287,7 +287,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             // The selected quick reply should be the content (passed to next node)
             expect(result.output.content).toBe('No')
-            expect(result.output.selectedQuickReply).toBe('No')
+            expect(result.output.nodeResult.selectedQuickReply).toBe('No')
 
             // Chat history should show bot message and user selection
             expect(result.chatHistory).toEqual([
@@ -320,8 +320,8 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.quickReplies).toHaveLength(2)
-            expect(result.output.quickReplies[0]).toEqual({ $_type: 'QuickReply', text: 'A' })
+            expect(result.output.nodeResult.quickReplies).toHaveLength(2)
+            expect(result.output.nodeResult.quickReplies[0]).toEqual({ $_type: 'QuickReply', text: 'A' })
         })
 
         it('should truncate quickReply text to 40 characters', async () => {
@@ -350,7 +350,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.quickReplies[0].text.length).toBeLessThanOrEqual(40)
+            expect(result.output.nodeResult.quickReplies[0].text.length).toBeLessThanOrEqual(40)
         })
 
         it('should limit quickReplies to 13', async () => {
@@ -379,7 +379,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.quickReplies.length).toBeLessThanOrEqual(13)
+            expect(result.output.nodeResult.quickReplies.length).toBeLessThanOrEqual(13)
         })
 
         it('should handle user selecting via type field (no feedback)', async () => {
@@ -433,7 +433,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.text).toBe('')
+            expect(result.output.nodeResult.text).toBe('')
         })
 
         it('should handle missing inputs gracefully', async () => {
@@ -454,9 +454,9 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            expect(result.output.$_type).toBe('TextPostMessageData')
-            expect(result.output.text).toBe('')
-            expect(result.output.textType).toBe('SIMPLE_TEXT')
+            expect(result.output.nodeResult.$_type).toBe('TextPostMessageData')
+            expect(result.output.nodeResult.text).toBe('')
+            expect(result.output.nodeResult.textType).toBe('SIMPLE_TEXT')
         })
 
         it('should handle string input (backwards compatibility)', async () => {
@@ -480,7 +480,7 @@ describe('UnbluTextMessage_Agentflow', () => {
             // Pass string input instead of object
             const result = await nodeClass.run(nodeData, 'string-input', options)
 
-            expect(result.output.$_type).toBe('TextPostMessageData')
+            expect(result.output.nodeResult.$_type).toBe('TextPostMessageData')
             expect(result.state).toEqual({})
         })
 
@@ -539,7 +539,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             // Empty quickReplies should NOT trigger interrupt
             expect(interrupt).not.toHaveBeenCalled()
-            expect(result.output.quickReplies).toBeUndefined()
+            expect(result.output.nodeResult.quickReplies).toBeUndefined()
             expect(result.output.content).toBe('Test')
         })
     })

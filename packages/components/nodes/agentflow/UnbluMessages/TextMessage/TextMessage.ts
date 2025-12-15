@@ -206,9 +206,11 @@ class UnbluTextMessage_Agentflow implements INode {
                 messages: responseMessages,
                 state,
                 output: {
-                    ...messageData,
-                    selectedQuickReply: selectedValue,
-                    content: selectedValue // The selected quick reply is the output
+                    content: selectedValue, // The selected quick reply is the output (for UI compatibility)
+                    nodeResult: {
+                        ...messageData,
+                        selectedQuickReply: selectedValue
+                    }
                 },
                 input: { ...inputData, messages: allMessages },
                 chatHistory: [
@@ -225,8 +227,10 @@ class UnbluTextMessage_Agentflow implements INode {
             messages,
             state,
             output: {
-                ...messageData,
-                content: text
+                content: text,
+                nodeResult: {
+                    ...messageData
+                }
             },
             input: inputData,
             chatHistory: [{ role: 'assistant', content: text }]
