@@ -34,12 +34,29 @@ export interface ExecuteNativeFlowOptions {
 /**
  * Map of nodeId to node metadata for UI streaming
  */
+export interface NodeMetadata {
+    label: string
+    name: string
+    previousNodeIds: string[]
+}
+
 export interface NodeMetadataMap {
-    [nodeId: string]: {
-        label: string
-        name: string
-        previousNodeIds: string[]
-    }
+    [nodeId: string]: NodeMetadata
+}
+
+/**
+ * Metadata for a subgraph (ExecuteFlow)
+ * Contains information about the subgraph and its node metadata
+ */
+export interface SubgraphMetadata {
+    /** The ExecuteFlow node ID in the parent flow */
+    executeFlowNodeId: string
+    /** The chatflowId of the subgraph */
+    subgraphFlowId: string
+    /** The display name of the subgraph flow */
+    subgraphFlowName: string
+    /** Node metadata for nodes within this subgraph */
+    nodeMetadataMap: NodeMetadataMap
 }
 
 /**

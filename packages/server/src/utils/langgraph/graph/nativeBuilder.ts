@@ -8,10 +8,12 @@ import { LogContext } from '../logging/types'
 import { AgentState, AgentStateType, NativeGraphBuildContext, CONDITIONAL_NODE_TYPES } from '../state/annotation'
 import { createRoutingFunction, createLoopRoutingFunction, buildPathMap } from '../routing/conditionalRouting'
 import { createNodeFunction } from '../nodes/nodeFactory'
-import { buildSubgraphForExecuteFlow, setGraphBuilder } from '../subgraph/subgraphBuilder'
+import { buildSubgraphForExecuteFlow, setGraphBuilder, SubgraphBuildResult } from '../subgraph/subgraphBuilder'
+import { SubgraphMetadata } from '../execution/types'
 
 // Re-export types for convenience
 export { AgentStateType, NativeGraphBuildContext } from '../state/annotation'
+export { SubgraphBuildResult } from '../subgraph/subgraphBuilder'
 
 /**
  * Native LangGraph builder - uses LangGraph patterns without wrapping legacy nodes
@@ -36,9 +38,9 @@ export class NativeLangGraphBuilder {
      * Build a native LangGraph StateGraph from a Flowise flow definition
      *
      * @param context - The build context containing flow data and dependencies
-     * @returns A StateGraph ready to be compiled
+     * @returns SubgraphBuildResult with the StateGraph and collected subgraph metadata
      */
-    async buildGraph(context: NativeGraphBuildContext): Promise<StateGraph<AgentStateType>> {
+    async buildGraph(context: NativeGraphBuildContext): Promise<SubgraphBuildResult> {
         const { flowData, chatflowId } = context
         const { nodes, edges } = flowData
 
@@ -61,8 +63,8 @@ export class NativeLangGraphBuilder {
         // Log graph structure
         lgLog.graph.structure(nodes, edges, conditionalNodeIds, terminalNodeIds, logCtx)
 
-        // Add all nodes to the graph
-        await this.addNodesToGraph(graph, nodes, context)
+        // Add all nodes to the graph and collect subgraph metadata
+        const subgraphMetadata = await this.addNodesToGraph(graph, nodes, context)
 
         // Add edges to the graph
         this.addEdgesToGraph(graph, nodes, edges, logCtx)
@@ -76,7 +78,10 @@ export class NativeLangGraphBuilder {
         // Log graph build complete
         lgLog.graph.buildComplete(chatflowId, 0, logCtx)
 
-        return graph
+        return {
+            compiledGraph: graph,
+            subgraphMetadata
+        }
     }
 
     /**
@@ -96,9 +101,17 @@ export class NativeLangGraphBuilder {
     }
 
     /**
-     * Add all nodes to the graph
+     * Add all nodes to the graph and collect subgraph metadata
+     *
+     * @returns Array of SubgraphMetadata for all ExecuteFlow nodes (including nested)
      */
-    private async addNodesToGraph(graph: StateGraph<AgentStateType>, nodes: any[], context: NativeGraphBuildContext): Promise<void> {
+    private async addNodesToGraph(
+        graph: StateGraph<AgentStateType>,
+        nodes: any[],
+        context: NativeGraphBuildContext
+    ): Promise<SubgraphMetadata[]> {
+        const allSubgraphMetadata: SubgraphMetadata[] = []
+
         for (const node of nodes) {
             const nodeId = node.id
             const nodeName = node.data.name
@@ -106,8 +119,11 @@ export class NativeLangGraphBuilder {
             try {
                 if (nodeName === 'executeFlowAgentflow') {
                     // Special handling for ExecuteFlow nodes - embed compiled subgraph
-                    const compiledSubgraph = await buildSubgraphForExecuteFlow(node, context)
-                    graph.addNode(nodeId, compiledSubgraph)
+                    const subgraphResult = await buildSubgraphForExecuteFlow(node, context)
+                    graph.addNode(nodeId, subgraphResult.compiledGraph)
+
+                    // Collect metadata from this subgraph and any nested subgraphs
+                    allSubgraphMetadata.push(...subgraphResult.subgraphMetadata)
                 } else {
                     // Regular nodes
                     const nodeFunction = await createNodeFunction(node, context)
@@ -118,6 +134,8 @@ export class NativeLangGraphBuilder {
                 throw error
             }
         }
+
+        return allSubgraphMetadata
     }
 
     /**
