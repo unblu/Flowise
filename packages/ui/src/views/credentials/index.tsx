@@ -46,7 +46,7 @@ import CredentialEmptySVG from '@/assets/images/credential_empty.svg'
 import keySVG from '@/assets/images/key.svg'
 
 // const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { SET_COMPONENT_CREDENTIALS } from '@/store/actions'
 import { useError } from '@/store/context/ErrorContext'
 import ShareWithWorkspaceDialog from '@/ui-component/dialog/ShareWithWorkspaceDialog'
@@ -368,7 +368,7 @@ const Credentials = () => {
                                                                             objectFit: 'contain'
                                                                         }}
                                                                         alt={credential.credentialName}
-                                                                        src={`${baseURL}/api/v1/components-credentials-icon/${credential.credentialName}`}
+                                                                        src={`${getBaseURL()}/api/v1/components-credentials-icon/${credential.credentialName}`}
                                                                         onError={(e) => {
                                                                             e.target.onerror = null
                                                                             e.target.style.padding = '5px'

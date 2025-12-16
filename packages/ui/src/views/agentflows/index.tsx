@@ -25,7 +25,7 @@ import chatflowsApi from '@/api/chatflows'
 import useApi from '@/hooks/useApi'
 
 // const
-import { baseURL, AGENTFLOW_ICONS } from '@/store/constant'
+import { getBaseURL, AGENTFLOW_ICONS } from '@/store/constant'
 import { useError } from '@/store/context/ErrorContext'
 
 // icons
@@ -150,7 +150,7 @@ const Agentflows = () => {
                         if (foundIcon) {
                             icons[agentflows[i].id].push(foundIcon)
                         } else {
-                            const imageSrc = `${baseURL}/api/v1/node-icon/${nodes[j].data.name}`
+                            const imageSrc = `${getBaseURL()}/api/v1/node-icon/${nodes[j].data.name}`
                             if (!images[agentflows[i].id].some((img) => img.imageSrc === imageSrc)) {
                                 images[agentflows[i].id].push({
                                     imageSrc,

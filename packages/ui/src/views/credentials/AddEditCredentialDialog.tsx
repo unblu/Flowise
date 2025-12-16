@@ -28,7 +28,7 @@ import useNotifier from '@/utils/useNotifier'
 import { initializeDefaultNodeData } from '@/utils/genericHelper'
 
 // const
-import { baseURL, REDACTED_CREDENTIAL_VALUE } from '@/store/constant'
+import { getBaseURL, REDACTED_CREDENTIAL_VALUE } from '@/store/constant'
 import { HIDE_CANVAS_DIALOG, SHOW_CANVAS_DIALOG } from '@/store/actions'
 import keySVG from '@/assets/images/key.svg'
 
@@ -386,7 +386,7 @@ const AddEditCredentialDialog = ({ show, dialogProps, onCancel, onConfirm, setEr
                                     objectFit: 'contain'
                                 }}
                                 alt={componentCredential.name}
-                                src={`${baseURL}/api/v1/components-credentials-icon/${componentCredential.name}`}
+                                src={`${getBaseURL()}/api/v1/components-credentials-icon/${componentCredential.name}`}
                                 onError={(e) => {
                                     e.target.onerror = null
                                     e.target.style.padding = '5px'
@@ -469,7 +469,7 @@ const AddEditCredentialDialog = ({ show, dialogProps, onCancel, onConfirm, setEr
                             type='string'
                             disabled
                             fullWidth
-                            value={`${baseURL}/api/v1/oauth2-credential/callback`}
+                            value={`${getBaseURL()}/api/v1/oauth2-credential/callback`}
                         />
                     </Box>
                 )}

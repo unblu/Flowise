@@ -30,7 +30,7 @@ import documentStoreApi from '@/api/documentstore'
 import documentsApi from '@/api/documentstore'
 
 // Const
-import { baseURL, gridSpacing } from '@/store/constant'
+import { getBaseURL, gridSpacing } from '@/store/constant'
 import { closeSnackbar as closeSnackbarAction, enqueueSnackbar as enqueueSnackbarAction } from '@/store/actions'
 import { useError } from '@/store/context/ErrorContext'
 
@@ -425,7 +425,7 @@ const LoaderConfigPreviewChunks = () => {
                                                     objectFit: 'contain'
                                                 }}
                                                 alt={selectedDocumentLoader?.name ?? 'docloader'}
-                                                src={`${baseURL}/api/v1/node-icon/${selectedDocumentLoader?.name}`}
+                                                src={`${getBaseURL()}/api/v1/node-icon/${selectedDocumentLoader?.name}`}
                                             />
                                         ) : (
                                             <IconBook color='black' />
@@ -510,7 +510,7 @@ const LoaderConfigPreviewChunks = () => {
                                                                     objectFit: 'contain'
                                                                 }}
                                                                 alt={selectedTextSplitter?.name ?? 'textsplitter'}
-                                                                src={`${baseURL}/api/v1/node-icon/${selectedTextSplitter?.name}`}
+                                                                src={`${getBaseURL()}/api/v1/node-icon/${selectedTextSplitter?.name}`}
                                                             />
                                                         ) : (
                                                             <IconScissors color='black' />

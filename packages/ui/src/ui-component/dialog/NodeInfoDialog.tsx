@@ -11,7 +11,7 @@ import { useTheme } from '@mui/material/styles'
 
 // Store
 import { HIDE_CANVAS_DIALOG, SHOW_CANVAS_DIALOG } from '@/store/actions'
-import { baseURL, AGENTFLOW_ICONS } from '@/store/constant'
+import { getBaseURL, AGENTFLOW_ICONS } from '@/store/constant'
 
 // API
 import configApi from '@/api/config'
@@ -97,7 +97,7 @@ const NodeInfoDialog = ({ show, dialogProps, onCancel }) => {
                                         objectFit: 'contain'
                                     }}
                                     alt={dialogProps.data.name}
-                                    src={`${baseURL}/api/v1/node-icon/${dialogProps.data.name}`}
+                                    src={`${getBaseURL()}/api/v1/node-icon/${dialogProps.data.name}`}
                                 />
                             </div>
                         )}

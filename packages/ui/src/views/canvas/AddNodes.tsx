@@ -44,7 +44,7 @@ import LangChainPNG from '@/assets/images/langchain.png'
 import utilNodesPNG from '@/assets/images/utilNodes.png'
 
 // const
-import { baseURL, AGENTFLOW_ICONS } from '@/store/constant'
+import { getBaseURL, AGENTFLOW_ICONS } from '@/store/constant'
 import { SET_COMPONENT_NODES } from '@/store/actions'
 
 // ==============================|| ADD NODES||============================== //
@@ -590,7 +590,7 @@ const AddNodes = ({ nodesData, node, isAgentCanvas, isAgentflowv2, onFlowGenerat
                                                                                                     objectFit: 'contain'
                                                                                                 }}
                                                                                                 alt={node.name}
-                                                                                                src={`${baseURL}/api/v1/node-icon/${node.name}`}
+                                                                                                src={`${getBaseURL()}/api/v1/node-icon/${node.name}`}
                                                                                             />
                                                                                         </div>
                                                                                     </ListItemAvatar>

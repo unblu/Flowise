@@ -22,7 +22,7 @@ import chatflowsApi from '@/api/chatflows'
 import useNotifier from '@/utils/useNotifier'
 
 // Const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 
 const defaultConfig = {
     backgroundColor: '#ffffff',
@@ -426,13 +426,13 @@ const ShareChatbot = ({ isSessionMemory, isAgentCanvas }) => {
                     }}
                     variant='h5'
                 >
-                    {`${baseURL}/chatbot/${chatflowid}`}
+                    {`${getBaseURL()}/chatbot/${chatflowid}`}
                 </Typography>
                 <IconButton
                     title='Copy Link'
                     color='success'
                     onClick={(event) => {
-                        navigator.clipboard.writeText(`${baseURL}/chatbot/${chatflowid}`)
+                        navigator.clipboard.writeText(`${getBaseURL()}/chatbot/${chatflowid}`)
                         setCopyAnchorEl(event.currentTarget)
                         setTimeout(() => {
                             handleCloseCopyPopOver()
@@ -441,7 +441,7 @@ const ShareChatbot = ({ isSessionMemory, isAgentCanvas }) => {
                 >
                     <IconCopy />
                 </IconButton>
-                <IconButton title='Open New Tab' color='primary' onClick={() => window.open(`${baseURL}/chatbot/${chatflowid}`, '_blank')}>
+                <IconButton title='Open New Tab' color='primary' onClick={() => window.open(`${getBaseURL()}/chatbot/${chatflowid}`, '_blank')}>
                     <IconArrowUpRightCircle />
                 </IconButton>
                 <div style={{ flex: 1 }} />

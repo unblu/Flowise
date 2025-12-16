@@ -1,13 +1,19 @@
 import axios from 'axios'
-import { baseURL, ErrorMessage } from '@/store/constant'
+import { ErrorMessage } from '@/store/constant'
+import { getProxyUrl } from '@/iframeBridge'
 import AuthUtils from '@/utils/authUtils'
 
 const apiClient = axios.create({
-    baseURL: `${baseURL}/api/v1`,
     headers: {
         'Content-type': 'application/json'
     },
     withCredentials: true
+})
+
+// Request interceptor: set baseURL dynamically on every request
+apiClient.interceptors.request.use((config) => {
+    config.baseURL = `${getProxyUrl()}/api/v1`
+    return config
 })
 
 apiClient.interceptors.response.use(
@@ -20,7 +26,7 @@ apiClient.interceptors.response.use(
             if (error.response.data.message === ErrorMessage.TOKEN_EXPIRED && error.response.data.retry === true) {
                 const originalRequest = error.config
                 // call api to get new token
-                const response = await axios.post(`${baseURL}/api/v1/auth/refreshToken`, {}, { withCredentials: true })
+                const response = await axios.post(`${getProxyUrl()}/api/v1/auth/refreshToken`, {}, { withCredentials: true })
                 if (response.data.id) {
                     // retry the original request
                     return apiClient.request(originalRequest)

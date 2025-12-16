@@ -2,6 +2,7 @@ import { useDispatch } from 'react-redux'
 import { useState, useEffect } from 'react'
 import PropTypes from 'prop-types'
 import { enqueueSnackbar as enqueueSnackbarAction, closeSnackbar as closeSnackbarAction, SET_CHATFLOW } from '@/store/actions'
+import { getBaseURL } from '@/store/constant'
 
 // material-ui
 import {
@@ -251,7 +252,7 @@ const TextToSpeech = ({ dialogProps }) => {
                 model: providerConfig.model
             }
 
-            const response = await fetch('/api/v1/text-to-speech/generate', {
+            const response = await fetch(`${getBaseURL()}/api/v1/text-to-speech/generate`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

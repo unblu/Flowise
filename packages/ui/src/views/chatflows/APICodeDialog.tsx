@@ -30,7 +30,7 @@ import EmbedChat from './EmbedChat'
 import { Available } from '@/ui-component/rbac/available'
 
 // Const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { SET_CHATFLOW } from '@/store/actions'
 
 // Images
@@ -286,7 +286,7 @@ const APICodeDialog = ({ show, dialogProps, onCancel }) => {
         if (codeLang === 'Python') {
             return `import requests
 
-API_URL = "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}"
+API_URL = "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}"
 
 def query(payload):
     response = requests.post(API_URL, json=payload)
@@ -299,7 +299,7 @@ output = query({
         } else if (codeLang === 'JavaScript') {
             return `async function query(data) {
     const response = await fetch(
-        "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}",
+        "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}",
         {
             method: "POST",
             headers: {
@@ -317,7 +317,7 @@ query({"question": "Hey, how are you?"}).then((response) => {
 });
 `
         } else if (codeLang === 'cURL') {
-            return `curl ${baseURL}/api/v1/prediction/${dialogProps.chatflowid} \\
+            return `curl ${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid} \\
      -X POST \\
      -d '{"question": "Hey, how are you?"}' \\
      -H "Content-Type: application/json"`
@@ -329,7 +329,7 @@ query({"question": "Hey, how are you?"}).then((response) => {
         if (codeLang === 'Python') {
             return `import requests
 
-API_URL = "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}"
+API_URL = "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}"
 headers = {"Authorization": "Bearer ${selectedApiKey?.apiKey}"}
 
 def query(payload):
@@ -343,7 +343,7 @@ output = query({
         } else if (codeLang === 'JavaScript') {
             return `async function query(data) {
     const response = await fetch(
-        "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}",
+        "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}",
         {
             headers: {
                 Authorization: "Bearer ${selectedApiKey?.apiKey}",
@@ -362,7 +362,7 @@ query({"question": "Hey, how are you?"}).then((response) => {
 });
 `
         } else if (codeLang === 'cURL') {
-            return `curl ${baseURL}/api/v1/prediction/${dialogProps.chatflowid} \\
+            return `curl ${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid} \\
      -X POST \\
      -d '{"question": "Hey, how are you?"}' \\
      -H "Content-Type: application/json" \\
@@ -408,7 +408,7 @@ query({"question": "Hey, how are you?"}).then((response) => {
             if (fileType.includes(',')) fileType = fileType.split(',')[0]
             return `import requests
 
-API_URL = "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}"
+API_URL = "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}"
 
 # use form data to upload files
 form_data = {
@@ -428,7 +428,7 @@ let formData = new FormData();
 ${getConfigExamplesForJS(configData, 'formData')}
 async function query(formData) {
     const response = await fetch(
-        "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}",
+        "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}",
         {
             method: "POST",
             body: formData
@@ -443,7 +443,7 @@ query(formData).then((response) => {
 });
 `
         } else if (codeLang === 'cURL') {
-            return `curl ${baseURL}/api/v1/prediction/${dialogProps.chatflowid} \\
+            return `curl ${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid} \\
      -X POST \\${getConfigExamplesForCurl(configData, 'formData')} \\
      -H "Content-Type: multipart/form-data"`
         }
@@ -459,7 +459,7 @@ query(formData).then((response) => {
             if (fileType.includes(',')) fileType = fileType.split(',')[0]
             return `import requests
 
-API_URL = "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}"
+API_URL = "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}"
 headers = {"Authorization": "Bearer ${selectedApiKey?.apiKey}"}
 
 # use form data to upload files
@@ -480,7 +480,7 @@ let formData = new FormData();
 ${getConfigExamplesForJS(configData, 'formData')}
 async function query(formData) {
     const response = await fetch(
-        "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}",
+        "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}",
         {
             headers: { Authorization: "Bearer ${selectedApiKey?.apiKey}" },
             method: "POST",
@@ -496,7 +496,7 @@ query(formData).then((response) => {
 });
 `
         } else if (codeLang === 'cURL') {
-            return `curl ${baseURL}/api/v1/prediction/${dialogProps.chatflowid} \\
+            return `curl ${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid} \\
      -X POST \\${getConfigExamplesForCurl(configData, 'formData')} \\
      -H "Content-Type: multipart/form-data" \\
      -H "Authorization: Bearer ${selectedApiKey?.apiKey}"`
@@ -510,7 +510,7 @@ query(formData).then((response) => {
         if (codeLang === 'Python') {
             return `import requests
 
-API_URL = "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}"
+API_URL = "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}"
 
 def query(payload):
     response = requests.post(API_URL, json=payload)
@@ -525,7 +525,7 @@ output = query({
         } else if (codeLang === 'JavaScript') {
             return `async function query(data) {
     const response = await fetch(
-        "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}",
+        "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}",
         {
             method: "POST",
             headers: {
@@ -547,7 +547,7 @@ query({
 });
 `
         } else if (codeLang === 'cURL') {
-            return `curl ${baseURL}/api/v1/prediction/${dialogProps.chatflowid} \\
+            return `curl ${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid} \\
      -X POST \\
      -d '{"question": "Hey, how are you?", "overrideConfig": {${getConfigExamplesForCurl(configData, 'json')}}' \\
      -H "Content-Type: application/json"`
@@ -561,7 +561,7 @@ query({
         if (codeLang === 'Python') {
             return `import requests
 
-API_URL = "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}"
+API_URL = "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}"
 headers = {"Authorization": "Bearer ${selectedApiKey?.apiKey}"}
 
 def query(payload):
@@ -577,7 +577,7 @@ output = query({
         } else if (codeLang === 'JavaScript') {
             return `async function query(data) {
     const response = await fetch(
-        "${baseURL}/api/v1/prediction/${dialogProps.chatflowid}",
+        "${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid}",
         {
             headers: {
                 Authorization: "Bearer ${selectedApiKey?.apiKey}",
@@ -600,7 +600,7 @@ query({
 });
 `
         } else if (codeLang === 'cURL') {
-            return `curl ${baseURL}/api/v1/prediction/${dialogProps.chatflowid} \\
+            return `curl ${getBaseURL()}/api/v1/prediction/${dialogProps.chatflowid} \\
      -X POST \\
      -d '{"question": "Hey, how are you?", "overrideConfig": {${getConfigExamplesForCurl(configData, 'json')}}' \\
      -H "Content-Type: application/json" \\

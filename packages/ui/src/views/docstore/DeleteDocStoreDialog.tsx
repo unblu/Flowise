@@ -27,7 +27,7 @@ import { TableViewOnly } from '@/ui-component/table/Table'
 import { v4 as uuidv4 } from 'uuid'
 
 // const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import nodesApi from '@/api/nodes'
 
 // Hooks
@@ -192,7 +192,7 @@ const DeleteDocStoreDialog = ({ show, dialogProps, onCancel, onDelete }) => {
                                                                                 objectFit: 'contain'
                                                                             }}
                                                                             alt={node.name}
-                                                                            src={`${baseURL}/api/v1/node-icon/${node.name}`}
+                                                                            src={`${getBaseURL()}/api/v1/node-icon/${node.name}`}
                                                                         />
                                                                     </div>
                                                                     <Typography variant='h5'>{node.label}</Typography>

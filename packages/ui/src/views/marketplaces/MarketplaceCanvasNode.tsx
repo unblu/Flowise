@@ -12,7 +12,7 @@ import NodeOutputHandler from '@/views/canvas/NodeOutputHandler'
 import AdditionalParamsDialog from '@/ui-component/dialog/AdditionalParamsDialog'
 
 // const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import LlamaindexPNG from '@/assets/images/llamaindex.png'
 
 const CardWrapper = styled(MainCard)(({ theme }) => ({
@@ -73,7 +73,7 @@ const MarketplaceCanvasNode = ({ data }) => {
                             >
                                 <img
                                     style={{ width: '100%', height: '100%', padding: 5, objectFit: 'contain' }}
-                                    src={`${baseURL}/api/v1/node-icon/${data.name}`}
+                                    src={`${getBaseURL()}/api/v1/node-icon/${data.name}`}
                                     alt='Notification'
                                 />
                             </div>
