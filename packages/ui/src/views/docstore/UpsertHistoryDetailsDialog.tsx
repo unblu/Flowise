@@ -22,7 +22,7 @@ import { TableViewOnly } from '@/ui-component/table/Table'
 import StatsCard from '@/ui-component/cards/StatsCard'
 
 // const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 
 const UpsertHistoryDetailsDialog = ({ show, dialogProps, onCancel }) => {
     const portalElement = document.getElementById('portal')
@@ -98,7 +98,7 @@ const UpsertHistoryDetailsDialog = ({ show, dialogProps, onCancel }) => {
                                                                             objectFit: 'contain'
                                                                         }}
                                                                         alt={node.name}
-                                                                        src={`${baseURL}/api/v1/node-icon/${node.name}`}
+                                                                        src={`${getBaseURL()}/api/v1/node-icon/${node.name}`}
                                                                     />
                                                                 </div>
                                                                 <Typography variant='h5'>{node.label}</Typography>

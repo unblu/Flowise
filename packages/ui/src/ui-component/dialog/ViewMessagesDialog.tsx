@@ -63,7 +63,7 @@ import useConfirm from '@/hooks/useConfirm'
 // Utils
 import { getOS, isValidURL, removeDuplicateURL } from '@/utils/genericHelper'
 import useNotifier from '@/utils/useNotifier'
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 
 import { enqueueSnackbar as enqueueSnackbarAction, closeSnackbar as closeSnackbarAction } from '@/store/actions'
 
@@ -398,7 +398,7 @@ const ViewMessagesDialog = ({ show, dialogProps, onCancel }) => {
                 msg.artifacts = chatmsg.artifacts
                 msg.artifacts.forEach((artifact) => {
                     if (artifact.type === 'png' || artifact.type === 'jpeg') {
-                        artifact.data = `${baseURL}/api/v1/get-upload-file?chatflowId=${chatmsg.chatflowid}&chatId=${
+                        artifact.data = `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${chatmsg.chatflowid}&chatId=${
                             chatmsg.chatId
                         }&fileName=${artifact.data.replace('FILE-STORAGE::', '')}`
                     }
@@ -536,7 +536,7 @@ const ViewMessagesDialog = ({ show, dialogProps, onCancel }) => {
             if (chatmsg.fileUploads && Array.isArray(chatmsg.fileUploads)) {
                 chatmsg.fileUploads.forEach((file) => {
                     if (file.type === 'stored-file') {
-                        file.data = `${baseURL}/api/v1/get-upload-file?chatflowId=${chatmsg.chatflowid}&chatId=${chatmsg.chatId}&fileName=${file.name}`
+                        file.data = `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${chatmsg.chatflowid}&chatId=${chatmsg.chatId}&fileName=${file.name}`
                     }
                 })
             }
@@ -553,7 +553,7 @@ const ViewMessagesDialog = ({ show, dialogProps, onCancel }) => {
                 obj.artifacts = chatmsg.artifacts
                 obj.artifacts.forEach((artifact) => {
                     if (artifact.type === 'png' || artifact.type === 'jpeg') {
-                        artifact.data = `${baseURL}/api/v1/get-upload-file?chatflowId=${chatmsg.chatflowid}&chatId=${
+                        artifact.data = `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${chatmsg.chatflowid}&chatId=${
                             chatmsg.chatId
                         }&fileName=${artifact.data.replace('FILE-STORAGE::', '')}`
                     }
@@ -655,7 +655,7 @@ const ViewMessagesDialog = ({ show, dialogProps, onCancel }) => {
     const downloadFile = async (fileAnnotation) => {
         try {
             const response = await axios.post(
-                `${baseURL}/api/v1/openai-assistants-file/download`,
+                `${getBaseURL()}/api/v1/openai-assistants-file/download`,
                 { fileName: fileAnnotation.fileName, chatflowId: dialogProps.chatflow.id, chatId: selectedChatId },
                 { responseType: 'blob' }
             )
@@ -831,7 +831,7 @@ const ViewMessagesDialog = ({ show, dialogProps, onCancel }) => {
             const artifact = newArtifacts[i]
             if (artifact && (artifact.type === 'png' || artifact.type === 'jpeg')) {
                 const data = artifact.data
-                newArtifacts[i].data = `${baseURL}/api/v1/get-upload-file?chatflowId=${
+                newArtifacts[i].data = `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${
                     dialogProps.chatflow.id
                 }&chatId=${selectedChatId}&fileName=${data.replace('FILE-STORAGE::', '')}`
             }

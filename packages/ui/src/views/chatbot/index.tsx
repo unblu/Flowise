@@ -13,7 +13,7 @@ import { IconCircleXFilled } from '@tabler/icons-react'
 import { alpha } from '@mui/material/styles'
 
 //Const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 
 // ==============================|| Chatbot ||============================== //
 
@@ -104,7 +104,7 @@ const ChatbotFull = () => {
                     ) : (
                         <FullPageChat
                             chatflowid={chatflow.id}
-                            apiHost={baseURL}
+                            apiHost={getBaseURL()}
                             chatflowConfig={chatbotOverrideConfig}
                             theme={{ chatWindow: chatbotTheme }}
                         />

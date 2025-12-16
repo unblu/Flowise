@@ -77,7 +77,7 @@ import {
 import useNotifier from '@/utils/useNotifier'
 
 // const
-import { baseURL, FLOWISE_CREDENTIAL_ID } from '@/store/constant'
+import { getBaseURL, FLOWISE_CREDENTIAL_ID } from '@/store/constant'
 import { closeSnackbar as closeSnackbarAction, enqueueSnackbar as enqueueSnackbarAction } from '@/store/actions'
 
 const EDITABLE_OPTIONS = ['selectedTool', 'selectedAssistant']
@@ -551,7 +551,7 @@ const NodeInputHandler = ({
                     name: model.name,
                     label: model.label,
                     description: model.description,
-                    imageSrc: `${baseURL}/api/v1/node-icon/${model.name}`
+                    imageSrc: `${getBaseURL()}/api/v1/node-icon/${model.name}`
                 }))
                 setAvailableChatModels(chatModels)
                 setAvailableChatModelsOptions(chatModelsOptions)

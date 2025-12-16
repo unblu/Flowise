@@ -31,7 +31,7 @@ import toolSVG from '@/assets/images/tool.svg'
 // Project imports
 import { MemoizedReactMarkdown } from '@/ui-component/markdown/MemoizedReactMarkdown'
 import { SafeHTML } from '@/ui-component/safe/SafeHTML'
-import { AGENTFLOW_ICONS, baseURL } from '@/store/constant'
+import { AGENTFLOW_ICONS, getBaseURL } from '@/store/constant'
 import { JSONViewer } from '@/ui-component/json/JsonViewer'
 import ReactJson from 'flowise-react-json-view'
 import { CodeEditor } from '@/ui-component/editor/CodeEditor'
@@ -241,7 +241,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
     const downloadFile = async (fileAnnotation) => {
         try {
             const response = await axios.post(
-                `${baseURL}/api/v1/openai-assistants-file/download`,
+                `${getBaseURL()}/api/v1/openai-assistants-file/download`,
                 { fileName: fileAnnotation.fileName, chatflowId: metadata?.agentflowId, chatId: metadata?.sessionId },
                 { responseType: 'blob' }
             )
@@ -356,7 +356,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                 >
                                     <img
                                         style={{ width: '100%', height: '100%', padding: 5, objectFit: 'contain' }}
-                                        src={`${baseURL}/api/v1/node-icon/${nodeName}`}
+                                        src={`${getBaseURL()}/api/v1/node-icon/${nodeName}`}
                                         alt={nodeName}
                                     />
                                 </div>
@@ -484,10 +484,10 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                                     (t) => t.name === tool.name
                                                                 )
                                                                 if (matchingTool && matchingTool.toolNode && matchingTool.toolNode.name) {
-                                                                    return `${baseURL}/api/v1/node-icon/${matchingTool.toolNode.name}`
+                                                                    return `${getBaseURL()}/api/v1/node-icon/${matchingTool.toolNode.name}`
                                                                 }
                                                             }
-                                                            return `${baseURL}/api/v1/node-icon/${tool.name}`
+                                                            return `${getBaseURL()}/api/v1/node-icon/${tool.name}`
                                                         })()}
                                                         alt={tool.name}
                                                         onError={(e) => {
@@ -633,10 +633,10 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                                             matchingTool.toolNode &&
                                                                             matchingTool.toolNode.name
                                                                         ) {
-                                                                            return `${baseURL}/api/v1/node-icon/${matchingTool.toolNode.name}`
+                                                                            return `${getBaseURL()}/api/v1/node-icon/${matchingTool.toolNode.name}`
                                                                         }
                                                                     }
-                                                                    return `${baseURL}/api/v1/node-icon/${toolCall.name}`
+                                                                    return `${getBaseURL()}/api/v1/node-icon/${toolCall.name}`
                                                                 })()}
                                                                 alt={toolCall.name}
                                                                 onError={(e) => {
@@ -706,10 +706,10 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                     ) {
                                                         const matchingTool = data.output.availableTools.find((t) => t.name === message.name)
                                                         if (matchingTool && matchingTool.toolNode && matchingTool.toolNode.name) {
-                                                            return `${baseURL}/api/v1/node-icon/${matchingTool.toolNode.name}`
+                                                            return `${getBaseURL()}/api/v1/node-icon/${matchingTool.toolNode.name}`
                                                         }
                                                     }
-                                                    return `${baseURL}/api/v1/node-icon/${message.name}`
+                                                    return `${getBaseURL()}/api/v1/node-icon/${message.name}`
                                                 })()}
                                                 alt={message.name}
                                                 onError={(e) => {
@@ -803,7 +803,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                                 component='img'
                                                                 image={
                                                                     artifact.data.startsWith('FILE-STORAGE::')
-                                                                        ? `${baseURL}/api/v1/get-upload-file?chatflowId=${
+                                                                        ? `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${
                                                                               metadata?.agentflowId
                                                                           }&chatId=${metadata?.sessionId}&fileName=${artifact.data.replace(
                                                                               'FILE-STORAGE::',
@@ -877,7 +877,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                     component='img'
                                                     image={
                                                         content.type === 'stored-file'
-                                                            ? `${baseURL}/api/v1/get-upload-file?chatflowId=${metadata?.agentflowId}&chatId=${metadata?.sessionId}&fileName=${content.name}`
+                                                            ? `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${metadata?.agentflowId}&chatId=${metadata?.sessionId}&fileName=${content.name}`
                                                             : content.name
                                                     }
                                                     onError={(e) => {
@@ -1062,7 +1062,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                             component='img'
                                                             image={
                                                                 artifact.data.startsWith('FILE-STORAGE::')
-                                                                    ? `${baseURL}/api/v1/get-upload-file?chatflowId=${
+                                                                    ? `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${
                                                                           metadata?.agentflowId
                                                                       }&chatId=${metadata?.sessionId}&fileName=${artifact.data.replace(
                                                                           'FILE-STORAGE::',

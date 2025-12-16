@@ -8,7 +8,7 @@ import { CopyBlock, atomOneDark } from 'react-code-blocks'
 import { CheckboxInput } from '@/ui-component/checkbox/Checkbox'
 
 // Const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 
 function TabPanel(props) {
     const { children, value, index, ...other } = props
@@ -43,7 +43,7 @@ const embedPopupHtmlCode = (chatflowid) => {
     import Chatbot from "https://cdn.jsdelivr.net/npm/flowise-embed/dist/web.js"
     Chatbot.init({
         chatflowid: "${chatflowid}",
-        apiHost: "${baseURL}",
+        apiHost: "${getBaseURL()}",
     })
 </script>`
 }
@@ -55,7 +55,7 @@ const App = () => {
     return (
         <BubbleChat
             chatflowid="${chatflowid}"
-            apiHost="${baseURL}"
+            apiHost="${getBaseURL()}"
         />
     );
 };`
@@ -67,7 +67,7 @@ const embedFullpageHtmlCode = (chatflowid) => {
     import Chatbot from "https://cdn.jsdelivr.net/npm/flowise-embed/dist/web.js"
     Chatbot.initFull({
         chatflowid: "${chatflowid}",
-        apiHost: "${baseURL}",
+        apiHost: "${getBaseURL()}",
     })
 </script>`
 }
@@ -79,7 +79,7 @@ const App = () => {
     return (
         <FullPageChat
             chatflowid="${chatflowid}"
-            apiHost="${baseURL}"
+            apiHost="${getBaseURL()}"
         />
     );
 };`
@@ -196,7 +196,7 @@ const embedPopupHtmlCodeCustomization = (chatflowid) => {
     import Chatbot from "https://cdn.jsdelivr.net/npm/flowise-embed/dist/web.js"
     Chatbot.init({
         chatflowid: "${chatflowid}",
-        apiHost: "${baseURL}",
+        apiHost: "${getBaseURL()}",
         chatflowConfig: {
             /* Chatflow Config */
         },
@@ -215,7 +215,7 @@ const App = () => {
     return (
         <BubbleChat
             chatflowid="${chatflowid}"
-            apiHost="${baseURL}"
+            apiHost="${getBaseURL()}"
             chatflowConfig={{
                 /* Chatflow Config */
             }}
@@ -249,7 +249,7 @@ const embedFullpageHtmlCodeCustomization = (chatflowid) => {
     import Chatbot from "https://cdn.jsdelivr.net/npm/flowise-embed/dist/web.js"
     Chatbot.initFull({
         chatflowid: "${chatflowid}",
-        apiHost: "${baseURL}",
+        apiHost: "${getBaseURL()}",
         chatflowConfig: {
             /* Chatflow Config */
         },
@@ -268,7 +268,7 @@ const App = () => {
     return (
         <FullPageChat
             chatflowid="${chatflowid}"
-            apiHost="${baseURL}"
+            apiHost="${getBaseURL()}"
             chatflowConfig={{
                 /* Chatflow Config */
             }}

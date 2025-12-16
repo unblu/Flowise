@@ -10,7 +10,7 @@ import { IconSearch, IconX } from '@tabler/icons-react'
 import documentStoreApi from '@/api/documentstore'
 
 // const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { HIDE_CANVAS_DIALOG, SHOW_CANVAS_DIALOG } from '@/store/actions'
 import useApi from '@/hooks/useApi'
 
@@ -169,7 +169,7 @@ const DocumentLoaderListDialog = ({ show, dialogProps, onCancel, onDocLoaderSele
                                         objectFit: 'contain'
                                     }}
                                     alt={documentLoader.name}
-                                    src={`${baseURL}/api/v1/node-icon/${documentLoader.name}`}
+                                    src={`${getBaseURL()}/api/v1/node-icon/${documentLoader.name}`}
                                 />
                             </div>
                             <Typography>{documentLoader.label}</Typography>

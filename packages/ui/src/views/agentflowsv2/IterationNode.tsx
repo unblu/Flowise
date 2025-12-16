@@ -26,7 +26,7 @@ import StopCircleIcon from '@mui/icons-material/StopCircle'
 import CancelIcon from '@mui/icons-material/Cancel'
 
 // const
-import { baseURL, AGENTFLOW_ICONS } from '@/store/constant'
+import { getBaseURL, AGENTFLOW_ICONS } from '@/store/constant'
 
 const CardWrapper = styled(MainCard)(({ theme }) => ({
     background: theme.palette.card.main,
@@ -197,7 +197,7 @@ const IterationNode = ({ data }) => {
                         >
                             <img
                                 style={{ width: '100%', height: '100%', padding: 5, objectFit: 'contain' }}
-                                src={`${baseURL}/api/v1/node-icon/${data.name}`}
+                                src={`${getBaseURL()}/api/v1/node-icon/${data.name}`}
                                 alt={data.name}
                             />
                         </div>
