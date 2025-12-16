@@ -203,7 +203,7 @@ const AgentFlowNode = ({ data }) => {
         <div ref={ref} onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}>
             <StyledNodeToolbar>
                 <ButtonGroup sx={{ gap: 1 }} variant='outlined' aria-label='Basic button group'>
-                    {data.name !== 'startAgentflow' && (
+                    {!['startAgentflow', 'unbluBotStartAgentflow'].includes(data.name) && (
                         <IconButton
                             size={'small'}
                             title='Duplicate'

@@ -137,7 +137,8 @@ export const suggestionOptions = (
             category: 'Custom Variables'
         }))
 
-        const startAgentflowNode = nodes.find((node) => node.data.name === 'startAgentflow')
+        const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+        const startAgentflowNode = nodes.find((node) => startNodeNames.includes(node.data.name))
         const formInputTypes = startAgentflowNode?.data?.inputs?.formInputTypes
 
         let formItems = []

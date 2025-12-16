@@ -16,9 +16,11 @@ export const getUniqueNodeId = (nodeData, nodes) => {
     return baseId
 }
 
+const START_NODE_NAMES = ['startAgentflow', 'unbluBotStartAgentflow']
+
 export const getUniqueNodeLabel = (nodeData, nodes) => {
     if (nodeData.type === 'StickyNote') return nodeData.label
-    if (nodeData.name === 'startAgentflow') return nodeData.label
+    if (START_NODE_NAMES.includes(nodeData.name)) return nodeData.label
 
     let suffix = 0
 
@@ -648,8 +650,7 @@ export const getAvailableNodesForVariable = (nodes, edges, target, targetHandle,
             collectAgentFlowV2ParentNodes(parentNode.id, nodes, edges)
 
             // Check and add the parent node to the list if it does not include specific names
-            const excludeNodeNames = ['startAgentflow']
-            if (!excludeNodeNames.includes(parentNode.data.name) || includesStart) {
+            if (!START_NODE_NAMES.includes(parentNode.data.name) || includesStart) {
                 parentNodes.push(parentNode)
             }
         })

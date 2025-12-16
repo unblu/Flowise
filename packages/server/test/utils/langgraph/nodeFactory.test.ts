@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { buildNodeInput } from '../../../src/utils/langgraph/nodes/nodeFactory'
+import { buildNodeInput, resolveVariables } from '../../../src/utils/langgraph/nodes/nodeFactory'
 import { AgentStateType } from '../../../src/utils/langgraph/state/annotation'
 import { HumanMessage, AIMessage } from '@langchain/core/messages'
 import { IReactFlowNode } from '../../../src/Interface'
@@ -212,6 +212,715 @@ export function nodeFactoryTest() {
                     expect(input.messages).toBeDefined()
                     expect(input.state.parentKey).toBe('parentValue')
                     expect(input.__userInput).toBe('Execute subflow')
+                })
+            })
+
+            describe('UnbluBotStart node handling', () => {
+                it('should return __userInput for unbluBotStartAgentflow node', () => {
+                    const state = {
+                        messages: [],
+                        state: { conversation_state: 'active' },
+                        output: null,
+                        __userInput: 'Unblu user message',
+                        __humanInput: null,
+                        __loopCounters: {}
+                    } as AgentStateType
+
+                    const node = createMockNode('unbluBotStartAgentflow')
+                    const input = buildNodeInput(state, node)
+
+                    expect(input).toBe('Unblu user message')
+                })
+            })
+        })
+
+        describe('resolveVariables', () => {
+            describe('$flow.state variables', () => {
+                it('should resolve $flow.state.xxx to the state value', () => {
+                    const value = '{{ $flow.state.conversation_state }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: { conversation_state: 'active' } }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('active')
+                })
+
+                it('should resolve $flow.state.xxx to empty string when value is empty', () => {
+                    const value = '{{ $flow.state.conversation_state }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: { conversation_state: '' } }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('')
+                })
+
+                it('should NOT resolve when state key does not exist', () => {
+                    const value = '{{ $flow.state.nonexistent_key }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: { conversation_state: 'active' } }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    // Variable should NOT be resolved if key doesn't exist
+                    expect(result).toBe('{{ $flow.state.nonexistent_key }}')
+                })
+
+                it('should resolve multiple state variables in same string', () => {
+                    const value = 'Hello {{ $flow.state.firstName }}, state: {{ $flow.state.conversation_state }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        state: {
+                            conversation_state: 'active',
+                            firstName: 'Max'
+                        }
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Hello Max, state: active')
+                })
+
+                it('should resolve all Unblu state variables', () => {
+                    const value = 'Locale: {{ $flow.state.conversation_locale }}, Name: {{ $flow.state.conversation_contextPerson_firstName }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        state: {
+                            conversation_state: 'active',
+                            conversation_locale: 'de-DE',
+                            conversation_contextPerson_firstName: 'Max'
+                        }
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Locale: de-DE, Name: Max')
+                })
+
+                it('should handle flowConfig being undefined', () => {
+                    const value = '{{ $flow.state.conversation_state }}'
+                    const nodeOutputs = {}
+
+                    const result = resolveVariables(value, nodeOutputs, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    // Variable should NOT be resolved if flowConfig is undefined
+                    expect(result).toBe('{{ $flow.state.conversation_state }}')
+                })
+
+                it('should handle empty flowConfig.state object', () => {
+                    const value = '{{ $flow.state.conversation_state }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    // Variable should NOT be resolved if key doesn't exist in empty state
+                    expect(result).toBe('{{ $flow.state.conversation_state }}')
+                })
+
+                it('should resolve state variables with initial empty string values (Unblu initial state)', () => {
+                    const value = 'State: {{ $flow.state.conversation_state }}'
+                    const nodeOutputs = {}
+                    // Simulate Unblu initial state where all values are empty strings
+                    const flowConfig = {
+                        state: {
+                            conversation_state: '',
+                            conversation_locale: '',
+                            conversation_contextPerson_firstName: ''
+                        }
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    // Should resolve to empty string, not the literal template
+                    expect(result).toBe('State: ')
+                })
+
+                it('should handle nested state paths', () => {
+                    const value = '{{ $flow.state.nested.deep.value }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        state: {
+                            nested: {
+                                deep: {
+                                    value: 'nested-value'
+                                }
+                            }
+                        }
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('nested-value')
+                })
+
+                it('should stringify objects in state', () => {
+                    const value = '{{ $flow.state.userData }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        state: {
+                            userData: { name: 'Max', age: 30 }
+                        }
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{"name":"Max","age":30}')
+                })
+
+                it('should stringify arrays in state', () => {
+                    const value = '{{ $flow.state.items }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        state: {
+                            items: ['a', 'b', 'c']
+                        }
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('["a","b","c"]')
+                })
+            })
+
+            describe('$flow.xxx variables (chatId, sessionId, etc.)', () => {
+                it('should resolve $flow.chatId to the chat ID', () => {
+                    const value = 'Chat: {{ $flow.chatId }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        chatId: 'chat-123',
+                        sessionId: 'session-456',
+                        state: {}
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Chat: chat-123')
+                })
+
+                it('should resolve $flow.sessionId to the session ID', () => {
+                    const value = 'Session: {{ $flow.sessionId }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        chatId: 'chat-123',
+                        sessionId: 'session-456',
+                        state: {}
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Session: session-456')
+                })
+
+                it('should resolve $flow.chatflowId to the chatflow ID', () => {
+                    const value = 'Flow: {{ $flow.chatflowId }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        chatflowId: 'flow-789',
+                        state: {}
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Flow: flow-789')
+                })
+
+                it('should resolve $flow.apiMessageId to the API message ID', () => {
+                    const value = 'Message: {{ $flow.apiMessageId }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        apiMessageId: 'msg-abc',
+                        state: {}
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Message: msg-abc')
+                })
+
+                it('should resolve multiple $flow.xxx variables', () => {
+                    const value = 'Chat: {{ $flow.chatId }}, Session: {{ $flow.sessionId }}, Flow: {{ $flow.chatflowId }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        chatId: 'chat-123',
+                        sessionId: 'session-456',
+                        chatflowId: 'flow-789',
+                        state: {}
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Chat: chat-123, Session: session-456, Flow: flow-789')
+                })
+
+                it('should NOT resolve $flow.xxx when property does not exist', () => {
+                    const value = '{{ $flow.nonexistent }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        chatId: 'chat-123',
+                        state: {}
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ $flow.nonexistent }}')
+                })
+
+                it('should resolve $flow.xxx and $flow.state.xxx together', () => {
+                    const value = 'Chat: {{ $flow.chatId }}, User: {{ $flow.state.userName }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        chatId: 'chat-123',
+                        state: { userName: 'Max' }
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Chat: chat-123, User: Max')
+                })
+
+                it('should resolve $flow.overrideConfig.xxx', () => {
+                    const value = 'Model: {{ $flow.overrideConfig.modelName }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        overrideConfig: { modelName: 'gpt-4', temperature: 0.7 },
+                        state: {}
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Model: gpt-4')
+                })
+
+                it('should resolve $flow.chatflowid (legacy lowercase)', () => {
+                    const value = 'Flow: {{ $flow.chatflowid }}'
+                    const nodeOutputs = {}
+                    const flowConfig = {
+                        chatflowid: 'flow-123',
+                        chatflowId: 'flow-123',
+                        state: {}
+                    }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Flow: flow-123')
+                })
+            })
+
+            describe('question variable', () => {
+                it('should resolve question to the user question', () => {
+                    const value = 'User asked: {{ question }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const question = 'What is the weather?'
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, question, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('User asked: What is the weather?')
+                })
+
+                it('should NOT resolve question when question is undefined', () => {
+                    const value = '{{ question }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ question }}')
+                })
+            })
+
+            describe('$vars variables', () => {
+                it('should resolve $vars.xxx to the global variable value', () => {
+                    const value = '{{ $vars.API_KEY }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const globalVars = { API_KEY: 'secret-key-123' }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, globalVars, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('secret-key-123')
+                })
+
+                it('should NOT resolve when global variable does not exist', () => {
+                    const value = '{{ $vars.NONEXISTENT }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const globalVars = { API_KEY: 'secret-key-123' }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, globalVars, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ $vars.NONEXISTENT }}')
+                })
+
+                it('should resolve multiple global variables', () => {
+                    const value = 'Key: {{ $vars.API_KEY }}, Env: {{ $vars.ENVIRONMENT }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const globalVars = { API_KEY: 'secret-key', ENVIRONMENT: 'production' }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, globalVars, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Key: secret-key, Env: production')
+                })
+            })
+
+            describe('chat_history variable', () => {
+                it('should resolve chat_history to the chat history text', () => {
+                    const value = 'History: {{ chat_history }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const chatHistory = 'User: Hello\nAI: Hi there!'
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, chatHistory, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('History: User: Hello\nAI: Hi there!')
+                })
+
+                it('should NOT resolve chat_history when undefined', () => {
+                    const value = '{{ chat_history }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ chat_history }}')
+                })
+            })
+
+            describe('file_attachment variable', () => {
+                it('should resolve file_attachment to the uploaded file content', () => {
+                    const value = 'File content: {{ file_attachment }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const fileAttachment = "<doc name='document.pdf'>This is the file content</doc>"
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, fileAttachment, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe("File content: <doc name='document.pdf'>This is the file content</doc>")
+                })
+
+                it('should NOT resolve file_attachment when content is undefined', () => {
+                    const value = '{{ file_attachment }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ file_attachment }}')
+                })
+
+                it('should handle multiple file attachments in XML format', () => {
+                    const value = 'Files: {{ file_attachment }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const fileAttachment = "<doc name='file1.txt'>Content 1</doc>\n\n<doc name='file2.txt'>Content 2</doc>\n\n"
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, fileAttachment, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe("Files: <doc name='file1.txt'>Content 1</doc>\n\n<doc name='file2.txt'>Content 2</doc>\n\n")
+                })
+            })
+
+            describe('$form.xxx variables', () => {
+                it('should resolve $form.xxx to the form field value', () => {
+                    const value = 'Name: {{ $form.firstName }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const formData = { firstName: 'Max', lastName: 'Mustermann' }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, formData, undefined, undefined, undefined)
+
+                    expect(result).toBe('Name: Max')
+                })
+
+                it('should resolve nested form fields', () => {
+                    const value = '{{ $form.user.name }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const formData = { user: { name: 'Max', email: 'max@example.com' } }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, formData, undefined, undefined, undefined)
+
+                    expect(result).toBe('Max')
+                })
+
+                it('should NOT resolve when form field does not exist', () => {
+                    const value = '{{ $form.nonexistent }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const formData = { firstName: 'Max' }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, formData, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ $form.nonexistent }}')
+                })
+
+                it('should stringify objects in form data', () => {
+                    const value = '{{ $form.userData }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const formData = { userData: { name: 'Max', age: 30 } }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, formData, undefined, undefined, undefined)
+
+                    expect(result).toBe('{"name":"Max","age":30}')
+                })
+
+                it('should resolve multiple form fields', () => {
+                    const value = '{{ $form.firstName }} {{ $form.lastName }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const formData = { firstName: 'Max', lastName: 'Mustermann' }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, formData, undefined, undefined, undefined)
+
+                    expect(result).toBe('Max Mustermann')
+                })
+            })
+
+            describe('runtime_messages_length variable', () => {
+                it('should resolve runtime_messages_length to message count', () => {
+                    const value = 'Messages: {{ runtime_messages_length }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const runtimeMessagesLength = 10
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, runtimeMessagesLength, undefined, undefined)
+
+                    expect(result).toBe('Messages: 10')
+                })
+
+                it('should resolve runtime_messages_length to 0', () => {
+                    const value = '{{ runtime_messages_length }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, 0, undefined, undefined)
+
+                    expect(result).toBe('0')
+                })
+
+                it('should NOT resolve when runtimeMessagesLength is undefined', () => {
+                    const value = '{{ runtime_messages_length }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ runtime_messages_length }}')
+                })
+            })
+
+            describe('loop_count variable', () => {
+                it('should resolve loop_count to current iteration', () => {
+                    const value = 'Iteration: {{ loop_count }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const loopCount = 3
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, loopCount, undefined)
+
+                    expect(result).toBe('Iteration: 3')
+                })
+
+                it('should resolve loop_count to 0 for first iteration', () => {
+                    const value = '{{ loop_count }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, 0, undefined)
+
+                    expect(result).toBe('0')
+                })
+
+                it('should NOT resolve when loopCount is undefined', () => {
+                    const value = '{{ loop_count }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ loop_count }}')
+                })
+
+                it('should use loop_count in conditional logic string', () => {
+                    const value = 'Loop {{ loop_count }} of 5'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, 2, undefined)
+
+                    expect(result).toBe('Loop 2 of 5')
+                })
+            })
+
+            describe('current_date_time variable', () => {
+                it('should resolve current_date_time to ISO date string', () => {
+                    const value = 'Time: {{ current_date_time }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    // Check that it starts with expected format (YYYY-MM-DD)
+                    expect(result).toMatch(/^Time: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)
+                })
+
+                it('should resolve current_date_time alone', () => {
+                    const value = '{{ current_date_time }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    // Check that it's a valid ISO date string
+                    expect(result).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)
+                    expect(new Date(result).toISOString()).toBe(result)
+                })
+            })
+
+            describe('$iteration variable', () => {
+                it('should resolve $iteration to the entire iteration value (string)', () => {
+                    const value = 'Current: {{ $iteration }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const iterationContext = { value: 'item-1', index: 0 }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, iterationContext)
+
+                    expect(result).toBe('Current: item-1')
+                })
+
+                it('should resolve $iteration to stringified object', () => {
+                    const value = '{{ $iteration }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const iterationContext = { value: { name: 'Test', count: 5 }, index: 0 }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, iterationContext)
+
+                    expect(result).toBe('{"name":"Test","count":5}')
+                })
+
+                it('should resolve $iteration.xxx to specific path in object', () => {
+                    const value = 'Name: {{ $iteration.name }}, Count: {{ $iteration.count }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const iterationContext = { value: { name: 'Test', count: 5 }, index: 0 }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, iterationContext)
+
+                    expect(result).toBe('Name: Test, Count: 5')
+                })
+
+                it('should resolve nested $iteration paths', () => {
+                    const value = '{{ $iteration.user.name }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const iterationContext = { value: { user: { name: 'Max', email: 'max@test.com' } }, index: 0 }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, iterationContext)
+
+                    expect(result).toBe('Max')
+                })
+
+                it('should NOT resolve $iteration when iterationContext is undefined', () => {
+                    const value = '{{ $iteration }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('{{ $iteration }}')
+                })
+
+                it('should stringify arrays in iteration value', () => {
+                    const value = '{{ $iteration.items }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const iterationContext = { value: { items: ['a', 'b', 'c'] }, index: 0 }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, iterationContext)
+
+                    expect(result).toBe('["a","b","c"]')
+                })
+            })
+
+            describe('mixed variables', () => {
+                it('should resolve both node outputs and state variables', () => {
+                    const value = 'Node output: {{ node1 }}, State: {{ $flow.state.name }}'
+                    const nodeOutputs = {
+                        node1: { output: { content: 'result1' } }
+                    }
+                    const flowConfig = { state: { name: 'Max' } }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Node output: result1, State: Max')
+                })
+
+                it('should resolve state, question, and node outputs together', () => {
+                    const value = 'Q: {{ question }}, Name: {{ $flow.state.name }}, From: {{ node1 }}'
+                    const nodeOutputs = {
+                        node1: { output: { content: 'previous-result' } }
+                    }
+                    const flowConfig = { state: { name: 'Max' } }
+                    const question = 'How are you?'
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, question, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toBe('Q: How are you?, Name: Max, From: previous-result')
+                })
+
+                it('should resolve all variable types together', () => {
+                    const value = '{{ question }} - {{ $flow.state.user }} - {{ $vars.ENV }} - {{ chat_history }} - {{ file_attachment }} - {{ $form.name }} - {{ runtime_messages_length }} - {{ loop_count }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: { user: 'Max' } }
+                    const globalVars = { ENV: 'prod' }
+                    const chatHistory = 'history'
+                    const fileAttachment = 'file-content'
+                    const formData = { name: 'FormUser' }
+                    const runtimeMessagesLength = 5
+                    const loopCount = 2
+                    const iterationContext = { value: 'iter-value', index: 0 }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, 'Hello?', globalVars, chatHistory, fileAttachment, formData, runtimeMessagesLength, loopCount, iterationContext)
+
+                    expect(result).toBe('Hello? - Max - prod - history - file-content - FormUser - 5 - 2')
+                })
+            })
+
+            describe('object and array handling', () => {
+                it('should resolve variables in nested objects', () => {
+                    const value = {
+                        message: '{{ $flow.state.greeting }}',
+                        nested: {
+                            value: '{{ $flow.state.name }}'
+                        }
+                    }
+                    const nodeOutputs = {}
+                    const flowConfig = { state: { greeting: 'Hello', name: 'Max' } }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toEqual({
+                        message: 'Hello',
+                        nested: {
+                            value: 'Max'
+                        }
+                    })
+                })
+
+                it('should resolve variables in arrays', () => {
+                    const value = ['{{ $flow.state.item1 }}', '{{ $flow.state.item2 }}']
+                    const nodeOutputs = {}
+                    const flowConfig = { state: { item1: 'first', item2: 'second' } }
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
+
+                    expect(result).toEqual(['first', 'second'])
                 })
             })
         })

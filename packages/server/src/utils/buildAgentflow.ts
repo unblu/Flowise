@@ -1554,7 +1554,8 @@ export const executeAgentFlow = async ({
     const edges = parsedFlowData.edges
     const { graph, nodeDependencies } = constructGraphs(nodes, edges)
     const { graph: reversedGraph } = constructGraphs(nodes, edges, { isReversed: true })
-    const startInputType = nodes.find((node) => node.data.name === 'startAgentflow')?.data.inputs?.startInputType as
+    const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+    const startInputType = nodes.find((node) => startNodeNames.includes(node.data.name))?.data.inputs?.startInputType as
         | 'chatInput'
         | 'formInput'
     if (!startInputType && !isRecursive) {
@@ -1627,7 +1628,8 @@ export const executeAgentFlow = async ({
     }
 
     // If the state is persistent, get the state from the previous execution
-    const startPersistState = nodes.find((node) => node.data.name === 'startAgentflow')?.data.inputs?.startPersistState
+    const startNode = nodes.find((node) => startNodeNames.includes(node.data.name))
+    const startPersistState = startNode?.data.inputs?.startPersistState
     if (startPersistState === true && previousExecution) {
         const previousExecutionData = (JSON.parse(previousExecution.executionData) as IAgentflowExecutedData[]) ?? []
 
@@ -1642,10 +1644,9 @@ export const executeAgentFlow = async ({
         }
 
         // Check if startState has been overridden from overrideConfig.startState and is enabled
-        const startAgentflowNode = nodes.find((node) => node.data.name === 'startAgentflow')
         const isStartStateEnabled =
-            nodeOverrides && startAgentflowNode
-                ? nodeOverrides[startAgentflowNode.data.label]?.find((param: any) => param.name === 'startState')?.enabled ?? false
+            nodeOverrides && startNode
+                ? nodeOverrides[startNode.data.label]?.find((param: any) => param.name === 'startState')?.enabled ?? false
                 : false
 
         if (isStartStateEnabled && overrideConfig?.startState) {
@@ -1671,7 +1672,7 @@ export const executeAgentFlow = async ({
     if (startInputType === 'formInput' && previousExecution) {
         const previousExecutionData = (JSON.parse(previousExecution.executionData) as IAgentflowExecutedData[]) ?? []
 
-        const previousStartAgent = previousExecutionData.find((execData) => execData.data.name === 'startAgentflow')
+        const previousStartAgent = previousExecutionData.find((execData) => startNodeNames.includes(execData.data.name as string))
 
         if (previousStartAgent) {
             const previousStartAgentOutput = previousStartAgent.data.output

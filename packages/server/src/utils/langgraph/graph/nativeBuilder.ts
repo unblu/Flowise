@@ -88,10 +88,11 @@ export class NativeLangGraphBuilder {
      * Find and validate the start node in the flow
      */
     private findStartNode(nodes: any[]): any {
-        const startNodes = nodes.filter((node) => node.data.name === 'startAgentflow')
+        const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+        const startNodes = nodes.filter((node) => startNodeNames.includes(node.data.name))
 
         if (startNodes.length === 0) {
-            throw new Error('Agentflow must have a Start node (startAgentflow)')
+            throw new Error('Agentflow must have a Start node (startAgentflow or unbluBotStartAgentflow)')
         }
         if (startNodes.length > 1) {
             throw new Error('Agentflow can only have one Start node')

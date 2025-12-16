@@ -258,11 +258,16 @@ class Start_Agentflow implements INode {
             }
         }
 
+        // Extract form data for LangGraph state persistence (for $form.xxx variable resolution)
+        const formDataForState = typeof input === 'object' && input?.form ? input.form : {}
+
         // Return LangGraph-compatible state update with additional fields for UI display
         return {
             messages,
             state: flowState,
             output: outputData,
+            // Form data for LangGraph state persistence (enables $form.xxx on resume)
+            __formData: formDataForState,
             // Additional fields for UI Execution display (backwards compatible)
             input: inputData
         }

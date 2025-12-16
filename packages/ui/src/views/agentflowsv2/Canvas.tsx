@@ -339,7 +339,8 @@ const AgentflowCanvas = () => {
             })
             const nodes = reactFlowInstance.getNodes()
 
-            if (nodeData.name === 'startAgentflow' && nodes.find((node) => node.data.name === 'startAgentflow')) {
+            const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+            if (startNodeNames.includes(nodeData.name) && nodes.find((node) => startNodeNames.includes(node.data.name))) {
                 enqueueSnackbar({
                     message: 'Only one start node is allowed',
                     options: {

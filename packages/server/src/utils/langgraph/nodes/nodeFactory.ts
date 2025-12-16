@@ -7,6 +7,10 @@ import { AgentStateType, NativeGraphBuildContext } from '../state/annotation'
 import logger from '../../../utils/logger'
 import { lgLog, lgTimer } from '../logging'
 import { LogContext } from '../logging/types'
+import { Variable } from '../../../database/entities/Variable'
+import { getGlobalVariable } from '../../index'
+import { convertChatHistoryToText } from 'flowise-components'
+import { getWorkspaceSearchOptions } from '../../../unblu/utils/ControllerServiceUtils'
 
 /**
  * Converts HTML to plain text/markdown using TurndownService
@@ -34,36 +38,81 @@ function convertHtmlToText(value: any): any {
 }
 
 /**
+ * Flow configuration for $flow.xxx variable resolution
+ */
+export interface FlowConfig {
+    chatflowId?: string
+    chatId?: string
+    sessionId?: string
+    apiMessageId?: string
+    state?: Record<string, any>
+    [key: string]: any
+}
+
+/**
  * Resolves variable references like {{ nodeId }} or {{ nodeId.output.path }} in a value
  *
  * Supported variable patterns:
  * - {{ nodeId }} - resolves to the node's output.content or output.http?.data
  * - {{ nodeId.output.path }} - resolves to a specific path in the node's output
+ * - {{ question }} - resolves to the user's question
+ * - {{ chat_history }} - resolves to the chat history
+ * - {{ file_attachment }} - resolves to uploaded file content
+ * - {{ runtime_messages_length }} - resolves to the number of messages
+ * - {{ loop_count }} - resolves to the current loop iteration count
+ * - {{ current_date_time }} - resolves to the current date/time in ISO format
+ * - {{ $flow.state.xxx }} - resolves to a flow state variable
+ * - {{ $flow.chatId }} - resolves to the chat ID
+ * - {{ $flow.sessionId }} - resolves to the session ID
+ * - {{ $flow.chatflowId }} - resolves to the chatflow ID
+ * - {{ $flow.overrideConfig.xxx }} - resolves to override config properties
+ * - {{ $vars.xxx }} - resolves to a global variable
+ * - {{ $form.xxx }} - resolves to a form input value
+ * - {{ $iteration }} - resolves to the current iteration value (in loops)
+ * - {{ $iteration.xxx }} - resolves to a specific path in the iteration value
  *
  * @param value - The value to resolve variables in (can be string, array, or object)
  * @param nodeOutputs - Map of nodeId to their outputs from previous executions
+ * @param flowConfig - Flow configuration (chatId, sessionId, chatflowId, state, etc.)
+ * @param question - The user's question
+ * @param globalVars - Global variables (from database)
+ * @param chatHistory - Chat history as text
+ * @param fileAttachment - Uploaded file content as text
+ * @param formData - Form input data
+ * @param runtimeMessagesLength - Number of messages in the conversation
+ * @param loopCount - Current loop iteration count
+ * @param iterationContext - Current iteration context (value and index) for loops
  * @param targetNodeId - The node ID where the variable is being resolved (for logging)
  * @param inputField - The input field name (for logging)
  * @param logCtx - Logging context
  * @returns The value with all variables resolved
  */
-function resolveVariables(
+export function resolveVariables(
     value: any,
     nodeOutputs: Record<string, any>,
+    flowConfig?: FlowConfig,
+    question?: string,
+    globalVars?: Record<string, any>,
+    chatHistory?: string,
+    fileAttachment?: string,
+    formData?: Record<string, any>,
+    runtimeMessagesLength?: number,
+    loopCount?: number,
+    iterationContext?: { value: any; index: number },
     targetNodeId?: string,
     inputField?: string,
     logCtx?: LogContext
 ): any {
     // Handle arrays recursively
     if (Array.isArray(value)) {
-        return value.map((item) => resolveVariables(item, nodeOutputs, targetNodeId, inputField, logCtx))
+        return value.map((item) => resolveVariables(item, nodeOutputs, flowConfig, question, globalVars, chatHistory, fileAttachment, formData, runtimeMessagesLength, loopCount, iterationContext, targetNodeId, inputField, logCtx))
     }
 
     // Handle objects recursively
     if (typeof value === 'object' && value !== null) {
         const result: Record<string, any> = {}
         for (const [key, val] of Object.entries(value)) {
-            result[key] = resolveVariables(val, nodeOutputs, targetNodeId, key, logCtx)
+            result[key] = resolveVariables(val, nodeOutputs, flowConfig, question, globalVars, chatHistory, fileAttachment, formData, runtimeMessagesLength, loopCount, iterationContext, targetNodeId, key, logCtx)
         }
         return result
     }
@@ -84,6 +133,259 @@ function resolveVariables(
         // Remove {{ }} and trim whitespace
         // Also handle escaped underscores from TurndownService (e.g., nodeId\_0 -> nodeId_0)
         const reference = match.replace(/[{}]/g, '').trim().replace(/\\_/g, '_')
+
+        // Handle question variable (no $ prefix, matches original)
+        if (reference === 'question' && question !== undefined) {
+            lgLog.vars.resolved(
+                targetNodeId || 'unknown',
+                match,
+                'question',
+                question,
+                inputField || 'unknown',
+                undefined,
+                logCtx
+            )
+            resolvedValue = replaceMatch(resolvedValue, match, question)
+            continue
+        }
+
+        // Handle $flow.state.xxx variables
+        if (reference.startsWith('$flow.state.') && flowConfig?.state) {
+            const statePath = reference.replace('$flow.state.', '')
+            const stateValue = get(flowConfig.state, statePath)
+            if (stateValue !== undefined) {
+                lgLog.vars.resolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    '$flow.state',
+                    stateValue,
+                    inputField || 'unknown',
+                    statePath,
+                    logCtx
+                )
+                const formattedValue = formatValue(stateValue)
+                resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
+                continue
+            } else {
+                lgLog.vars.unresolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    'state key not found',
+                    Object.keys(flowConfig.state || {}),
+                    logCtx
+                )
+            }
+        }
+
+        // Handle $flow.xxx variables (chatId, sessionId, chatflowId, apiMessageId, etc.)
+        if (reference.startsWith('$flow.') && !reference.startsWith('$flow.state.') && flowConfig) {
+            const flowPath = reference.replace('$flow.', '')
+            const flowValue = get(flowConfig, flowPath)
+            if (flowValue !== undefined) {
+                lgLog.vars.resolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    '$flow',
+                    flowValue,
+                    inputField || 'unknown',
+                    flowPath,
+                    logCtx
+                )
+                const formattedValue = formatValue(flowValue)
+                resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
+                continue
+            } else {
+                lgLog.vars.unresolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    '$flow property not found',
+                    Object.keys(flowConfig || {}),
+                    logCtx
+                )
+            }
+        }
+
+        // Handle $vars.xxx variables (global variables from database)
+        if (reference.startsWith('$vars.') && globalVars) {
+            const varPath = reference.replace('$vars.', '')
+            const varValue = get(globalVars, varPath)
+            if (varValue !== undefined) {
+                lgLog.vars.resolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    '$vars',
+                    varValue,
+                    inputField || 'unknown',
+                    varPath,
+                    logCtx
+                )
+                const formattedValue = formatValue(varValue)
+                resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
+                continue
+            } else {
+                lgLog.vars.unresolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    'global variable not found',
+                    Object.keys(globalVars || {}),
+                    logCtx
+                )
+            }
+        }
+
+        // Handle chat_history variable (no $ prefix, matches original)
+        if (reference === 'chat_history' && chatHistory !== undefined) {
+            lgLog.vars.resolved(
+                targetNodeId || 'unknown',
+                match,
+                'chat_history',
+                chatHistory.substring(0, 100) + (chatHistory.length > 100 ? '...' : ''),
+                inputField || 'unknown',
+                undefined,
+                logCtx
+            )
+            resolvedValue = replaceMatch(resolvedValue, match, chatHistory)
+            continue
+        }
+
+        // Handle file_attachment variable (no $ prefix, matches original)
+        if (reference === 'file_attachment' && fileAttachment !== undefined) {
+            lgLog.vars.resolved(
+                targetNodeId || 'unknown',
+                match,
+                'file_attachment',
+                fileAttachment.substring(0, 100) + (fileAttachment.length > 100 ? '...' : ''),
+                inputField || 'unknown',
+                undefined,
+                logCtx
+            )
+            resolvedValue = replaceMatch(resolvedValue, match, fileAttachment)
+            continue
+        }
+
+        // Handle $form.xxx variables (form input data)
+        if (reference.startsWith('$form.') && formData) {
+            const formPath = reference.replace('$form.', '')
+            const formValue = get(formData, formPath)
+            if (formValue !== undefined) {
+                lgLog.vars.resolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    '$form',
+                    formValue,
+                    inputField || 'unknown',
+                    formPath,
+                    logCtx
+                )
+                const formattedValue = formatValue(formValue)
+                resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
+                continue
+            } else {
+                lgLog.vars.unresolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    'form field not found',
+                    Object.keys(formData || {}),
+                    logCtx
+                )
+            }
+        }
+
+        // Handle runtime_messages_length variable
+        if (reference === 'runtime_messages_length' && runtimeMessagesLength !== undefined) {
+            lgLog.vars.resolved(
+                targetNodeId || 'unknown',
+                match,
+                'runtime_messages_length',
+                runtimeMessagesLength,
+                inputField || 'unknown',
+                undefined,
+                logCtx
+            )
+            resolvedValue = replaceMatch(resolvedValue, match, String(runtimeMessagesLength))
+            continue
+        }
+
+        // Handle loop_count variable
+        if (reference === 'loop_count' && loopCount !== undefined) {
+            lgLog.vars.resolved(
+                targetNodeId || 'unknown',
+                match,
+                'loop_count',
+                loopCount,
+                inputField || 'unknown',
+                undefined,
+                logCtx
+            )
+            resolvedValue = replaceMatch(resolvedValue, match, String(loopCount))
+            continue
+        }
+
+        // Handle current_date_time variable
+        if (reference === 'current_date_time') {
+            const currentDateTime = new Date().toISOString()
+            lgLog.vars.resolved(
+                targetNodeId || 'unknown',
+                match,
+                'current_date_time',
+                currentDateTime,
+                inputField || 'unknown',
+                undefined,
+                logCtx
+            )
+            resolvedValue = replaceMatch(resolvedValue, match, currentDateTime)
+            continue
+        }
+
+        // Handle $iteration and $iteration.xxx variables (for loops)
+        if (reference.startsWith('$iteration') && iterationContext && iterationContext.value !== undefined) {
+            if (reference === '$iteration') {
+                // If it's exactly $iteration, stringify the entire value
+                const formattedValue = formatValue(iterationContext.value)
+                lgLog.vars.resolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    '$iteration',
+                    iterationContext.value,
+                    inputField || 'unknown',
+                    undefined,
+                    logCtx
+                )
+                resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
+                continue
+            } else if (typeof iterationContext.value === 'string') {
+                // If iteration value is a string, use it directly
+                lgLog.vars.resolved(
+                    targetNodeId || 'unknown',
+                    match,
+                    '$iteration',
+                    iterationContext.value,
+                    inputField || 'unknown',
+                    reference,
+                    logCtx
+                )
+                resolvedValue = replaceMatch(resolvedValue, match, iterationContext.value)
+                continue
+            } else if (typeof iterationContext.value === 'object') {
+                // If iteration value is an object, get the path
+                const iterationPath = reference.replace('$iteration.', '')
+                const iterationValue = get(iterationContext.value, iterationPath)
+                if (iterationValue !== undefined) {
+                    const formattedValue = formatValue(iterationValue)
+                    lgLog.vars.resolved(
+                        targetNodeId || 'unknown',
+                        match,
+                        '$iteration',
+                        iterationValue,
+                        inputField || 'unknown',
+                        iterationPath,
+                        logCtx
+                    )
+                    resolvedValue = replaceMatch(resolvedValue, match, formattedValue)
+                    continue
+                }
+            }
+        }
 
         // Check if it's a node output reference like `nodeId.output.path`
         const outputMatch = reference.match(/^(.*?)\.output\.(.+)$/)
@@ -237,22 +539,91 @@ export async function createNodeFunction(
                 lgLog.vars.resolveStart(nodeId, Object.keys(node.data.inputs || {}), variableCount, logCtx)
             }
 
+            // Get runtime options from config.configurable (NOT from state, as state is persisted)
+            const runtimeOptions = (config?.configurable as any)?.__runtimeOptions || {}
+
             const nodeData = { ...node.data }
             // Convert HTML markup to plain text in all inputs
             if (nodeData.inputs) {
                 nodeData.inputs = convertHtmlToText(nodeData.inputs)
             }
 
-            // Resolve variables like {{ nodeId }} in inputs using outputs from previous nodes
+            // Resolve variables like {{ nodeId }}, {{ $flow.xxx }}, {{ $question }}, {{ $vars.xxx }} in inputs
             if (nodeData.inputs) {
-                nodeData.inputs = resolveVariables(nodeData.inputs, nodeOutputs, nodeId, 'inputs', logCtx)
+                const userQuestion = (state as any).__userInput || ''
+
+                // Build flowConfig with all $flow.xxx properties
+                const flowConfig: FlowConfig = {
+                    chatflowid: context.chatflowId, // Legacy property (lowercase 'i')
+                    chatflowId: context.chatflowId,
+                    chatId: runtimeOptions.chatId,
+                    sessionId: runtimeOptions.sessionId,
+                    apiMessageId: runtimeOptions.apiMessageId,
+                    overrideConfig: context.overrideConfig,
+                    state: state.state || {}
+                }
+
+                // Load global variables from database
+                let globalVars: Record<string, any> = {}
+                try {
+                    const workspaceId = runtimeOptions.workspaceId
+                    if (workspaceId && context.appDataSource) {
+                        const availableVariables = await context.appDataSource
+                            .getRepository(Variable)
+                            .findBy(getWorkspaceSearchOptions(workspaceId))
+                        globalVars = await getGlobalVariable(context.overrideConfig, availableVariables, [])
+                    }
+                } catch (error) {
+                    // Log but don't fail if variables can't be loaded
+                    logger.debug(`Failed to load global variables: ${error}`)
+                }
+
+                // Convert chat history to text
+                const chatHistoryMessages = runtimeOptions.pastChatHistory || state.chatHistory || []
+                const chatHistoryText = convertChatHistoryToText(chatHistoryMessages)
+
+                // Extract file attachment content from uploads
+                let fileAttachmentContent = ''
+                const uploads = runtimeOptions.uploads || []
+                for (const upload of uploads) {
+                    if (upload.type === 'file:full' && upload.data) {
+                        fileAttachmentContent += `<doc name='${upload.name}'>${upload.data}</doc>\n\n`
+                    }
+                }
+
+                // Get form data from runtime options or state
+                const formData = runtimeOptions.form || (state as any).__formData || {}
+
+                // Get runtime messages length
+                const runtimeMessagesLength = state.messages?.length || 0
+
+                // Get loop count for the current node (from __loopCounters in state)
+                const loopCounters = (state as any).__loopCounters || {}
+                const currentLoopCount = loopCounters[nodeId] || 0
+
+                // Get iteration context for loop iterations (from __iterationContext in state)
+                const iterationContext = (state as any).__iterationContext || undefined
+
+                nodeData.inputs = resolveVariables(
+                    nodeData.inputs,
+                    nodeOutputs,
+                    flowConfig,
+                    userQuestion,
+                    globalVars,
+                    chatHistoryText,
+                    fileAttachmentContent || undefined,
+                    formData,
+                    runtimeMessagesLength,
+                    currentLoopCount,
+                    iterationContext,
+                    nodeId,
+                    'inputs',
+                    logCtx
+                )
             }
 
             // Build input from state
             const input = buildNodeInput(state, node)
-
-            // Get runtime options from config.configurable (NOT from state, as state is persisted)
-            const runtimeOptions = (config?.configurable as any)?.__runtimeOptions || {}
 
             // Execute the node with full options
             const result = await nodeInstance.run(nodeData, input, {
@@ -318,7 +689,7 @@ export function buildNodeInput(state: AgentStateType, node: IReactFlowNode): any
     const nodeName = node.data.name
 
     // For Start node, we need the initial user input
-    if (nodeName === 'startAgentflow') {
+    if (nodeName === 'startAgentflow' || nodeName === 'unbluBotStartAgentflow') {
         return (state as any).__userInput || ''
     }
 
