@@ -38,6 +38,7 @@ export default defineConfig(async ({ mode }) => {
             }
         },
         root: resolve(__dirname),
+        base: './',
         build: {
             outDir: './build'
         },

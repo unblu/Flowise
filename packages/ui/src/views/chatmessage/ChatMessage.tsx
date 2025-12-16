@@ -1682,7 +1682,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
             const abortController = new AbortController()
             setTtsStreamingState((prev) => ({ ...prev, abortController }))
 
-            const response = await fetch('/api/v1/text-to-speech/generate', {
+            const response = await fetch(`${getBaseURL()}/api/v1/text-to-speech/generate`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
