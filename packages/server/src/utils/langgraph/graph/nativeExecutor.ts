@@ -15,8 +15,11 @@ import {
     getCachedGraph,
     cacheGraph,
     hasGraphCached,
-    clearGraphCache
+    clearGraphCache,
+    getCachedSubgraphMetadata,
+    cacheSubgraphMetadata
 } from '../execution/graphCache'
+import { SubgraphMetadata } from '../execution/types'
 import { NodeStatusStreamer, buildNodeMetadataMap } from '../streaming/nodeStatusStreamer'
 import { checkForInterrupt, handleInterrupt, handleSuccess } from '../execution/interruptHandler'
 import { getCheckpointer } from '../checkpointer'
@@ -63,9 +66,9 @@ export class NativeLangGraphExecutor {
         const flowTimer = lgTimer.start('flow')
 
         try {
-            // Get or build and compile the graph
+            // Get or build and compile the graph (includes subgraph metadata)
             const graphTimer = lgTimer.start('graph_compile')
-            const compiledGraph = await this.getOrBuildCompiledGraph(context)
+            const { compiledGraph, subgraphMetadata } = await this.getOrBuildCompiledGraph(context)
             lgLog.perf.graphCompilation(chatflowId, graphTimer.stop(), hasGraphCached(chatflowId), logCtx)
 
             // Build node metadata map for UI streaming
@@ -76,8 +79,10 @@ export class NativeLangGraphExecutor {
                 configurable: { thread_id: actualThreadId }
             }
 
-            // Create streamer if SSE is available
-            const streamer = sseStreamer ? new NodeStatusStreamer(sseStreamer, actualChatId, nodeMetadataMap) : undefined
+            // Create streamer if SSE is available, passing subgraph metadata for proper subgraph node handling
+            const streamer = sseStreamer
+                ? new NodeStatusStreamer(sseStreamer, actualChatId, nodeMetadataMap, subgraphMetadata)
+                : undefined
 
             // Build runtime options to pass to nodes
             const runtimeOptions = {
@@ -433,20 +438,34 @@ export class NativeLangGraphExecutor {
 
     /**
      * Get or build and compile the graph
+     *
+     * @returns Object with compiledGraph and subgraphMetadata
      */
-    private async getOrBuildCompiledGraph(context: NativeGraphBuildContext): Promise<any> {
+    private async getOrBuildCompiledGraph(
+        context: NativeGraphBuildContext
+    ): Promise<{ compiledGraph: any; subgraphMetadata: SubgraphMetadata[] }> {
         const cacheKey = context.chatflowId
 
         if (hasGraphCached(cacheKey)) {
-            return getCachedGraph(cacheKey)!
+            return {
+                compiledGraph: getCachedGraph(cacheKey)!,
+                subgraphMetadata: getCachedSubgraphMetadata(cacheKey) || []
+            }
         }
 
         try {
-            const graph = await this.graphBuilder.buildGraph(context)
+            const buildResult = await this.graphBuilder.buildGraph(context)
             const checkpointer = await getCheckpointer(cacheKey)
-            const compiledGraph = graph.compile({ checkpointer })
+            const compiledGraph = buildResult.compiledGraph.compile({ checkpointer })
+
+            // Cache both the compiled graph and subgraph metadata
             cacheGraph(cacheKey, compiledGraph)
-            return compiledGraph
+            cacheSubgraphMetadata(cacheKey, buildResult.subgraphMetadata)
+
+            return {
+                compiledGraph,
+                subgraphMetadata: buildResult.subgraphMetadata
+            }
         } catch (error: any) {
             logger.error(`[LangGraph] Error building/compiling graph: ${error.message}`)
             throw error

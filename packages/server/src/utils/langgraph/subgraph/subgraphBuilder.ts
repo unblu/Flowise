@@ -1,16 +1,28 @@
 import { IReactFlowNode } from '../../../Interface'
 import { NativeGraphBuildContext } from '../state/annotation'
 import { FlowDataFilter } from '../FlowDataFilter'
+import { SubgraphMetadata } from '../execution/types'
+import { buildNodeMetadataMap } from '../streaming/nodeStatusStreamer'
 import logger from '../../../utils/logger'
 
 // Forward declaration - will be set by the builder to avoid circular dependency
-let buildGraphFunction: (context: NativeGraphBuildContext) => Promise<any>
+let buildGraphFunction: (context: NativeGraphBuildContext) => Promise<SubgraphBuildResult>
+
+/**
+ * Result of building a subgraph
+ */
+export interface SubgraphBuildResult {
+    /** The compiled subgraph */
+    compiledGraph: any
+    /** Metadata for all subgraphs (including nested ones) */
+    subgraphMetadata: SubgraphMetadata[]
+}
 
 /**
  * Sets the buildGraph function reference to avoid circular dependency
  * This must be called by the NativeLangGraphBuilder during initialization
  */
-export function setGraphBuilder(builder: (context: NativeGraphBuildContext) => Promise<any>): void {
+export function setGraphBuilder(builder: (context: NativeGraphBuildContext) => Promise<SubgraphBuildResult>): void {
     buildGraphFunction = builder
 }
 
@@ -22,7 +34,7 @@ export function setGraphBuilder(builder: (context: NativeGraphBuildContext) => P
  * 2. Checks for circular dependencies
  * 3. Filters UI-only and unreachable nodes
  * 4. Recursively builds the subgraph
- * 5. Returns a COMPILED subgraph that LangGraph can embed natively
+ * 5. Returns a COMPILED subgraph with metadata that LangGraph can embed natively
  *
  * IMPORTANT: We return the compiled subgraph directly (not a wrapper function)
  * so that LangGraph can properly handle checkpointing and interrupts.
@@ -31,12 +43,12 @@ export function setGraphBuilder(builder: (context: NativeGraphBuildContext) => P
  *
  * @param node - The ExecuteFlow node definition
  * @param context - The graph build context
- * @returns A compiled StateGraph that can be passed directly to addNode()
+ * @returns SubgraphBuildResult with compiled graph and metadata
  */
 export async function buildSubgraphForExecuteFlow(
     node: IReactFlowNode,
     context: NativeGraphBuildContext
-): Promise<any> {
+): Promise<SubgraphBuildResult> {
     const selectedFlowId = node.data.inputs?.executeFlowSelectedFlow as string
 
     if (!selectedFlowId) {
@@ -84,21 +96,37 @@ export async function buildSubgraphForExecuteFlow(
         throw new Error('Graph builder not initialized. Call setGraphBuilder() first.')
     }
 
-    const subgraph = await buildGraphFunction({
+    const subgraphResult = await buildGraphFunction({
         ...context,
         flowData: filterResult.flowData,
         chatflowId: selectedFlowId,
         parentFlowStack: currentStack
     })
 
+    // Build node metadata map for this subgraph
+    const nodeMetadataMap = buildNodeMetadataMap(
+        filterResult.flowData.nodes,
+        filterResult.flowData.edges
+    )
+
+    // Create metadata for this subgraph
+    const thisSubgraphMetadata: SubgraphMetadata = {
+        executeFlowNodeId: node.id,
+        subgraphFlowId: selectedFlowId,
+        subgraphFlowName: selectedFlow.name,
+        nodeMetadataMap
+    }
+
     // Compile the subgraph WITHOUT a checkpointer
     // The parent graph's checkpointer will automatically propagate to this subgraph
     // This allows LangGraph to properly handle interrupts and state persistence
-    const compiledSubgraph = subgraph.compile()
+    const compiledSubgraph = subgraphResult.compiledGraph.compile()
 
     logger.info(`[LangGraph] Subgraph for ExecuteFlow node ${node.id} built and compiled successfully`)
 
-    // Return the compiled subgraph directly
-    // LangGraph will embed this as a native subgraph with proper checkpoint handling
-    return compiledSubgraph
+    // Return the compiled subgraph with metadata (including nested subgraph metadata)
+    return {
+        compiledGraph: compiledSubgraph,
+        subgraphMetadata: [thisSubgraphMetadata, ...subgraphResult.subgraphMetadata]
+    }
 }

@@ -19,6 +19,15 @@ import { WorkspaceErrorMessage, WorkspaceService } from '../services/workspace.s
 export class WorkspaceController {
     public async create(req: Request, res: Response, next: NextFunction) {
         try {
+            // Disable workspace creation for Unblu JWT auth
+            // Workspaces are auto-provisioned from the JWT's unbluAccountId
+            if (req.user?.isUnbluAuth) {
+                throw new InternalFlowiseError(
+                    StatusCodes.FORBIDDEN,
+                    'Workspace creation is disabled for Unblu JWT authentication. Workspaces are automatically provisioned from your account.'
+                )
+            }
+
             const workspaceUserService = new WorkspaceUserService()
             const newWorkspace = await workspaceUserService.createWorkspace(req.body)
             return res.status(StatusCodes.CREATED).json(newWorkspace)

@@ -17,8 +17,42 @@ export function checkForInterrupt(graphState: any): { isInterrupted: boolean; in
 
 /**
  * Build the humanInputAction structure for the UI
+ *
+ * If the interrupt payload contains quickReplies, they are shown as buttons.
+ * Otherwise, the default Proceed/Reject buttons are shown.
  */
 export function buildHumanInputAction(interruptPayload: any, threadId: string): HumanInputAction {
+    const quickReplies = interruptPayload?.quickReplies as Array<{ text: string }> | undefined
+
+    // If quickReplies are provided, show them as buttons instead of Proceed/Reject
+    if (quickReplies && quickReplies.length > 0) {
+        const mapping: Record<string, string> = {}
+        const elements: Array<{ type: string; label: string }> = []
+
+        quickReplies.forEach((qr, index) => {
+            const key = `quickReply_${index}`
+            mapping[key] = qr.text
+            elements.push({
+                type: 'agentflowv2-quickreply-button',
+                label: qr.text
+            })
+        })
+
+        return {
+            id: uuidv4(),
+            mapping,
+            elements,
+            data: {
+                nodeId: interruptPayload?.nodeId,
+                nodeLabel: 'Quick Reply',
+                description: interruptPayload?.description,
+                enableFeedback: interruptPayload?.enableFeedback ?? false,
+                threadId
+            }
+        }
+    }
+
+    // Default: Proceed/Reject buttons
     return {
         id: uuidv4(),
         mapping: {
