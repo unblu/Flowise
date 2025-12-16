@@ -127,5 +127,10 @@ export const AGENTFLOW_ICONS = [
         name: 'unbluTextMessageAgentflow',
         icon: IconMessage,
         color: '#00A6B4'
+    },
+    {
+        name: 'unbluBotStartAgentflow',
+        icon: IconRobot,
+        color: '#00A3E0'
     }
 ]

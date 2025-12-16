@@ -1301,7 +1301,8 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
             setIsConfigLoading(false)
             if (getChatflowConfig.data?.flowData) {
                 let nodes = JSON.parse(getChatflowConfig.data?.flowData).nodes ?? []
-                const startNode = nodes.find((node) => node.data.name === 'startAgentflow')
+                const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+                const startNode = nodes.find((node) => startNodeNames.includes(node.data.name))
                 if (startNode) {
                     const startInputType = startNode.data.inputs?.startInputType
                     setStartInputType(startInputType)

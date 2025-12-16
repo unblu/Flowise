@@ -27,6 +27,7 @@ import { agentflowServiceTest } from './services/agentflow.service.test'
 import { agentflowHumanInputTest } from './services/agentflow-human-input.service.test'
 import { documentStoreServiceTest } from './services/documentstore.service.test'
 import { variablesServiceTest } from './services/variables.service.test'
+import { unbluBotStartServiceTest } from './services/unblu-bot-start.service.test'
 import { utilsTest } from './utils/utils.test'
 import { flowDataFilterTest } from './utils/FlowDataFilter.test'
 import { conditionalRoutingTest } from './utils/langgraph/conditionalRouting.test'
@@ -157,6 +158,7 @@ describe('Services Test', () => {
     documentStoreServiceTest()
     variablesServiceTest()
     unbluUserProvisioningServiceTest()
+    unbluBotStartServiceTest()
 })
 
 describe('Utils Test', () => {

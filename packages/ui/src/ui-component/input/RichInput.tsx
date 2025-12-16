@@ -107,7 +107,8 @@ export const RichInput = ({ inputParam, value, nodes, edges, nodeId, onChange, d
             const nodesForVariable = inputParam?.acceptVariable ? getAvailableNodesForVariable(nodes, edges, nodeId, inputParam.id) : []
             setAvailableNodesForVariable(nodesForVariable)
 
-            const startAgentflowNode = nodes.find((node) => node.data.name === 'startAgentflow')
+            const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+            const startAgentflowNode = nodes.find((node) => startNodeNames.includes(node.data.name))
             const state = startAgentflowNode?.data?.inputs?.startState
             setAvailableState(state)
 
