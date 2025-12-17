@@ -134,8 +134,158 @@ export function nodeStatusStreamerTest() {
                     streamNextAgentEvent: vi.fn(),
                     streamNextAgentFlowEvent: vi.fn(),
                     streamError: vi.fn(),
-                    streamMetadataEvent: vi.fn()
+                    streamMetadataEvent: vi.fn(),
+                    streamAgentFlowEvent: vi.fn()
                 } as unknown as IServerSideEventStreamer
+            })
+
+            // -----------------------------------------------------------------
+            // Bug 2 Fix: executedData collection without SSE
+            // -----------------------------------------------------------------
+            describe('executedData collection without SSE (Bug 2 fix)', () => {
+                it('should collect executedData even when sseStreamer is undefined', () => {
+                    const nodeMetadataMap = {
+                        startAgentflow_0: {
+                            name: 'startAgentflow',
+                            label: 'Start',
+                            previousNodeIds: []
+                        },
+                        unbluTextMessageAgentflow_0: {
+                            name: 'unbluTextMessageAgentflow',
+                            label: 'Unblu Text Message',
+                            previousNodeIds: ['startAgentflow_0']
+                        }
+                    }
+
+                    // Create streamer WITHOUT sseStreamer (undefined)
+                    nodeStatusStreamer = new NodeStatusStreamer(undefined, 'test-chat-id', nodeMetadataMap)
+
+                    // Stream node status
+                    nodeStatusStreamer.streamNodeStatus('startAgentflow_0', 'FINISHED', { output: {}, state: {} })
+                    nodeStatusStreamer.streamNodeStatus('unbluTextMessageAgentflow_0', 'FINISHED', {
+                        output: {
+                            content: 'Hello from Unblu',
+                            nodeResult: {
+                                $_type: 'TextPostMessageData',
+                                type: 'TEXT',
+                                text: 'Hello from Unblu',
+                                textType: 'SIMPLE_TEXT'
+                            }
+                        },
+                        state: {}
+                    })
+
+                    // executedData should still be collected
+                    const executedData = nodeStatusStreamer.getExecutedData()
+                    expect(executedData.length).toBe(2)
+                    expect(executedData[0].nodeId).toBe('startAgentflow_0')
+                    expect(executedData[1].nodeId).toBe('unbluTextMessageAgentflow_0')
+                    expect(executedData[1].data.output.content).toBe('Hello from Unblu')
+                })
+
+                it('should not throw when calling SSE methods without sseStreamer', () => {
+                    const nodeMetadataMap = {
+                        testNode_0: {
+                            name: 'testNode',
+                            label: 'Test',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    // Create streamer WITHOUT sseStreamer
+                    nodeStatusStreamer = new NodeStatusStreamer(undefined, 'test-chat-id', nodeMetadataMap)
+
+                    // These should NOT throw even without sseStreamer
+                    expect(() => nodeStatusStreamer.streamStart()).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamToken('test token')).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamCustomEvent('test', { data: 'test' })).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamFlowEvent('FINISHED')).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamAction({ type: 'test' })).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamEnd()).not.toThrow()
+                })
+
+                it('should collect executedData for Unblu nodes in sync API call scenario', () => {
+                    // This simulates Bug 2: Unblu text message executed data missing
+                    // when calling the API without SSE streaming
+                    const nodeMetadataMap = {
+                        unbluBotStartAgentflow_0: {
+                            name: 'unbluBotStartAgentflow',
+                            label: 'Unblu Bot Start',
+                            previousNodeIds: []
+                        },
+                        unbluTextMessageAgentflow_0: {
+                            name: 'unbluTextMessageAgentflow',
+                            label: 'Unblu Text Message',
+                            previousNodeIds: ['unbluBotStartAgentflow_0']
+                        },
+                        finishAgentflow_0: {
+                            name: 'finishAgentflow',
+                            label: 'Finish',
+                            previousNodeIds: ['unbluTextMessageAgentflow_0']
+                        }
+                    }
+
+                    // No sseStreamer - simulates sync API call
+                    nodeStatusStreamer = new NodeStatusStreamer(undefined, 'test-chat-id', nodeMetadataMap)
+
+                    // Stream all nodes
+                    nodeStatusStreamer.streamNodeStatus('unbluBotStartAgentflow_0', 'FINISHED', {
+                        output: { question: 'Hello' },
+                        state: {}
+                    })
+                    nodeStatusStreamer.streamNodeStatus('unbluTextMessageAgentflow_0', 'FINISHED', {
+                        output: {
+                            content: 'Welcome to support!',
+                            nodeResult: {
+                                $_type: 'TextPostMessageData',
+                                type: 'TEXT',
+                                text: 'Welcome to support!',
+                                textType: 'SIMPLE_TEXT'
+                            }
+                        },
+                        state: {}
+                    })
+                    nodeStatusStreamer.streamNodeStatus('finishAgentflow_0', 'FINISHED', {
+                        output: { content: 'Done' },
+                        state: {}
+                    })
+
+                    // All executedData should be collected
+                    const executedData = nodeStatusStreamer.getExecutedData()
+                    expect(executedData.length).toBe(3)
+
+                    // Verify Unblu text message data is present (Bug 2 fix verification)
+                    const unbluTextMessage = executedData.find(d => d.nodeId === 'unbluTextMessageAgentflow_0')
+                    expect(unbluTextMessage).toBeDefined()
+                    expect(unbluTextMessage?.data.output.content).toBe('Welcome to support!')
+                    expect(unbluTextMessage?.data.output.nodeResult.$_type).toBe('TextPostMessageData')
+                })
+
+                it('should work with both SSE and non-SSE scenarios using same API', () => {
+                    const nodeMetadataMap = {
+                        testNode_0: {
+                            name: 'testNode',
+                            label: 'Test',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    // With SSE
+                    const streamerWithSSE = new NodeStatusStreamer(mockStreamer, 'chat-1', nodeMetadataMap)
+                    streamerWithSSE.streamNodeStatus('testNode_0', 'FINISHED', { output: { data: 'with-sse' }, state: {} })
+
+                    // Without SSE
+                    const streamerWithoutSSE = new NodeStatusStreamer(undefined, 'chat-2', nodeMetadataMap)
+                    streamerWithoutSSE.streamNodeStatus('testNode_0', 'FINISHED', { output: { data: 'without-sse' }, state: {} })
+
+                    // Both should have executedData
+                    expect(streamerWithSSE.getExecutedData().length).toBe(1)
+                    expect(streamerWithoutSSE.getExecutedData().length).toBe(1)
+
+                    // SSE streamer should have been called
+                    expect(mockStreamer.streamNextAgentFlowEvent).toHaveBeenCalled()
+                    expect(mockStreamer.streamAgentFlowExecutedDataEvent).toHaveBeenCalled()
+                })
             })
 
             it('should use node type from metadata when available', () => {

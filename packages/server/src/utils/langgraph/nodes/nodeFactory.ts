@@ -579,8 +579,10 @@ export async function createNodeFunction(
                 }
 
                 // Convert chat history to text
+                // IMPORTANT: Ensure chatHistoryText is ALWAYS a string (even empty '')
+                // This is critical for isEmpty checks in Condition nodes to work correctly
                 const chatHistoryMessages = runtimeOptions.pastChatHistory || state.chatHistory || []
-                const chatHistoryText = convertChatHistoryToText(chatHistoryMessages)
+                const chatHistoryText = convertChatHistoryToText(chatHistoryMessages) ?? ''
 
                 // Extract file attachment content from uploads
                 let fileAttachmentContent = ''

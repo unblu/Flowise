@@ -578,6 +578,18 @@ export function nodeFactoryTest() {
                     expect(result).toBe('History: User: Hello\nAI: Hi there!')
                 })
 
+                it('should resolve chat_history to empty string when chat history is empty (first message)', () => {
+                    const value = '{{ chat_history }}'
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const chatHistory = '' // Empty string for first message
+
+                    const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, chatHistory, undefined, undefined, undefined, undefined, undefined)
+
+                    // Should resolve to empty string, which allows isEmpty condition to work
+                    expect(result).toBe('')
+                })
+
                 it('should NOT resolve chat_history when undefined', () => {
                     const value = '{{ chat_history }}'
                     const nodeOutputs = {}
@@ -921,6 +933,676 @@ export function nodeFactoryTest() {
                     const result = resolveVariables(value, nodeOutputs, flowConfig, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined)
 
                     expect(result).toEqual(['first', 'second'])
+                })
+            })
+
+            describe('Workflow simulation: Condition node with chat_history isEmpty check', () => {
+                /**
+                 * This test simulates the LangGraph workflow:
+                 * Start Node → Condition Node (checking if chat_history isEmpty)
+                 *
+                 * Bug: On first message, isEmpty(chat_history) should return true,
+                 * but it returns false.
+                 */
+
+                it('should resolve chat_history in Condition node conditions array (first message - empty)', () => {
+                    // Simulate Condition node's inputs.conditions structure
+                    // This is how the UI sends the condition configuration
+                    const conditionInputs = {
+                        conditions: [
+                            {
+                                type: 'string',
+                                value1: '{{ chat_history }}',
+                                operation: 'isEmpty',
+                                value2: ''
+                            }
+                        ]
+                    }
+
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const chatHistory = '' // Empty string for first message (no past chat history)
+
+                    // Resolve variables in the conditions
+                    const resolvedInputs = resolveVariables(
+                        conditionInputs,
+                        nodeOutputs,
+                        flowConfig,
+                        undefined,
+                        undefined,
+                        chatHistory,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined
+                    )
+
+                    // After resolution, value1 should be empty string
+                    expect(resolvedInputs.conditions[0].value1).toBe('')
+
+                    // Simulate Condition node's isEmpty check
+                    const value1 = resolvedInputs.conditions[0].value1
+                    const isEmpty = [undefined, null, ''].includes(value1 as string)
+                    expect(isEmpty).toBe(true)
+                })
+
+                it('should resolve chat_history in Condition node conditions array (with history)', () => {
+                    const conditionInputs = {
+                        conditions: [
+                            {
+                                type: 'string',
+                                value1: '{{ chat_history }}',
+                                operation: 'isEmpty',
+                                value2: ''
+                            }
+                        ]
+                    }
+
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const chatHistory = 'Human: Hello\nAssistant: Hi there!' // Has chat history
+
+                    const resolvedInputs = resolveVariables(
+                        conditionInputs,
+                        nodeOutputs,
+                        flowConfig,
+                        undefined,
+                        undefined,
+                        chatHistory,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined
+                    )
+
+                    // After resolution, value1 should contain the chat history
+                    expect(resolvedInputs.conditions[0].value1).toBe('Human: Hello\nAssistant: Hi there!')
+
+                    // isEmpty should return false when there's history
+                    const value1 = resolvedInputs.conditions[0].value1
+                    const isEmpty = [undefined, null, ''].includes(value1 as string)
+                    expect(isEmpty).toBe(false)
+                })
+
+                it('should NOT resolve chat_history when chatHistory parameter is undefined', () => {
+                    const conditionInputs = {
+                        conditions: [
+                            {
+                                type: 'string',
+                                value1: '{{ chat_history }}',
+                                operation: 'isEmpty',
+                                value2: ''
+                            }
+                        ]
+                    }
+
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    // chatHistory is undefined - this simulates missing runtime data
+
+                    const resolvedInputs = resolveVariables(
+                        conditionInputs,
+                        nodeOutputs,
+                        flowConfig,
+                        undefined,
+                        undefined,
+                        undefined, // chatHistory is undefined!
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined
+                    )
+
+                    // Variable should NOT be resolved - stays as {{ chat_history }}
+                    expect(resolvedInputs.conditions[0].value1).toBe('{{ chat_history }}')
+
+                    // isEmpty would return FALSE for unresolved variable!
+                    // This is the bug scenario
+                    const value1 = resolvedInputs.conditions[0].value1
+                    const isEmpty = [undefined, null, ''].includes(value1 as string)
+                    expect(isEmpty).toBe(false) // BUG: isEmpty returns false for "{{ chat_history }}"
+                })
+
+                it('should resolve multiple variables in Condition node', () => {
+                    const conditionInputs = {
+                        conditions: [
+                            {
+                                type: 'string',
+                                value1: '{{ chat_history }}',
+                                operation: 'isEmpty',
+                                value2: ''
+                            },
+                            {
+                                type: 'string',
+                                value1: '{{ question }}',
+                                operation: 'contains',
+                                value2: 'help'
+                            }
+                        ]
+                    }
+
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const chatHistory = ''
+                    const question = 'Can you help me?'
+
+                    const resolvedInputs = resolveVariables(
+                        conditionInputs,
+                        nodeOutputs,
+                        flowConfig,
+                        question,
+                        undefined,
+                        chatHistory,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined
+                    )
+
+                    expect(resolvedInputs.conditions[0].value1).toBe('')
+                    expect(resolvedInputs.conditions[1].value1).toBe('Can you help me?')
+                })
+
+                it('should handle conditions as JSON string (how UI might store it)', () => {
+                    // UI might store conditions as JSON string
+                    const conditionInputs = {
+                        conditions: JSON.stringify([
+                            {
+                                type: 'string',
+                                value1: '{{ chat_history }}',
+                                operation: 'isEmpty',
+                                value2: ''
+                            }
+                        ])
+                    }
+
+                    const nodeOutputs = {}
+                    const flowConfig = { state: {} }
+                    const chatHistory = '' // Empty for first message
+
+                    const resolvedInputs = resolveVariables(
+                        conditionInputs,
+                        nodeOutputs,
+                        flowConfig,
+                        undefined,
+                        undefined,
+                        chatHistory,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined
+                    )
+
+                    // The JSON string should have the variable resolved within it
+                    const parsedConditions = JSON.parse(resolvedInputs.conditions)
+                    expect(parsedConditions[0].value1).toBe('')
+
+                    // Verify isEmpty works on the resolved value
+                    const value1 = parsedConditions[0].value1
+                    const isEmpty = [undefined, null, ''].includes(value1 as string)
+                    expect(isEmpty).toBe(true)
+                })
+
+                it('should simulate full nodeFactory flow with LangGraph state defaults', () => {
+                    // Simulate exactly what happens in nodeFactory.ts lines 581-583:
+                    // const chatHistoryMessages = runtimeOptions.pastChatHistory || state.chatHistory || []
+                    // const chatHistoryText = convertChatHistoryToText(chatHistoryMessages)
+
+                    // Simulate state.chatHistory default from LangGraph Annotation (empty array)
+                    const stateChatHistory: any[] = [] // Default from Annotation
+
+                    // Simulate runtimeOptions.pastChatHistory (undefined when not passed)
+                    const runtimeOptionsPastChatHistory = undefined
+
+                    // This is what nodeFactory does:
+                    const chatHistoryMessages = runtimeOptionsPastChatHistory || stateChatHistory || []
+                    expect(chatHistoryMessages).toEqual([])
+
+                    // convertChatHistoryToText([]) should return ''
+                    // (We can't import it here easily, so simulate its behavior)
+                    const chatHistoryText = chatHistoryMessages
+                        .map((msg: any) => {
+                            if (!msg) return ''
+                            const content = msg.message || msg.content
+                            if (!content) return ''
+                            return msg.type === 'apiMessage' ? `Assistant: ${content}` : `Human: ${content}`
+                        })
+                        .filter((m: string) => m !== '')
+                        .join('\n')
+
+                    expect(chatHistoryText).toBe('')
+
+                    // Now use this in resolveVariables
+                    const conditionInputs = {
+                        conditions: [
+                            {
+                                type: 'string',
+                                value1: '{{ chat_history }}',
+                                operation: 'isEmpty',
+                                value2: ''
+                            }
+                        ]
+                    }
+
+                    const resolvedInputs = resolveVariables(
+                        conditionInputs,
+                        {},
+                        { state: {} },
+                        undefined,
+                        undefined,
+                        chatHistoryText, // '' (empty string)
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined
+                    )
+
+                    // Variable should be resolved to empty string
+                    expect(resolvedInputs.conditions[0].value1).toBe('')
+
+                    // isEmpty should return true
+                    const isEmpty = [undefined, null, ''].includes(resolvedInputs.conditions[0].value1 as string)
+                    expect(isEmpty).toBe(true)
+                })
+            })
+
+            describe('Subworkflow variable resolution (ExecuteFlow)', () => {
+                /**
+                 * These tests verify that variables from parent workflow are correctly
+                 * resolved in subworkflows executed via ExecuteFlow node.
+                 *
+                 * When a subworkflow is executed:
+                 * 1. Parent state is passed to the subworkflow
+                 * 2. __userInput (question) can be customized via executeFlowInput
+                 * 3. Runtime options (chatHistory, etc.) are passed through
+                 * 4. Subworkflow has its own nodeOutputs (parent node outputs are NOT available)
+                 */
+
+                describe('parent state variables in subworkflow', () => {
+                    it('should resolve $flow.state variables inherited from parent', () => {
+                        // Parent workflow sets state variables
+                        const parentState = {
+                            conversation_state: 'active',
+                            userName: 'Max',
+                            sessionCount: 5
+                        }
+
+                        // In subworkflow, these state variables are available
+                        const subworkflowInput = '{{ $flow.state.userName }}: {{ $flow.state.conversation_state }}'
+                        const flowConfig = { state: parentState }
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            {}, // subworkflow starts with empty nodeOutputs
+                            flowConfig,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('Max: active')
+                    })
+
+                    it('should resolve nested state objects from parent', () => {
+                        const parentState = {
+                            user: {
+                                profile: {
+                                    name: 'Max',
+                                    email: 'max@example.com'
+                                }
+                            }
+                        }
+
+                        const subworkflowInput = 'User: {{ $flow.state.user.profile.name }}'
+                        const flowConfig = { state: parentState }
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            {},
+                            flowConfig,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('User: Max')
+                    })
+
+                    it('should handle state variables not set by parent (undefined)', () => {
+                        // Parent only sets some state variables
+                        const parentState = {
+                            userName: 'Max'
+                        }
+
+                        // Subworkflow tries to use a variable not set by parent
+                        const subworkflowInput = '{{ $flow.state.notSetByParent }}'
+                        const flowConfig = { state: parentState }
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            {},
+                            flowConfig,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        // Variable should NOT be resolved (stays as placeholder)
+                        expect(result).toBe('{{ $flow.state.notSetByParent }}')
+                    })
+                })
+
+                describe('question variable in subworkflow', () => {
+                    it('should resolve question variable from parent __userInput', () => {
+                        // Parent's __userInput is passed as question to subworkflow
+                        const question = 'What is the weather today?'
+                        const subworkflowInput = 'User asked: {{ question }}'
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            {},
+                            { state: {} },
+                            question,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('User asked: What is the weather today?')
+                    })
+
+                    it('should resolve custom question from ExecuteFlow executeFlowInput', () => {
+                        // ExecuteFlow can customize the question via executeFlowInput
+                        // The {{ state.xxx }} syntax is used in ExecuteFlow (different from $flow.state)
+                        const parentState = { userQuestion: 'How do I reset my password?' }
+                        const customQuestion = parentState.userQuestion // ExecuteFlow resolves this
+
+                        const subworkflowInput = 'Processing: {{ question }}'
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            {},
+                            { state: {} },
+                            customQuestion,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('Processing: How do I reset my password?')
+                    })
+                })
+
+                describe('chat_history in subworkflow', () => {
+                    it('should resolve chat_history passed from parent runtime options', () => {
+                        // Parent's chat history is passed via runtime options
+                        const chatHistory = 'Human: Hello\nAssistant: Hi there!'
+                        const subworkflowInput = 'Previous: {{ chat_history }}'
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            {},
+                            { state: {} },
+                            undefined,
+                            undefined,
+                            chatHistory,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('Previous: Human: Hello\nAssistant: Hi there!')
+                    })
+
+                    it('should resolve to empty when parent has no chat history', () => {
+                        const chatHistory = '' // Empty - first message
+                        const subworkflowInput = '{{ chat_history }}'
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            {},
+                            { state: {} },
+                            undefined,
+                            undefined,
+                            chatHistory,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('')
+                    })
+                })
+
+                describe('global variables ($vars) in subworkflow', () => {
+                    it('should resolve $vars from parent context', () => {
+                        // Global variables are passed through to subworkflow
+                        const globalVars = {
+                            API_URL: 'https://api.example.com',
+                            DEBUG_MODE: 'true'
+                        }
+
+                        const subworkflowInput = 'API: {{ $vars.API_URL }}'
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            {},
+                            { state: {} },
+                            undefined,
+                            globalVars,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('API: https://api.example.com')
+                    })
+                })
+
+                describe('nodeOutputs isolation in subworkflow', () => {
+                    it('should NOT have access to parent node outputs in subworkflow', () => {
+                        // Parent workflow has node outputs
+                        const parentNodeOutputs = {
+                            parentNode1: { output: { content: 'parent-result' } }
+                        }
+
+                        // Subworkflow starts with empty nodeOutputs
+                        // It should NOT be able to reference parent node outputs
+                        const subworkflowInput = '{{ parentNode1 }}'
+
+                        // In subworkflow context, nodeOutputs is empty
+                        const subworkflowNodeOutputs = {}
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            subworkflowNodeOutputs, // Empty - subworkflow has own nodeOutputs
+                            { state: {} },
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        // Variable should NOT be resolved (parent node output not available)
+                        expect(result).toBe('{{ parentNode1 }}')
+                    })
+
+                    it('should resolve node outputs from within the subworkflow', () => {
+                        // Subworkflow builds its own nodeOutputs as nodes execute
+                        const subworkflowNodeOutputs = {
+                            subNode1: { output: { content: 'subworkflow-result' } },
+                            subNode2: { output: { content: 'another-result' } }
+                        }
+
+                        const subworkflowInput = 'From sub: {{ subNode1 }}'
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            subworkflowNodeOutputs,
+                            { state: {} },
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('From sub: subworkflow-result')
+                    })
+                })
+
+                describe('complex subworkflow scenarios', () => {
+                    it('should resolve multiple variable types in subworkflow context', () => {
+                        // Simulate full subworkflow context
+                        const parentState = {
+                            conversationId: 'conv-123',
+                            stage: 'processing'
+                        }
+                        const question = 'Help me with my order'
+                        const chatHistory = 'Human: I need help\nAssistant: Sure!'
+                        const globalVars = { SUPPORT_EMAIL: 'support@example.com' }
+                        const subworkflowNodeOutputs = {
+                            classifierNode: { output: { content: 'order-inquiry' } }
+                        }
+
+                        const subworkflowInput =
+                            'Conv: {{ $flow.state.conversationId }}, ' +
+                            'Q: {{ question }}, ' +
+                            'History: {{ chat_history }}, ' +
+                            'Type: {{ classifierNode }}, ' +
+                            'Contact: {{ $vars.SUPPORT_EMAIL }}'
+
+                        const result = resolveVariables(
+                            subworkflowInput,
+                            subworkflowNodeOutputs,
+                            { state: parentState },
+                            question,
+                            globalVars,
+                            chatHistory,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe(
+                            'Conv: conv-123, Q: Help me with my order, History: Human: I need help\nAssistant: Sure!, Type: order-inquiry, Contact: support@example.com'
+                        )
+                    })
+
+                    it('should handle subworkflow state updates that override parent state', () => {
+                        // Parent state
+                        const parentState = {
+                            counter: 0,
+                            sharedValue: 'from-parent'
+                        }
+
+                        // Subworkflow can update state, which would override parent values
+                        // (In actual execution, state merges happen via LangGraph)
+                        const updatedState = {
+                            ...parentState,
+                            counter: 5, // Updated by subworkflow
+                            newValue: 'from-subworkflow'
+                        }
+
+                        const input = 'Counter: {{ $flow.state.counter }}, New: {{ $flow.state.newValue }}'
+                        const flowConfig = { state: updatedState }
+
+                        const result = resolveVariables(
+                            input,
+                            {},
+                            flowConfig,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result).toBe('Counter: 5, New: from-subworkflow')
+                    })
+
+                    it('should resolve Condition node variables in subworkflow', () => {
+                        // Subworkflow uses Condition node with parent state
+                        const parentState = {
+                            userType: 'premium',
+                            isActive: true
+                        }
+
+                        const conditionInputs = {
+                            conditions: [
+                                {
+                                    type: 'string',
+                                    value1: '{{ $flow.state.userType }}',
+                                    operation: 'equals',
+                                    value2: 'premium'
+                                }
+                            ]
+                        }
+
+                        const result = resolveVariables(
+                            conditionInputs,
+                            {},
+                            { state: parentState },
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined
+                        )
+
+                        expect(result.conditions[0].value1).toBe('premium')
+                    })
                 })
             })
         })
