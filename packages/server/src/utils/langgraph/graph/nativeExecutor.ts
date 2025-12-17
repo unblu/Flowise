@@ -79,10 +79,9 @@ export class NativeLangGraphExecutor {
                 configurable: { thread_id: actualThreadId }
             }
 
-            // Create streamer if SSE is available, passing subgraph metadata for proper subgraph node handling
-            const streamer = sseStreamer
-                ? new NodeStatusStreamer(sseStreamer, actualChatId, nodeMetadataMap, subgraphMetadata)
-                : undefined
+            // ALWAYS create streamer to collect executedData (even without SSE)
+            // The streamer will only stream to SSE if sseStreamer is provided
+            const streamer = new NodeStatusStreamer(sseStreamer, actualChatId, nodeMetadataMap, subgraphMetadata)
 
             // Build runtime options to pass to nodes
             const runtimeOptions = {
