@@ -21,6 +21,7 @@ import { WHITELIST_URLS } from './utils/constants'
 import { initializeJwtCookieMiddleware, verifyToken } from './unblu/middleware/passport'
 import { IdentityManager } from './IdentityManager'
 import { unbluAuthMiddleware, isUnbluAuthEnabled, hasJwtCookie, hasUnbluBearerToken } from './middlewares/unbluAuth'
+import { proxyAssetRewriteMiddleware, isProxyAssetRewriteEnabled } from './middlewares/proxyAssetRewrite'
 import { SSEStreamer } from './utils/SSEStreamer'
 import { validateAPIKey } from './utils/validateKey'
 import { LoggedInUser } from './unblu/Interface.Enterprise'
@@ -348,6 +349,13 @@ export class App {
         const packagePath = getNodeModulesPackagePath('flowise-ui')
         const uiBuildPath = path.join(packagePath, 'build')
         const uiHtmlPath = path.join(packagePath, 'build', 'index.html')
+
+        // Asset path rewrite middleware for proxy deployments
+        // When enabled, rewrites nested asset paths to root asset paths
+        // e.g., /aria-ui/v2/agentcanvas/assets/index.js → /assets/index.js
+        if (isProxyAssetRewriteEnabled()) {
+            this.app.use(proxyAssetRewriteMiddleware)
+        }
 
         this.app.use('/', express.static(uiBuildPath))
 
