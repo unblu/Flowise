@@ -12,7 +12,17 @@ const apiClient = axios.create({
 
 // Request interceptor: set baseURL dynamically on every request
 apiClient.interceptors.request.use((config) => {
-    config.baseURL = `${getProxyUrl()}/api/v1`
+    const proxyUrl = getProxyUrl()
+    config.baseURL = `${proxyUrl}/api/v1`
+
+    console.debug('[API Client] Request interceptor:', {
+        method: config.method?.toUpperCase(),
+        url: config.url,
+        baseURL: config.baseURL,
+        fullUrl: `${config.baseURL}${config.url}`,
+        proxyUrl
+    })
+
     return config
 })
 

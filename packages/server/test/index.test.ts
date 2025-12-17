@@ -36,6 +36,7 @@ import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
 import { nativeBuilderTest } from './utils/langgraph/nativeBuilder.test'
 import { nodeStatusStreamerTest } from './utils/langgraph/nodeStatusStreamer.test'
 import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test'
+import { proxyAssetRewriteMiddlewareTest } from './middlewares/proxyAssetRewrite.middleware.test'
 import { unbluUserProvisioningServiceTest } from './unblu/services/unblu-user-provisioning.service.test'
 import { unbluJwtApiTest } from './api/unblu-jwt-api.test'
 import { createTestFixtures, cleanupTestFixtures } from './fixtures'
@@ -169,6 +170,7 @@ describe('Utils Test', () => {
 
 describe('Middlewares Test', () => {
     unbluAuthMiddlewareTest()
+    proxyAssetRewriteMiddlewareTest()
 })
 
 describe('Unblu JWT API Test', () => {
