@@ -16,4 +16,5 @@ data:
   GOOGLE_CLOUD_STORAGE_BUCKET_NAME: "flowise-dev-env-data"
   GOOGLE_CLOUD_STORAGE_PROJ_ID: "unblu-dev-environments"
   GOOGLE_CLOUD_UNIFORM_BUCKET_ACCESS: "true"
+  UNBLU_AUTH_ENABLED: "true"
 
