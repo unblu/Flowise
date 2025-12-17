@@ -308,6 +308,36 @@ describe('iframeBridge', () => {
                 proxyUrl: 'http://localhost:8080'
             })
         })
+
+        it('should parse JSON string postMessage data (Unblu proxy compatibility)', async () => {
+            const { waitForInitialization, getSettings, getProxyUrl, _resetForTesting } = await import('./iframeBridge')
+            _resetForTesting() // Reset singleton state
+
+            // Start waiting
+            const promise = waitForInitialization(5000)
+
+            // Simulate receiving InitializeSettingsEvent as JSON string (like Unblu sends it)
+            const mockSettings = {
+                configurationProperties: { feature: 'test' },
+                proxyUrl: 'http://localhost:7777/app/aria-ui'
+            }
+
+            messageListeners.forEach((handler) => {
+                handler({
+                    // Parent sends stringified JSON instead of object
+                    data: JSON.stringify({
+                        type: 'InitializeSettingsEvent',
+                        data: mockSettings
+                    })
+                } as MessageEvent)
+            })
+
+            const result = await promise
+
+            // Should parse JSON and extract settings correctly
+            expect(result).toEqual(mockSettings)
+            expect(getProxyUrl()).toBe('http://localhost:7777/app/aria-ui')
+        })
     })
 
     describe('getConfigurationProperties', () => {

@@ -170,21 +170,34 @@ export const waitForInitialization = (timeout = 5000): Promise<IframeSettings | 
         const handleMessage = (event: MessageEvent) => {
             if (resolved) return
 
+            // Parse event.data if it's a JSON string (some parents send stringified data)
+            let eventData = event.data
+            if (typeof event.data === 'string') {
+                try {
+                    eventData = JSON.parse(event.data)
+                    console.debug('[IframeBridge] Parsed JSON string from postMessage')
+                } catch {
+                    // Not valid JSON, keep as-is
+                    console.debug('[IframeBridge] postMessage data is string but not valid JSON')
+                }
+            }
+
             // Log all incoming messages for debugging
             console.debug('[IframeBridge] Received postMessage:', {
-                type: event.data?.type,
+                type: eventData?.type,
                 origin: event.origin,
-                data: event.data,
-                hasProxyUrl: !!event.data?.data?.proxyUrl,
-                hasConfigProps: !!event.data?.data?.configurationProperties
+                data: eventData,
+                rawDataType: typeof event.data,
+                hasProxyUrl: !!eventData?.data?.proxyUrl,
+                hasConfigProps: !!eventData?.data?.configurationProperties
             })
 
             // Handle InitializeSettingsEvent
-            if (event.data?.type === IFRAME_EVENTS.INITIALIZE_SETTINGS) {
+            if (eventData?.type === IFRAME_EVENTS.INITIALIZE_SETTINGS) {
                 resolved = true
                 window.removeEventListener('message', handleMessage)
 
-                const rawData = event.data.data
+                const rawData = eventData.data
                 console.debug('[IframeBridge] InitializeSettingsEvent raw data:', rawData)
 
                 const settings: IframeSettings = {
