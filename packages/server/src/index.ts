@@ -21,7 +21,12 @@ import { WHITELIST_URLS } from './utils/constants'
 import { initializeJwtCookieMiddleware, verifyToken } from './unblu/middleware/passport'
 import { IdentityManager } from './IdentityManager'
 import { unbluAuthMiddleware, isUnbluAuthEnabled, hasJwtCookie, hasUnbluBearerToken } from './middlewares/unbluAuth'
-import { proxyAssetRewriteMiddleware, isProxyAssetRewriteEnabled } from './middlewares/proxyAssetRewrite'
+import {
+    proxyAssetRewriteMiddleware,
+    isProxyAssetRewriteEnabled,
+    proxyApiRewriteMiddleware,
+    isProxyApiRewriteEnabled
+} from './middlewares/proxyAssetRewrite'
 import { SSEStreamer } from './utils/SSEStreamer'
 import { validateAPIKey } from './utils/validateKey'
 import { LoggedInUser } from './unblu/Interface.Enterprise'
@@ -202,6 +207,14 @@ export class App {
 
         // Switch off the default 'X-Powered-By: Express' header
         this.app.disable('x-powered-by')
+
+        // API path rewrite middleware for proxy deployments
+        // When enabled, rewrites nested API paths to root API paths
+        // e.g., /aria-ui/api/v1/settings → /api/v1/settings
+        // Must be registered early, before auth middleware checks for /api/v1
+        if (isProxyApiRewriteEnabled()) {
+            this.app.use(proxyApiRewriteMiddleware)
+        }
 
         // Add the expressRequestLogger middleware to log all requests
         this.app.use(expressRequestLogger)

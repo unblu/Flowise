@@ -17,4 +17,5 @@ data:
   GOOGLE_CLOUD_STORAGE_PROJ_ID: "unblu-dev-environments"
   GOOGLE_CLOUD_UNIFORM_BUCKET_ACCESS: "true"
   UNBLU_AUTH_ENABLED: "true"
+  PROXY_API_PATH_REWRITE: "true"
 

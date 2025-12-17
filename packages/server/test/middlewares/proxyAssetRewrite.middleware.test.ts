@@ -1,9 +1,13 @@
 import { Request, Response, NextFunction } from 'express'
 import {
     isProxyAssetRewriteEnabled,
+    isProxyApiRewriteEnabled,
     rewriteAssetPath,
+    rewriteApiPath,
     proxyAssetRewriteMiddleware,
-    STATIC_FILE_PATTERNS
+    proxyApiRewriteMiddleware,
+    STATIC_FILE_PATTERNS,
+    API_PATH_PATTERN
 } from '../../src/middlewares/proxyAssetRewrite'
 
 // Mock logger to avoid console output during tests
@@ -291,6 +295,206 @@ export function proxyAssetRewriteMiddlewareTest() {
                     const result = rewriteAssetPath(path)
                     expect(result).toMatch(/^\/assets\//)
                 }
+            })
+        })
+    })
+}
+
+export function proxyApiRewriteMiddlewareTest() {
+    describe('Proxy API Rewrite Middleware', () => {
+        const originalEnv = process.env
+
+        beforeEach(() => {
+            vi.resetModules()
+            process.env = { ...originalEnv }
+            delete process.env.PROXY_API_PATH_REWRITE
+        })
+
+        afterAll(() => {
+            process.env = originalEnv
+        })
+
+        describe('isProxyApiRewriteEnabled', () => {
+            it('should return false when PROXY_API_PATH_REWRITE is not set', () => {
+                delete process.env.PROXY_API_PATH_REWRITE
+                expect(isProxyApiRewriteEnabled()).toBe(false)
+            })
+
+            it('should return false when PROXY_API_PATH_REWRITE is "false"', () => {
+                process.env.PROXY_API_PATH_REWRITE = 'false'
+                expect(isProxyApiRewriteEnabled()).toBe(false)
+            })
+
+            it('should return true when PROXY_API_PATH_REWRITE is "true"', () => {
+                process.env.PROXY_API_PATH_REWRITE = 'true'
+                expect(isProxyApiRewriteEnabled()).toBe(true)
+            })
+
+            it('should return false when PROXY_API_PATH_REWRITE is "1"', () => {
+                // Only "true" is accepted, not "1"
+                process.env.PROXY_API_PATH_REWRITE = '1'
+                expect(isProxyApiRewriteEnabled()).toBe(false)
+            })
+        })
+
+        describe('API_PATH_PATTERN', () => {
+            it('should be /api/', () => {
+                expect(API_PATH_PATTERN).toBe('/api/')
+            })
+        })
+
+        describe('rewriteApiPath', () => {
+            it('should rewrite nested /api/ path to root', () => {
+                const result = rewriteApiPath('/aria-ui/v2/agentcanvas/api/v1/settings')
+                expect(result).toBe('/api/v1/settings')
+            })
+
+            it('should rewrite deeply nested /api/ path', () => {
+                const result = rewriteApiPath('/proxy/path/with/many/levels/api/v1/chatflows')
+                expect(result).toBe('/api/v1/chatflows')
+            })
+
+            it('should not rewrite /api/ at root', () => {
+                const result = rewriteApiPath('/api/v1/settings')
+                expect(result).toBeNull()
+            })
+
+            it('should handle /api/ with query parameters', () => {
+                const result = rewriteApiPath('/aria-ui/api/v1/chatflows?page=1&limit=10')
+                expect(result).toBe('/api/v1/chatflows?page=1&limit=10')
+            })
+
+            it('should return null for non-API paths', () => {
+                const result = rewriteApiPath('/aria-ui/v2/agentcanvas/assets/index.js')
+                expect(result).toBeNull()
+            })
+
+            it('should return null for root path', () => {
+                const result = rewriteApiPath('/')
+                expect(result).toBeNull()
+            })
+
+            it('should return null for empty path', () => {
+                const result = rewriteApiPath('')
+                expect(result).toBeNull()
+            })
+
+            it('should handle /api/ without trailing content', () => {
+                const result = rewriteApiPath('/proxy/api/')
+                expect(result).toBe('/api/')
+            })
+        })
+
+        describe('proxyApiRewriteMiddleware', () => {
+            it('should rewrite nested API path and call next', () => {
+                const req = createMockRequest('/aria-ui/v2/agentcanvas/api/v1/settings')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/api/v1/settings')
+                expect(next).toHaveBeenCalled()
+            })
+
+            it('should rewrite nested API path with query parameters and call next', () => {
+                const req = createMockRequest('/app/aria-ui/api/v1/chatflows?page=1')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/api/v1/chatflows?page=1')
+                expect(next).toHaveBeenCalled()
+            })
+
+            it('should not modify root API path and call next', () => {
+                const req = createMockRequest('/api/v1/settings')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/api/v1/settings')
+                expect(next).toHaveBeenCalled()
+            })
+
+            it('should not modify asset paths and call next', () => {
+                const req = createMockRequest('/aria-ui/v2/assets/index.js')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/aria-ui/v2/assets/index.js')
+                expect(next).toHaveBeenCalled()
+            })
+
+            it('should not modify non-matching paths and call next', () => {
+                const req = createMockRequest('/aria-ui/v2/agentcanvas/abc123')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/aria-ui/v2/agentcanvas/abc123')
+                expect(next).toHaveBeenCalled()
+            })
+
+            it('should always call next regardless of rewrite', () => {
+                const paths = [
+                    '/aria-ui/api/v1/settings',
+                    '/api/v1/settings',
+                    '/assets/index.js',
+                    '/',
+                    '/random/path'
+                ]
+
+                for (const path of paths) {
+                    const req = createMockRequest(path)
+                    const res = createMockResponse()
+                    const next = createMockNext()
+
+                    proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                    expect(next).toHaveBeenCalled()
+                }
+            })
+        })
+
+        describe('Real-world Unblu proxy scenarios', () => {
+            it('should handle Unblu proxy API path pattern', () => {
+                // Unblu serves API under /app/aria-ui/api/v1/...
+                const paths = [
+                    { input: '/app/aria-ui/api/v1/settings', expected: '/api/v1/settings' },
+                    { input: '/app/aria-ui/api/v1/chatflows', expected: '/api/v1/chatflows' },
+                    { input: '/app/aria-ui/api/v1/node-icon/chatOpenAI', expected: '/api/v1/node-icon/chatOpenAI' },
+                    { input: '/app/aria-ui/api/v1/predictions/abc123', expected: '/api/v1/predictions/abc123' }
+                ]
+
+                for (const { input, expected } of paths) {
+                    const result = rewriteApiPath(input)
+                    expect(result).toBe(expected)
+                }
+            })
+
+            it('should handle various API versions', () => {
+                const paths = [
+                    { input: '/proxy/api/v1/settings', expected: '/api/v1/settings' },
+                    { input: '/proxy/api/v2/settings', expected: '/api/v2/settings' },
+                    { input: '/proxy/api/internal/health', expected: '/api/internal/health' }
+                ]
+
+                for (const { input, expected } of paths) {
+                    const result = rewriteApiPath(input)
+                    expect(result).toBe(expected)
+                }
+            })
+
+            it('should handle complex query parameters', () => {
+                const path = '/app/aria-ui/api/v1/chatflows?search=test&category=ai&page=1&limit=20'
+                const result = rewriteApiPath(path)
+                expect(result).toBe('/api/v1/chatflows?search=test&category=ai&page=1&limit=20')
             })
         })
     })
