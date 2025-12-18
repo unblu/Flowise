@@ -927,6 +927,18 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                 .join('\n')
         }
 
+        // If there's an active action with enableFeedback and no humanInput provided,
+        // construct humanInput from the user's typed text
+        const lastMessage = messages[messages.length - 1]
+        const activeAction = lastMessage?.action
+        if (!humanInput && activeAction?.data?.enableFeedback && input.trim()) {
+            humanInput = {
+                type: 'proceed',
+                startNodeId: activeAction.data?.nodeId,
+                feedback: input.trim()
+            }
+        }
+
         setLoading(true)
         clearAgentflowNodeStatus()
 
@@ -2048,11 +2060,15 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
     }, [])
 
     const getInputDisabled = () => {
+        const lastMessage = messages[messages.length - 1]
+        const hasAction = lastMessage?.action && Object.keys(lastMessage.action).length > 0
+        // Allow text input if enableFeedback is true (user can type OR click quick reply)
+        const enableFeedback = lastMessage?.action?.data?.enableFeedback === true
         return (
             loading ||
             !chatflowid ||
             (leadsConfig?.status && !isLeadSaved) ||
-            (messages[messages.length - 1].action && Object.keys(messages[messages.length - 1].action).length > 0)
+            (hasAction && !enableFeedback)
         )
     }
 
@@ -2348,14 +2364,14 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                         {[
                             ...getAllowChatFlowUploads.data.imgUploadSizeAndTypes,
                             ...getAllowChatFlowUploads.data.fileUploadSizeAndTypes
-                        ].map((allowed) => {
+                        ].map((allowed, index) => {
                             return (
-                                <>
+                                <Fragment key={index}>
                                     <Typography variant='subtitle1'>{allowed.fileTypes?.join(', ')}</Typography>
                                     {allowed.maxUploadSize && (
                                         <Typography variant='subtitle1'>Max Allowed Size: {allowed.maxUploadSize} MB</Typography>
                                     )}
-                                </>
+                                </Fragment>
                             )
                         })}
                     </Box>
@@ -2409,7 +2425,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                                 }}
                                             >
                                                 {message.fileUploads.map((item, index) => {
-                                                    return <>{renderFileUploads(item, index)}</>
+                                                    return <Fragment key={index}>{renderFileUploads(item, index)}</Fragment>
                                                 })}
                                             </div>
                                         )}
@@ -2490,7 +2506,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                                 }}
                                             >
                                                 {message.artifacts.map((item, index) => {
-                                                    return item !== null ? <>{renderArtifacts(item, index)}</> : null
+                                                    return item !== null ? <Fragment key={index}>{renderArtifacts(item, index)}</Fragment> : null
                                                 })}
                                             </div>
                                         )}
@@ -2650,7 +2666,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                             >
                                                 {(message.action.elements || []).map((elem, index) => {
                                                     return (
-                                                        <>
+                                                        <Fragment key={index}>
                                                             {(elem.type === 'approve-button' && elem.label === 'Yes') ||
                                                             elem.type === 'agentflowv2-approve-button' ? (
                                                                 <Button
@@ -2661,7 +2677,6 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                                                     }}
                                                                     variant='outlined'
                                                                     color='success'
-                                                                    key={index}
                                                                     startIcon={<IconCheck />}
                                                                     onClick={() => handleActionClick(elem, message.action)}
                                                                 >
@@ -2677,7 +2692,6 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                                                     }}
                                                                     variant='outlined'
                                                                     color='error'
-                                                                    key={index}
                                                                     startIcon={<IconX />}
                                                                     onClick={() => handleActionClick(elem, message.action)}
                                                                 >
@@ -2692,7 +2706,6 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                                                     }}
                                                                     variant='outlined'
                                                                     color='primary'
-                                                                    key={index}
                                                                     onClick={() => handleActionClick(elem, message.action)}
                                                                 >
                                                                     {elem.label}
@@ -2705,13 +2718,12 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                                                         background: customization.isDarkMode ? 'transparent' : 'white'
                                                                     }}
                                                                     variant='outlined'
-                                                                    key={index}
                                                                     onClick={() => handleActionClick(elem, message.action)}
                                                                 >
                                                                     {elem.label}
                                                                 </Button>
                                                             )}
-                                                        </>
+                                                        </Fragment>
                                                     )
                                                 })}
                                             </div>

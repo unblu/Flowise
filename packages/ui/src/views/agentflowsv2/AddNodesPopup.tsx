@@ -1,4 +1,4 @@
-import { useState, useEffect, memo, useRef } from 'react'
+import { useState, useEffect, memo, useRef, useMemo } from 'react'
 import { useDispatch } from 'react-redux'
 import PropTypes from 'prop-types'
 
@@ -131,10 +131,17 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
         return <foundIcon.icon size={20} color='#26337c' />
     }
 
-    // Close popup when a node is selected (dropped)
+    // Track previous node ID to detect when a NEW node is dropped
+    const prevNodeIdRef = useRef<string | null>(null)
+    const currentNodeId = (node as { id?: string })?.id ?? null
+
+    // Close popup when a NEW node is dropped (not just when node exists)
     useEffect(() => {
-        if (node) onClose()
-    }, [node, onClose])
+        if (currentNodeId && currentNodeId !== prevNodeIdRef.current) {
+            onClose()
+        }
+        prevNodeIdRef.current = currentNodeId
+    }, [currentNodeId, onClose])
 
     // Initialize grouped nodes when nodesData changes
     useEffect(() => {
@@ -189,7 +196,11 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
                             boxShadow: '0px 8px 16px -4px rgba(54,56,62,0.25), 0px 2px 6px -2px rgba(54,56,62,0.25), 0px 0px 1px rgba(54,56,62,0.25)'
                         }}
                     >
-                        <ClickAwayListener onClickAway={onClose}>
+                        <ClickAwayListener
+                            onClickAway={onClose}
+                            mouseEvent={open ? 'onClick' : false}
+                            touchEvent={open ? 'onTouchEnd' : false}
+                        >
                             <Box>
                                 {/* Header with Search */}
                                 <Box sx={{ p: '16px', pb: '16px' }}>

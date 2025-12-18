@@ -71,6 +71,30 @@ class UnbluTextMessage_Agentflow implements INode {
                 default: 'SIMPLE_TEXT'
             },
             {
+                label: 'Wait for Response',
+                name: 'waitForResponse',
+                type: 'boolean',
+                description:
+                    'When enabled, the workflow pauses and waits for the user to respond before continuing. The user can type their own message or select a Quick Reply if available.',
+                default: false
+            },
+            {
+                label: 'Quick Replies',
+                name: 'quickReplies',
+                type: 'array',
+                description:
+                    'Optional quick reply buttons shown to the user (max 13, each max 40 characters). These are suggested responses the user can click. Enable "Wait for Response" to pause the workflow and let the user respond.',
+                optional: true,
+                array: [
+                    {
+                        label: 'Reply',
+                        name: 'text',
+                        type: 'string',
+                        placeholder: 'Quick reply text (max 40 chars)'
+                    }
+                ]
+            },
+            {
                 label: 'Fallback Text',
                 name: 'fallbackText',
                 type: 'string',
@@ -91,22 +115,6 @@ class UnbluTextMessage_Agentflow implements INode {
                 acceptVariable: true,
                 optional: true,
                 additionalParams: true
-            },
-            {
-                label: 'Quick Replies',
-                name: 'quickReplies',
-                type: 'array',
-                description:
-                    'Quick reply buttons shown to the user (max 13, each max 40 characters). When provided, the workflow automatically waits for the user to select one.',
-                optional: true,
-                array: [
-                    {
-                        label: 'Reply',
-                        name: 'text',
-                        type: 'string',
-                        placeholder: 'Quick reply text (max 40 chars)'
-                    }
-                ]
             }
         ]
         this.outputs = [
@@ -121,9 +129,9 @@ class UnbluTextMessage_Agentflow implements INode {
      * LangGraph-compatible execution
      *
      * Behavior:
-     * - If quickReplies are provided: automatically waits for user selection via interrupt()
-     * - After user selects a quick reply: the selected value becomes output.content
-     * - If no quickReplies: returns the text message immediately
+     * - If waitForResponse is enabled: pauses workflow via interrupt() and waits for user input
+     * - User can type their own message OR select a Quick Reply (if available)
+     * - If waitForResponse is disabled: returns the text message immediately (Quick Replies are just displayed)
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         // Extract inputs
@@ -132,6 +140,7 @@ class UnbluTextMessage_Agentflow implements INode {
         const fallbackText = nodeData.inputs?.fallbackText as string | undefined
         const locale = nodeData.inputs?.locale as string | undefined
         const quickRepliesInput = nodeData.inputs?.quickReplies as ICommonObject[] | undefined
+        const waitForResponse = (nodeData.inputs?.waitForResponse as boolean) ?? false
 
         // Extract state and messages from LangGraph input
         const state = getStateFromInput(input)
@@ -167,60 +176,61 @@ class UnbluTextMessage_Agentflow implements INode {
         // Build input object for UI display
         const inputData: ICommonObject = {
             text,
-            textType
+            textType,
+            waitForResponse
         }
         if (fallbackText) inputData.fallbackText = fallbackText
         if (locale) inputData.locale = locale
         if (quickRepliesInput) inputData.quickReplies = quickRepliesInput
 
-        // If quickReplies are provided, automatically use interrupt pattern
-        // This shows the message with buttons and waits for user selection
-        if (hasQuickReplies) {
-            // Build the interrupt payload with quickReplies for the UI
+        // If waitForResponse is enabled, use interrupt pattern to pause workflow
+        if (waitForResponse) {
+            // Build the interrupt payload
             const interruptPayload = {
                 description: text,
                 messageData: messageData,
                 nodeId: nodeData.id,
-                // Quick replies are shown as buttons in the UI
-                quickReplies: quickReplies,
-                // Disable free-form feedback since we want button selection
-                enableFeedback: false
+                // Include quick replies if available (shown as buttons in UI)
+                quickReplies: hasQuickReplies ? quickReplies : undefined,
+                // Enable free-form text input - user can type OR click quick reply
+                enableFeedback: true
             }
 
-            // Call interrupt() - pauses execution until user selects a quick reply
-            // On resume: returns the humanInput with the selected value
+            // Call interrupt() - pauses execution until user responds
+            // On resume: returns the humanInput with the user's response
             const humanInput: IHumanInput = interrupt(interruptPayload)
 
-            // User has selected a quick reply - the selected value is in feedback or type
-            const selectedValue = humanInput?.feedback || humanInput?.type || ''
+            // User has responded - get the value from feedback (text input or quick reply selection)
+            const userResponse = humanInput?.feedback || humanInput?.type || ''
 
             // Build response messages
             const responseMessages: BaseMessageLike[] = [new AIMessage(text)]
-            if (selectedValue) {
-                responseMessages.push(new HumanMessage(selectedValue))
+            if (userResponse) {
+                responseMessages.push(new HumanMessage(userResponse))
             }
 
-            // Return with the SELECTED QUICK REPLY VALUE as content
+            // Return with the user's response as content
             // This is what gets passed to the next node
             return {
                 messages: responseMessages,
                 state,
                 output: {
-                    content: selectedValue, // The selected quick reply is the output (for UI compatibility)
+                    content: userResponse, // The user's response is the output
                     nodeResult: {
                         ...messageData,
-                        selectedQuickReply: selectedValue
+                        userResponse: userResponse
                     }
                 },
                 input: { ...inputData, messages: allMessages },
                 chatHistory: [
                     { role: 'assistant', content: text },
-                    ...(selectedValue ? [{ role: 'user', content: selectedValue }] : [])
+                    ...(userResponse ? [{ role: 'user', content: userResponse }] : [])
                 ]
             }
         }
 
-        // No quick replies - return immediately with the message
+        // No waiting - return immediately with the message
+        // Quick Replies are included in messageData but workflow continues immediately
         const messages: BaseMessageLike[] = [new AIMessage(text)]
 
         return {
