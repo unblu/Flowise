@@ -488,6 +488,30 @@ export const executeFlow = async ({
         const filteredFlowData = filterResult.flowData
         const reactFlowNodes = filteredFlowData.nodes
 
+        // Determine the actual sessionId (same logic as in nativeExecutor)
+        const actualSessionId = incomingInput.sessionId || chatId
+
+        // Load past chat history from database for this session
+        const pastChatHistory: IMessage[] = await appDataSource
+            .getRepository(ChatMessage)
+            .find({
+                where: {
+                    chatflowid: chatflow.id,
+                    sessionId: actualSessionId
+                },
+                order: {
+                    createdDate: 'ASC'
+                }
+            })
+            .then((messages) =>
+                messages.map((message) => ({
+                    message: message.content,
+                    type: message.role as 'userMessage' | 'apiMessage'
+                }))
+            )
+
+        logger.debug(`[LangGraph] Loaded ${pastChatHistory.length} messages from chat history for session ${actualSessionId}`)
+
         // Use native LangGraph executor
         const nativeContext: NativeGraphBuildContext = {
             flowData: filteredFlowData,
@@ -509,6 +533,7 @@ export const executeFlow = async ({
             humanInput: (incomingInput as any).humanInput,
             abortController: signal,
             uploads: incomingInput.uploads,
+            pastChatHistory,
             prependedChatHistory: incomingInput.history,
             baseURL,
             orgId,

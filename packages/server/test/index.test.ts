@@ -30,6 +30,7 @@ import { variablesServiceTest } from './services/variables.service.test'
 import { unbluBotStartServiceTest } from './services/unblu-bot-start.service.test'
 import { utilsTest } from './utils/utils.test'
 import { flowDataFilterTest } from './utils/FlowDataFilter.test'
+import { buildChatflowTest } from './utils/buildChatflow.test'
 import { conditionalRoutingTest } from './utils/langgraph/conditionalRouting.test'
 import { annotationTest } from './utils/langgraph/annotation.test'
 import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
@@ -167,6 +168,7 @@ describe('Utils Test', () => {
     apiKeyTest()
     utilsTest()
     flowDataFilterTest()
+    buildChatflowTest()
 })
 
 describe('Middlewares Test', () => {
