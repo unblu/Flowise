@@ -128,21 +128,30 @@ export class NodeStatusStreamer {
      * - Filters out ExecuteFlow nodes (their subgraph nodes are streamed directly)
      * - Marks subgraph nodes with isSubgraphNode, parentExecuteFlowNodeId, subgraphFlowId
      * - Corrects previousNodeIds for subgraph boundary nodes
+     *
+     * @param nodeId - The node ID
+     * @param status - The execution status
+     * @param nodeResult - Optional result data from the node
+     * @param error - Optional error message
+     * @param namespace - Optional namespace array from LangGraph subgraph streaming
+     *                    (e.g., ['executeFlow_0'] for nodes in that subgraph)
      */
-    streamNodeStatus(nodeId: string, status: ExecutionState, nodeResult?: any, error?: string): void {
+    streamNodeStatus(nodeId: string, status: ExecutionState, nodeResult?: any, error?: string, namespace?: string[]): void {
         // Skip internal LangGraph nodes (like __interrupt__)
         if (nodeId.startsWith('__')) {
             return
         }
 
         // Check if this is an ExecuteFlow node - filter it out but track context
-        if (this.isExecuteFlowNode(nodeId)) {
+        // Only check for parent graph nodes (no namespace)
+        if (!namespace && this.isExecuteFlowNode(nodeId)) {
             this.handleExecuteFlowNode(nodeId)
             return
         }
 
         // Determine if this is a subgraph node and get its context
-        const subgraphInfo = this.getSubgraphInfo(nodeId)
+        // If namespace is provided, use it directly to identify the subgraph
+        const subgraphInfo = this.getSubgraphInfo(nodeId, namespace)
 
         // Get metadata - either from parent map, subgraph map, or extract from ID
         const nodeMeta = this.getNodeMetadata(nodeId, subgraphInfo)
@@ -245,11 +254,67 @@ export class NodeStatusStreamer {
      * Get subgraph info for a node
      * Returns the subgraph context if the node is part of a subgraph, undefined otherwise
      *
+     * @param nodeId - The node ID
+     * @param namespace - Optional namespace from LangGraph subgraph streaming.
+     *                    If provided, this directly identifies the subgraph hierarchy.
+     *                    e.g., ['executeFlow_0'] means node is in that subgraph
+     *
      * Handles the edge case where the same nodeId exists in both parent and subgraph:
      * - First occurrence: treated as parent node (if in parent metadata)
      * - Subsequent occurrences: treated as subgraph node (if in subgraph metadata)
      */
-    private getSubgraphInfo(nodeId: string): SubgraphContext | undefined {
+    private getSubgraphInfo(nodeId: string, namespace?: string[]): SubgraphContext | undefined {
+        // If namespace is provided and non-empty, use it to directly identify the subgraph
+        if (namespace && namespace.length > 0) {
+            // The namespace is an array of ExecuteFlow node IDs forming the path to this node
+            // e.g., ['executeFlow_0'] for direct subgraph, ['executeFlow_0', 'executeFlow_1'] for nested
+            const immediateParentId = namespace[namespace.length - 1]
+
+            // Find the subgraph metadata for this ExecuteFlow
+            const subgraphMeta = this.subgraphMetadata.find(
+                sg => sg.executeFlowNodeId === immediateParentId
+            )
+
+            if (subgraphMeta) {
+                // Check if we already have context for this subgraph
+                const existingContext = this.subgraphContextStack.find(
+                    ctx => ctx.executeFlowNodeId === immediateParentId
+                )
+
+                if (existingContext) {
+                    return existingContext
+                }
+
+                // Create new context for this subgraph
+                const parentMeta = this.nodeMetadataMap[immediateParentId]
+                const depth = namespace.length
+
+                const context: SubgraphContext = {
+                    executeFlowNodeId: immediateParentId,
+                    subgraphFlowId: subgraphMeta.subgraphFlowId,
+                    subgraphFlowName: subgraphMeta.subgraphFlowName,
+                    previousNodeIds: parentMeta?.previousNodeIds || [],
+                    depth
+                }
+
+                this.subgraphContextStack.push(context)
+                logger.debug(`[NodeStreamer] Created subgraph context from namespace: ${immediateParentId}, depth=${depth}`)
+                return context
+            }
+
+            // Namespace provided but no metadata found - this shouldn't happen
+            // but we can still create a basic context
+            logger.warn(`[NodeStreamer] Namespace provided but no subgraph metadata found for ${immediateParentId}`)
+            return {
+                executeFlowNodeId: immediateParentId,
+                subgraphFlowId: 'unknown',
+                subgraphFlowName: 'Unknown Subgraph',
+                previousNodeIds: [],
+                depth: namespace.length
+            }
+        }
+
+        // Fallback: No namespace provided, use legacy metadata-based detection
         const isInParentMetadata = !!this.nodeMetadataMap[nodeId]
         const wasAlreadyStreamedAsParent = this.streamedParentNodeIds.has(nodeId)
 

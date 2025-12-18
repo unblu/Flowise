@@ -230,11 +230,16 @@ export class NativeLangGraphExecutor {
             }
         }
 
-        if (streaming && streamer) {
-            streamer.streamStart()
+        // Always use streaming internally to collect executedData for all nodes (including subgraphs)
+        // The streamer will only emit SSE events if sseStreamer is provided
+        if (streamer) {
+            if (streaming) {
+                streamer.streamStart()
+            }
             return this.executeWithStreaming(compiledGraph, initialState, configWithRuntime, streamer, terminalNodeIds || new Set(), logCtx)
         }
 
+        // Fallback if no streamer (shouldn't happen in practice)
         const result = await compiledGraph.invoke(initialState, configWithRuntime)
         return { state: result }
     }
@@ -287,12 +292,17 @@ export class NativeLangGraphExecutor {
             }
         }
 
-        if (streaming && streamer) {
-            streamer.streamStart()
+        // Always use streaming internally to collect executedData for all nodes (including subgraphs)
+        // The streamer will only emit SSE events if sseStreamer is provided
+        if (streamer) {
+            if (streaming) {
+                streamer.streamStart()
+            }
             await streamer.restoreFromCheckpoint(compiledGraph, configWithRuntime)
             return this.executeWithStreaming(compiledGraph, resumeCommand, configWithRuntime, streamer, terminalNodeIds || new Set(), logCtx)
         }
 
+        // Fallback if no streamer (shouldn't happen in practice)
         const result = await compiledGraph.invoke(resumeCommand, configWithRuntime)
         return { state: result }
     }
@@ -328,18 +338,37 @@ export class NativeLangGraphExecutor {
 
         try {
             // Use durability: "sync" to ensure checkpoints are saved synchronously
+            // Use subgraphs: true to also stream node updates from subgraphs (ExecuteFlow nodes)
             const streamResult = await compiledGraph.stream(input, {
                 ...config,
                 streamMode: 'updates',
-                durability: 'sync'
+                durability: 'sync',
+                subgraphs: true
             })
 
             let currentNodeTimer: ReturnType<typeof lgTimer.start> | undefined
             let chunkCount = 0
 
-            for await (const chunk of streamResult) {
+            for await (const streamEvent of streamResult) {
                 chunkCount++
-                logger.debug(`[LangGraph] Stream chunk ${chunkCount}: ${JSON.stringify(Object.keys(chunk))}`)
+
+                // With subgraphs: true, the stream yields tuples [namespace, chunk]
+                // - namespace is an array like [] for parent nodes or ['executeFlow_0'] for subgraph nodes
+                // - chunk is the actual node update { nodeId: result }
+                let namespace: string[] = []
+                let chunk: Record<string, any>
+
+                if (Array.isArray(streamEvent)) {
+                    // Subgraph format: [namespace, chunk]
+                    namespace = streamEvent[0] as string[]
+                    chunk = streamEvent[1] as Record<string, any>
+                } else {
+                    // Fallback for non-subgraph format (shouldn't happen with subgraphs: true)
+                    chunk = streamEvent as Record<string, any>
+                }
+
+                const isSubgraphEvent = namespace.length > 0
+                logger.debug(`[LangGraph] Stream chunk ${chunkCount}: namespace=${JSON.stringify(namespace)}, keys=${JSON.stringify(Object.keys(chunk))}`)
 
                 // Check for __interrupt__ in the chunk
                 if ('__interrupt__' in chunk) {
@@ -362,12 +391,12 @@ export class NativeLangGraphExecutor {
                     nodeCount++
                     const result = nodeResult as any
 
-                    // Log node start
+                    // Log node start (pass namespace info in result for debugging)
                     lgLog.exec.nodeStart(
                         nodeId,
                         result.__nodeType || 'unknown',
                         result.__nodeName || nodeId,
-                        result,
+                        { ...result, __subgraphNamespace: isSubgraphEvent ? namespace : undefined },
                         nodeCount,
                         undefined,
                         logCtx
@@ -380,21 +409,25 @@ export class NativeLangGraphExecutor {
                         durationMs: 0
                     })
 
-                    streamer.streamNodeStatus(nodeId, 'FINISHED', result)
+                    // Pass namespace to streamer so it can properly identify subgraph nodes
+                    streamer.streamNodeStatus(nodeId, 'FINISHED', result, undefined, isSubgraphEvent ? namespace : undefined)
 
-                    // Merge state
-                    finalState = {
-                        ...finalState,
-                        messages: [...(finalState.messages || []), ...(result.messages || [])],
-                        state: { ...finalState.state, ...(result.state || {}) },
-                        output: result.output !== undefined ? result.output : finalState.output
+                    // Merge state - only merge from non-subgraph nodes to avoid duplicates
+                    // Subgraph state is already merged into the parent's state by LangGraph
+                    if (!isSubgraphEvent) {
+                        finalState = {
+                            ...finalState,
+                            messages: [...(finalState.messages || []), ...(result.messages || [])],
+                            state: { ...finalState.state, ...(result.state || {}) },
+                            output: result.output !== undefined ? result.output : finalState.output
+                        }
+
+                        // Log state change
+                        lgLog.state.change(nodeId, finalState, result, logCtx)
                     }
 
-                    // Log state change
-                    lgLog.state.change(nodeId, finalState, result, logCtx)
-
-                    // Stream output token for terminal nodes
-                    if (result.output && terminalNodeIds.has(nodeId)) {
+                    // Stream output token for terminal nodes (parent graph only)
+                    if (!isSubgraphEvent && result.output && terminalNodeIds.has(nodeId)) {
                         let outputContent: string | undefined
                         if (typeof result.output === 'string') {
                             outputContent = result.output
