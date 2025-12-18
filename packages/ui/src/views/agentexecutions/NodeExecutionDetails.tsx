@@ -31,13 +31,75 @@ import toolSVG from '@/assets/images/tool.svg'
 // Project imports
 import { MemoizedReactMarkdown } from '@/ui-component/markdown/MemoizedReactMarkdown'
 import { SafeHTML } from '@/ui-component/safe/SafeHTML'
-import { AGENTFLOW_ICONS, baseURL } from '@/store/constant'
+import { AGENTFLOW_ICONS, getBaseURL } from '@/store/constant'
 import { JSONViewer } from '@/ui-component/json/JsonViewer'
 import ReactJson from 'flowise-react-json-view'
 import { CodeEditor } from '@/ui-component/editor/CodeEditor'
 import SourceDocDialog from '@/ui-component/dialog/SourceDocDialog'
 
 import predictionApi from '@/api/prediction'
+
+/**
+ * Normalizes a message to have explicit role and content properties.
+ * Handles both plain objects {role, content} and serialized LangChain messages.
+ * LangChain messages have format: {lc, type, id: ["langchain_core", "messages", "HumanMessage"], kwargs: {content, ...}}
+ */
+const normalizeMessage = (message) => {
+    // Already has role property - return as is
+    if (message.role) {
+        return message
+    }
+
+    // Handle serialized LangChain message format
+    if (message.type === 'constructor' && message.id && Array.isArray(message.id) && message.kwargs) {
+        const messageType = message.id[message.id.length - 1] // e.g., "HumanMessage", "AIMessage"
+        let role = 'user'
+
+        switch (messageType) {
+            case 'HumanMessage':
+                role = 'user'
+                break
+            case 'AIMessage':
+                role = 'assistant'
+                break
+            case 'SystemMessage':
+                role = 'system'
+                break
+            case 'ToolMessage':
+                role = 'tool'
+                break
+            case 'FunctionMessage':
+                role = 'function'
+                break
+            default:
+                role = messageType?.toLowerCase()?.replace('message', '') || 'user'
+        }
+
+        return {
+            role,
+            content: message.kwargs.content,
+            name: message.kwargs.name,
+            tool_calls: message.kwargs.tool_calls,
+            tool_call_id: message.kwargs.tool_call_id,
+            additional_kwargs: message.kwargs.additional_kwargs
+        }
+    }
+
+    // Fallback - return with default role
+    return {
+        role: 'user',
+        content: message.content || message,
+        ...message
+    }
+}
+
+/**
+ * Normalizes an array of messages to ensure consistent format for rendering
+ */
+const normalizeMessages = (messages) => {
+    if (!Array.isArray(messages)) return []
+    return messages.map(normalizeMessage)
+}
 
 export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, onProceedSuccess }) => {
     const [dataView, setDataView] = useState('rendered')
@@ -179,7 +241,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
     const downloadFile = async (fileAnnotation) => {
         try {
             const response = await axios.post(
-                `${baseURL}/api/v1/openai-assistants-file/download`,
+                `${getBaseURL()}/api/v1/openai-assistants-file/download`,
                 { fileName: fileAnnotation.fileName, chatflowId: metadata?.agentflowId, chatId: metadata?.sessionId },
                 { responseType: 'blob' }
             )
@@ -294,7 +356,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                 >
                                     <img
                                         style={{ width: '100%', height: '100%', padding: 5, objectFit: 'contain' }}
-                                        src={`${baseURL}/api/v1/node-icon/${nodeName}`}
+                                        src={`${getBaseURL()}/api/v1/node-icon/${nodeName}`}
                                         alt={nodeName}
                                     />
                                 </div>
@@ -422,10 +484,10 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                                     (t) => t.name === tool.name
                                                                 )
                                                                 if (matchingTool && matchingTool.toolNode && matchingTool.toolNode.name) {
-                                                                    return `${baseURL}/api/v1/node-icon/${matchingTool.toolNode.name}`
+                                                                    return `${getBaseURL()}/api/v1/node-icon/${matchingTool.toolNode.name}`
                                                                 }
                                                             }
-                                                            return `${baseURL}/api/v1/node-icon/${tool.name}`
+                                                            return `${getBaseURL()}/api/v1/node-icon/${tool.name}`
                                                         })()}
                                                         alt={tool.name}
                                                         onError={(e) => {
@@ -474,7 +536,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                         Input
                     </Typography>
                     {data && data.input && data.input.messages && Array.isArray(data.input.messages) && data.input.messages.length > 0 ? (
-                        data.input.messages.map((message, index) => (
+                        normalizeMessages(data.input.messages).map((message, index) => (
                             <Box
                                 key={index}
                                 sx={{
@@ -571,10 +633,10 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                                             matchingTool.toolNode &&
                                                                             matchingTool.toolNode.name
                                                                         ) {
-                                                                            return `${baseURL}/api/v1/node-icon/${matchingTool.toolNode.name}`
+                                                                            return `${getBaseURL()}/api/v1/node-icon/${matchingTool.toolNode.name}`
                                                                         }
                                                                     }
-                                                                    return `${baseURL}/api/v1/node-icon/${toolCall.name}`
+                                                                    return `${getBaseURL()}/api/v1/node-icon/${toolCall.name}`
                                                                 })()}
                                                                 alt={toolCall.name}
                                                                 onError={(e) => {
@@ -644,10 +706,10 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                     ) {
                                                         const matchingTool = data.output.availableTools.find((t) => t.name === message.name)
                                                         if (matchingTool && matchingTool.toolNode && matchingTool.toolNode.name) {
-                                                            return `${baseURL}/api/v1/node-icon/${matchingTool.toolNode.name}`
+                                                            return `${getBaseURL()}/api/v1/node-icon/${matchingTool.toolNode.name}`
                                                         }
                                                     }
-                                                    return `${baseURL}/api/v1/node-icon/${message.name}`
+                                                    return `${getBaseURL()}/api/v1/node-icon/${message.name}`
                                                 })()}
                                                 alt={message.name}
                                                 onError={(e) => {
@@ -741,7 +803,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                                 component='img'
                                                                 image={
                                                                     artifact.data.startsWith('FILE-STORAGE::')
-                                                                        ? `${baseURL}/api/v1/get-upload-file?chatflowId=${
+                                                                        ? `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${
                                                                               metadata?.agentflowId
                                                                           }&chatId=${metadata?.sessionId}&fileName=${artifact.data.replace(
                                                                               'FILE-STORAGE::',
@@ -815,7 +877,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                     component='img'
                                                     image={
                                                         content.type === 'stored-file'
-                                                            ? `${baseURL}/api/v1/get-upload-file?chatflowId=${metadata?.agentflowId}&chatId=${metadata?.sessionId}&fileName=${content.name}`
+                                                            ? `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${metadata?.agentflowId}&chatId=${metadata?.sessionId}&fileName=${content.name}`
                                                             : content.name
                                                     }
                                                     onError={(e) => {
@@ -1000,7 +1062,7 @@ export const NodeExecutionDetails = ({ data, label, status, metadata, isPublic, 
                                                             component='img'
                                                             image={
                                                                 artifact.data.startsWith('FILE-STORAGE::')
-                                                                    ? `${baseURL}/api/v1/get-upload-file?chatflowId=${
+                                                                    ? `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${
                                                                           metadata?.agentflowId
                                                                       }&chatId=${metadata?.sessionId}&fileName=${artifact.data.replace(
                                                                           'FILE-STORAGE::',

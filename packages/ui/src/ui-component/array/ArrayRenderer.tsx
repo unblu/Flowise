@@ -18,6 +18,29 @@ export const ArrayRenderer = ({ inputParam, data, disabled, isDocStore = false }
     const flowContextValue = useContext(flowContext)
     const { reactFlowInstance } = flowContextValue || {}
 
+    // Sync array data to ReactFlow state (ensures data persists on save)
+    const syncToReactFlow = (updatedArrayItems) => {
+        if (!reactFlowInstance) return
+
+        reactFlowInstance.setNodes((nds) =>
+            nds.map((node) => {
+                if (node.id === data.id) {
+                    return {
+                        ...node,
+                        data: {
+                            ...node.data,
+                            inputs: {
+                                ...node.data.inputs,
+                                [inputParam.name]: updatedArrayItems
+                            }
+                        }
+                    }
+                }
+                return node
+            })
+        )
+    }
+
     // Handler for when input values change within array items
     const handleItemInputChange = ({ inputParam: changedParam, newValue }, itemIndex) => {
         // Create deep copy to avoid mutating state directly
@@ -43,6 +66,9 @@ export const ArrayRenderer = ({ inputParam, data, disabled, isDocStore = false }
         setArrayItems(updatedArrayItems)
         data.inputs[inputParam.name] = updatedArrayItems
         clonedData.inputs[inputParam.name] = updatedArrayItems
+
+        // Sync to ReactFlow state to persist on save
+        syncToReactFlow(updatedArrayItems)
 
         // Recalculate display parameters based on new values
         const newItemParams = showHideInputs(clonedData, 'inputParams', cloneDeep(inputParam.array), itemIndex)
@@ -147,6 +173,9 @@ export const ArrayRenderer = ({ inputParam, data, disabled, isDocStore = false }
         setArrayItems(updatedArrayItems)
         data.inputs[inputParam.name] = updatedArrayItems
 
+        // Sync to ReactFlow state to persist on save
+        syncToReactFlow(updatedArrayItems)
+
         // Calculate display parameters for all items including new one
         const updatedItemParameters = []
         for (let i = 0; i < updatedArrayItems.length; i += 1) {
@@ -165,6 +194,9 @@ export const ArrayRenderer = ({ inputParam, data, disabled, isDocStore = false }
         const updatedArrayItems = arrayItems.filter((_, i) => i !== indexToDelete)
         setArrayItems(updatedArrayItems)
         data.inputs[inputParam.name] = updatedArrayItems
+
+        // Sync to ReactFlow state to persist on save
+        syncToReactFlow(updatedArrayItems)
 
         const updatedItemParameters = itemParameters.filter((_, i) => i !== indexToDelete)
         setItemParameters(updatedItemParameters)

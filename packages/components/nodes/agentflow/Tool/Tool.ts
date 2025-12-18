@@ -1,7 +1,8 @@
-import { ICommonObject, INode, INodeData, INodeOptionsValue, INodeParams, IServerSideEventStreamer } from '../../../src/Interface'
-import { updateFlowState } from '../utils'
+import { ICommonObject, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
+import { updateFlowState, getStateFromInput } from '../utils'
 import { processTemplateVariables } from '../../../src/utils'
 import { Tool } from '@langchain/core/tools'
+import { ToolMessage } from '@langchain/core/messages'
 import { ARTIFACTS_PREFIX, TOOL_ARGS_PREFIX } from '../../../src/agents'
 import zodToJsonSchema from 'zod-to-json-schema'
 
@@ -186,7 +187,15 @@ class Tool_Agentflow implements INode {
         }
     }
 
-    async run(nodeData: INodeData, input: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - messages: ToolMessage with the tool output
+     * - state: Updated flow state
+     * - output: Tool execution result
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         const selectedTool = (nodeData.inputs?.selectedTool as string) || (nodeData.inputs?.toolAgentflowSelectedTool as string)
         const selectedToolConfig =
             (nodeData?.inputs?.selectedToolConfig as ICommonObject) ||
@@ -196,10 +205,9 @@ class Tool_Agentflow implements INode {
         const toolInputArgs = nodeData.inputs?.toolInputArgs as IToolInputArgs[]
         const _toolUpdateState = nodeData.inputs?.toolUpdateState
 
-        const state = options.agentflowRuntime?.state as ICommonObject
-        const chatId = options.chatId as string
-        const isLastNode = options.isLastNode as boolean
-        const isStreamable = isLastNode && options.sseStreamer !== undefined
+        // Get state from LangGraph input
+        const state = getStateFromInput(input)
+        const userInput = typeof input === 'string' ? input : input?.__userInput || ''
 
         const abortController = options.abortController as AbortController
 
@@ -278,8 +286,8 @@ class Tool_Agentflow implements INode {
             chatflowId: options.chatflowid,
             sessionId: options.sessionId,
             chatId: options.chatId,
-            input: input,
-            state: options.agentflowRuntime?.state
+            input: userInput,
+            state: state
         }
 
         try {
@@ -326,28 +334,26 @@ class Tool_Agentflow implements INode {
                 toolOutput = JSON.stringify(toolOutput, null, 2)
             }
 
-            if (isStreamable) {
-                const sseStreamer: IServerSideEventStreamer = options.sseStreamer
-                sseStreamer.streamTokenEvent(chatId, toolOutput)
-            }
-
             newState = processTemplateVariables(newState, toolOutput)
 
-            const returnOutput = {
-                id: nodeData.id,
-                name: this.name,
-                input: {
-                    toolInputArgs: toolInput ?? toolInputArgs,
-                    selectedTool: selectedTool
-                },
+            // Return LangGraph-compatible state update with additional fields for UI display
+            return {
+                messages: [new ToolMessage({
+                    content: toolOutput,
+                    tool_call_id: nodeData.id,
+                    name: selectedTool
+                })],
+                state: newState,
                 output: {
                     content: toolOutput,
                     artifacts: parsedArtifacts
                 },
-                state: newState
+                // Additional fields for UI Execution display (backwards compatible)
+                input: {
+                    toolInputArgs: toolInput ?? toolInputArgs,
+                    selectedTool: selectedTool
+                }
             }
-
-            return returnOutput
         } catch (e) {
             throw new Error(e)
         }

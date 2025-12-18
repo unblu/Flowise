@@ -9,7 +9,7 @@ import { IconSearch, IconX } from '@tabler/icons-react'
 // API
 
 // const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { HIDE_CANVAS_DIALOG, SHOW_CANVAS_DIALOG } from '@/store/actions'
 import useApi from '@/hooks/useApi'
 
@@ -169,7 +169,7 @@ const ComponentsListDialog = ({ show, dialogProps, onCancel, apiCall, onSelected
                                         objectFit: 'contain'
                                     }}
                                     alt={loader.name}
-                                    src={`${baseURL}/api/v1/node-icon/${loader.name}`}
+                                    src={`${getBaseURL()}/api/v1/node-icon/${loader.name}`}
                                 />
                             </div>
                             <Typography>{loader.label}</Typography>

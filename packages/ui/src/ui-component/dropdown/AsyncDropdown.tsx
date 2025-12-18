@@ -12,7 +12,7 @@ import { useTheme, styled } from '@mui/material/styles'
 import credentialsApi from '@/api/credentials'
 
 // const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { flowContext } from '@/store/context/ReactFlowContext'
 import { getAvailableNodesForVariable } from '@/utils/genericHelper'
 
@@ -47,7 +47,7 @@ const fetchList = async ({ name, nodeData, previousNodes, currentNode }) => {
 
     let lists = await axios
         .post(
-            `${baseURL}/api/v1/node-load-method/${nodeData.name}`,
+            `${getBaseURL()}/api/v1/node-load-method/${nodeData.name}`,
             { ...nodeData, loadMethod, previousNodes, currentNode, credential: credentialId },
             config
         )
@@ -161,7 +161,7 @@ export const AsyncDropdown = ({
                 }
                 for (let j = 0; j < response.length; j += 1) {
                     if (response[j].imageSrc) {
-                        const imageSrc = `${baseURL}/api/v1/node-icon/${response[j].name}`
+                        const imageSrc = `${getBaseURL()}/api/v1/node-icon/${response[j].name}`
                         response[j].imageSrc = imageSrc
                     }
                 }

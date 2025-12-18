@@ -20,7 +20,13 @@ import errorHandlerMiddleware from './middlewares/errors'
 import { WHITELIST_URLS } from './utils/constants'
 import { initializeJwtCookieMiddleware, verifyToken } from './unblu/middleware/passport'
 import { IdentityManager } from './IdentityManager'
-import { unbluAuthMiddleware, isUnbluAuthEnabled } from './middlewares/unbluAuth'
+import { unbluAuthMiddleware, isUnbluAuthEnabled, hasJwtCookie, hasUnbluBearerToken } from './middlewares/unbluAuth'
+import {
+    proxyAssetRewriteMiddleware,
+    isProxyAssetRewriteEnabled,
+    proxyApiRewriteMiddleware,
+    isProxyApiRewriteEnabled
+} from './middlewares/proxyAssetRewrite'
 import { SSEStreamer } from './utils/SSEStreamer'
 import { validateAPIKey } from './utils/validateKey'
 import { LoggedInUser } from './unblu/Interface.Enterprise'
@@ -202,6 +208,14 @@ export class App {
         // Switch off the default 'X-Powered-By: Express' header
         this.app.disable('x-powered-by')
 
+        // API path rewrite middleware for proxy deployments
+        // When enabled, rewrites nested API paths to root API paths
+        // e.g., /aria-ui/api/v1/settings → /api/v1/settings
+        // Must be registered early, before auth middleware checks for /api/v1
+        if (isProxyApiRewriteEnabled()) {
+            this.app.use(proxyApiRewriteMiddleware)
+        }
+
         // Add the expressRequestLogger middleware to log all requests
         this.app.use(expressRequestLogger)
 
@@ -229,10 +243,11 @@ export class App {
                     const isWhitelisted = whitelistURLs.some((url) => req.path.startsWith(url))
                     if (isWhitelisted) {
                         next()
-                    } else if (req.headers['x-request-from'] === 'internal') {
+                    } else if (hasJwtCookie(req)) {
+                        // Priority 1: Cookie JWT (UI sessions, works with both internal and external requests)
                         verifyToken(req, res, next)
-                    } else if (isUnbluAuthEnabled()) {
-                        // Use Unblu JWT-based authentication when enabled
+                    } else if (isUnbluAuthEnabled() && hasUnbluBearerToken(req)) {
+                        // Priority 2: Unblu JWT Bearer token (API calls from Unblu)
                         unbluAuthMiddleware(req, res, next)
                     } else {
                         // Default API key authentication (original behavior)
@@ -347,6 +362,13 @@ export class App {
         const packagePath = getNodeModulesPackagePath('flowise-ui')
         const uiBuildPath = path.join(packagePath, 'build')
         const uiHtmlPath = path.join(packagePath, 'build', 'index.html')
+
+        // Asset path rewrite middleware for proxy deployments
+        // When enabled, rewrites nested asset paths to root asset paths
+        // e.g., /aria-ui/v2/agentcanvas/assets/index.js → /assets/index.js
+        if (isProxyAssetRewriteEnabled()) {
+            this.app.use(proxyAssetRewriteMiddleware)
+        }
 
         this.app.use('/', express.static(uiBuildPath))
 

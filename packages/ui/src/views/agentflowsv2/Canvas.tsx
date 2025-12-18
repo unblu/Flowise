@@ -113,6 +113,41 @@ const AgentflowCanvas = () => {
 
     // ==============================|| Events & Actions ||============================== //
 
+    /**
+     * Enrich edge data with labels and colors (used when loading flows)
+     */
+    const enrichEdgeData = (edge) => {
+        const nodeName = edge.sourceHandle?.split('_')[0] || ''
+        const targetNodeName = edge.targetHandle?.split('_')[0] || ''
+
+        const targetColor = AGENTFLOW_ICONS.find((icon) => icon.name === targetNodeName)?.color ?? theme.palette.primary.main
+        const sourceColor = AGENTFLOW_ICONS.find((icon) => icon.name === nodeName)?.color ?? theme.palette.primary.main
+
+        let edgeLabel = edge.data?.edgeLabel
+        if (!edgeLabel) {
+            if (nodeName === 'conditionAgentflow' || nodeName === 'conditionAgentAgentflow') {
+                const _edgeLabel = edge.sourceHandle?.split('-').pop()
+                edgeLabel = (isNaN(_edgeLabel) ? 0 : _edgeLabel).toString()
+            }
+
+            if (nodeName === 'humanInputAgentflow') {
+                edgeLabel = edge.sourceHandle?.split('-').pop()
+                edgeLabel = edgeLabel === '0' ? 'proceed' : 'reject'
+            }
+        }
+
+        return {
+            ...edge,
+            data: {
+                ...edge.data,
+                sourceColor,
+                targetColor,
+                edgeLabel,
+                isHumanInput: nodeName === 'humanInputAgentflow'
+            }
+        }
+    }
+
     const onConnect = (params) => {
         if (!isValidConnectionAgentflowV2(params, reactFlowInstance)) {
             return
@@ -160,9 +195,10 @@ const AgentflowCanvas = () => {
         try {
             const flowData = JSON.parse(file)
             const nodes = flowData.nodes || []
+            const edges = (flowData.edges || []).map(enrichEdgeData)
 
             setNodes(nodes)
-            setEdges(flowData.edges || [])
+            setEdges(edges)
             setTimeout(() => setDirty(), 0)
         } catch (e) {
             console.error(e)
@@ -302,7 +338,8 @@ const AgentflowCanvas = () => {
             })
             const nodes = reactFlowInstance.getNodes()
 
-            if (nodeData.name === 'startAgentflow' && nodes.find((node) => node.data.name === 'startAgentflow')) {
+            const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+            if (startNodeNames.includes(nodeData.name) && nodes.find((node) => startNodeNames.includes(node.data.name))) {
                 enqueueSnackbar({
                     message: 'Only one start node is allowed',
                     options: {
@@ -527,8 +564,9 @@ const AgentflowCanvas = () => {
         if (getSpecificChatflowApi.data) {
             const chatflow = getSpecificChatflowApi.data
             const initialFlow = chatflow.flowData ? JSON.parse(chatflow.flowData) : []
+            const edges = (initialFlow.edges || []).map(enrichEdgeData)
             setNodes(initialFlow.nodes || [])
-            setEdges(initialFlow.edges || [])
+            setEdges(edges)
             dispatch({ type: SET_CHATFLOW, chatflow })
         } else if (getSpecificChatflowApi.error) {
             errorFailed(`Failed to retrieve ${canvasTitle}: ${getSpecificChatflowApi.error.response.data.message}`)

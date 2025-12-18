@@ -6,7 +6,7 @@ import robotPNG from '@/assets/images/robot.png'
 import chatPNG from '@/assets/images/chathistory.png'
 import diskPNG from '@/assets/images/floppy-disc.png'
 import fileAttachmentPNG from '@/assets/images/fileAttachment.png'
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 
 const sequentialStateMessagesSelection = [
     {
@@ -196,7 +196,7 @@ const SelectVariable = ({ availableNodesForVariable, disabled = false, onSelectA
                                                                     objectFit: 'contain'
                                                                 }}
                                                                 alt={node.data.name}
-                                                                src={`${baseURL}/api/v1/node-icon/${node.data.name}`}
+                                                                src={`${getBaseURL()}/api/v1/node-icon/${node.data.name}`}
                                                             />
                                                         </div>
                                                     </ListItemAvatar>

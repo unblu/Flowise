@@ -80,7 +80,7 @@ import useApi from '@/hooks/useApi'
 import { flowContext } from '@/store/context/ReactFlowContext'
 
 // Const
-import { baseURL, maxScroll } from '@/store/constant'
+import { getBaseURL, maxScroll } from '@/store/constant'
 import { enqueueSnackbar as enqueueSnackbarAction, closeSnackbar as closeSnackbarAction } from '@/store/actions'
 
 // Utils
@@ -652,7 +652,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
     const updateLastMessageArtifacts = (artifacts) => {
         artifacts.forEach((artifact) => {
             if (artifact.type === 'png' || artifact.type === 'jpeg') {
-                artifact.data = `${baseURL}/api/v1/get-upload-file?chatflowId=${chatflowid}&chatId=${chatId}&fileName=${artifact.data.replace(
+                artifact.data = `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${chatflowid}&chatId=${chatId}&fileName=${artifact.data.replace(
                     'FILE-STORAGE::',
                     ''
                 )}`
@@ -783,14 +783,21 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
             return allMessages
         })
         if (elem.type.includes('agentflowv2')) {
-            const type = elem.type.includes('approve') ? 'proceed' : 'reject'
-            setFeedbackType(type)
-
-            if (action.data && action.data.input && action.data.input.humanInputEnableFeedback) {
-                setPendingActionData(action.data)
-                setOpenFeedbackDialog(true)
+            // Handle quickreply buttons - send the label as feedback
+            if (elem.type === 'agentflowv2-quickreply-button') {
+                // For quick replies, send the selected value as feedback
+                onSubmitResponse(action.data, elem.label, 'proceed')
             } else {
-                onSubmitResponse(action.data, '', type)
+                // Handle approve/reject buttons
+                const type = elem.type.includes('approve') ? 'proceed' : 'reject'
+                setFeedbackType(type)
+
+                if (action.data && action.data.enableFeedback) {
+                    setPendingActionData(action.data)
+                    setOpenFeedbackDialog(true)
+                } else {
+                    onSubmitResponse(action.data, '', type)
+                }
             }
         } else {
             handleSubmit(undefined, elem.label, action)
@@ -1010,7 +1017,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
         const chatId = params.chatId
         const input = params.question
         params.streaming = true
-        await fetchEventSource(`${baseURL}/api/v1/internal-prediction/${chatflowid}`, {
+        await fetchEventSource(`${getBaseURL()}/api/v1/internal-prediction/${chatflowid}`, {
             openWhenHidden: true,
             method: 'POST',
             body: JSON.stringify(params),
@@ -1161,7 +1168,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
     const downloadFile = async (fileAnnotation) => {
         try {
             const response = await axios.post(
-                `${baseURL}/api/v1/openai-assistants-file/download`,
+                `${getBaseURL()}/api/v1/openai-assistants-file/download`,
                 { fileName: fileAnnotation.fileName, chatflowId: chatflowid, chatId: chatId },
                 { responseType: 'blob' }
             )
@@ -1180,7 +1187,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
 
     const getAgentIcon = (nodeName, instructions) => {
         if (nodeName) {
-            return `${baseURL}/api/v1/node-icon/${nodeName}`
+            return `${getBaseURL()}/api/v1/node-icon/${nodeName}`
         } else if (instructions) {
             return multiagent_supervisorPNG
         } else {
@@ -1209,7 +1216,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                     obj.artifacts = message.artifacts
                     obj.artifacts.forEach((artifact) => {
                         if (artifact.type === 'png' || artifact.type === 'jpeg') {
-                            artifact.data = `${baseURL}/api/v1/get-upload-file?chatflowId=${chatflowid}&chatId=${chatId}&fileName=${artifact.data.replace(
+                            artifact.data = `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${chatflowid}&chatId=${chatId}&fileName=${artifact.data.replace(
                                 'FILE-STORAGE::',
                                 ''
                             )}`
@@ -1220,7 +1227,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                     obj.fileUploads = message.fileUploads
                     obj.fileUploads.forEach((file) => {
                         if (file.type === 'stored-file') {
-                            file.data = `${baseURL}/api/v1/get-upload-file?chatflowId=${chatflowid}&chatId=${chatId}&fileName=${file.name}`
+                            file.data = `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${chatflowid}&chatId=${chatId}&fileName=${file.name}`
                         }
                     })
                 }
@@ -1294,7 +1301,8 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
             setIsConfigLoading(false)
             if (getChatflowConfig.data?.flowData) {
                 let nodes = JSON.parse(getChatflowConfig.data?.flowData).nodes ?? []
-                const startNode = nodes.find((node) => node.data.name === 'startAgentflow')
+                const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+                const startNode = nodes.find((node) => startNodeNames.includes(node.data.name))
                 if (startNode) {
                     const startInputType = startNode.data.inputs?.startInputType
                     setStartInputType(startInputType)
@@ -1675,7 +1683,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
             const abortController = new AbortController()
             setTtsStreamingState((prev) => ({ ...prev, abortController }))
 
-            const response = await fetch('/api/v1/text-to-speech/generate', {
+            const response = await fetch(`${getBaseURL()}/api/v1/text-to-speech/generate`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -2161,7 +2169,7 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
             const artifact = newArtifacts[i]
             if (artifact && (artifact.type === 'png' || artifact.type === 'jpeg')) {
                 const data = artifact.data
-                newArtifacts[i].data = `${baseURL}/api/v1/get-upload-file?chatflowId=${chatflowid}&chatId=${chatId}&fileName=${data.replace(
+                newArtifacts[i].data = `${getBaseURL()}/api/v1/get-upload-file?chatflowId=${chatflowid}&chatId=${chatId}&fileName=${data.replace(
                     'FILE-STORAGE::',
                     ''
                 )}`
@@ -2675,9 +2683,27 @@ const ChatMessage = ({ open, chatflowid, isAgentCanvas, isDialog, previews, setP
                                                                 >
                                                                     {elem.label}
                                                                 </Button>
+                                                            ) : elem.type === 'agentflowv2-quickreply-button' ? (
+                                                                <Button
+                                                                    sx={{
+                                                                        width: 'max-content',
+                                                                        borderRadius: '20px',
+                                                                        background: customization.isDarkMode ? 'transparent' : 'white'
+                                                                    }}
+                                                                    variant='outlined'
+                                                                    color='primary'
+                                                                    key={index}
+                                                                    onClick={() => handleActionClick(elem, message.action)}
+                                                                >
+                                                                    {elem.label}
+                                                                </Button>
                                                             ) : (
                                                                 <Button
-                                                                    sx={{ width: 'max-content', borderRadius: '20px', background: 'white' }}
+                                                                    sx={{
+                                                                        width: 'max-content',
+                                                                        borderRadius: '20px',
+                                                                        background: customization.isDarkMode ? 'transparent' : 'white'
+                                                                    }}
                                                                     variant='outlined'
                                                                     key={index}
                                                                     onClick={() => handleActionClick(elem, message.action)}

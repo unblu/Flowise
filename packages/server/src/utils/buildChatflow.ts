@@ -69,6 +69,8 @@ import { FLOWISE_METRIC_COUNTERS, FLOWISE_COUNTER_STATUS, IMetricsProvider } fro
 import { getWorkspaceSearchOptions } from '../unblu/utils/ControllerServiceUtils'
 import { OMIT_QUEUE_JOB_DATA } from './constants'
 import { executeAgentFlow } from './buildAgentflow'
+import { executeAgentFlowLangGraph, NativeLangGraphExecutor, NativeGraphBuildContext, ExecuteNativeFlowOptions } from './langgraph'
+import { FlowDataFilter } from './langgraph/FlowDataFilter'
 import { Workspace } from '../unblu/database/entities/workspace.entity'
 import { Organization } from '../unblu/database/entities/organization.entity'
 
@@ -471,29 +473,168 @@ export const executeFlow = async ({
 
     const isAgentFlowV2 = chatflow.type === 'AGENTFLOW'
     if (isAgentFlowV2) {
-        return executeAgentFlow({
-            componentNodes,
-            incomingInput,
-            chatflow,
-            chatId,
-            evaluationRunId,
+        // All Agentflows use LangGraph execution
+        logger.info(`[LangGraph] Executing Agentflow ${chatflow.id} with LangGraph`)
+
+        // Parse flow data
+        const flowData = chatflow.flowData
+        const parsedFlowData: IReactFlowObject = JSON.parse(flowData)
+
+        // Filter out UI-only nodes (like StickyNote) and unreachable nodes before execution
+        const flowDataFilter = new FlowDataFilter()
+        const filterResult = flowDataFilter.filterUIOnlyNodes(parsedFlowData)
+
+        // Use filtered flow data for execution
+        const filteredFlowData = filterResult.flowData
+        const reactFlowNodes = filteredFlowData.nodes
+
+        // Use native LangGraph executor
+        const nativeContext: NativeGraphBuildContext = {
+            flowData: filteredFlowData,
+            chatflowId: chatflow.id,
             appDataSource,
-            telemetry,
+            databaseEntities,
+            componentNodes,
             cachePool,
-            usageCacheManager,
+            overrideConfig: incomingInput.overrideConfig
+        }
+
+        const nativeOptions: ExecuteNativeFlowOptions = {
+            question: incomingInput.question || '',
+            chatId,
+            sessionId: incomingInput.sessionId,
+            threadId: chatId,
             sseStreamer,
+            streaming: !!sseStreamer,
+            humanInput: (incomingInput as any).humanInput,
+            abortController: signal,
+            uploads: incomingInput.uploads,
+            prependedChatHistory: incomingInput.history,
             baseURL,
-            isInternal,
-            uploadedFilesContent,
-            fileUploads,
-            signal,
-            isTool,
             orgId,
+            workspaceId
+        }
+
+        // Create and use native executor
+        const nativeExecutor = new NativeLangGraphExecutor(componentNodes)
+        const result = await nativeExecutor.execute(nativeContext, nativeOptions)
+        logger.info(`[LangGraph] Execution result: ${JSON.stringify({
+            output: result.output,
+            chatId: result.chatId,
+            sessionId: result.sessionId,
+            messagesCount: result.messages.length,
+            isInterrupted: result.isInterrupted
+        })}`)
+
+        // Handle interrupted execution (HumanInput node waiting for input)
+        if (result.isInterrupted) {
+            logger.info(`[LangGraph] Execution interrupted - waiting for human input`)
+
+            // Use executedData from the result (collected by NodeStatusStreamer)
+            const agentFlowExecutedData = result.executedData || []
+
+            // Create execution record with STOPPED state
+            const { Execution } = await import('../database/entities/Execution')
+            const newExecution = new Execution()
+            Object.assign(newExecution, {
+                agentflowId: chatflow.id,
+                state: 'STOPPED',
+                sessionId: result.sessionId,
+                workspaceId,
+                executionData: JSON.stringify(agentFlowExecutedData)
+            })
+            const execution = appDataSource.getRepository(Execution).create(newExecution)
+            const savedExecution = await appDataSource.getRepository(Execution).save(execution)
+            logger.info(`[LangGraph] Saved STOPPED execution: ${savedExecution.id}`)
+
+            if (sseStreamer) {
+                sseStreamer.streamAgentFlowExecutedDataEvent(chatId, agentFlowExecutedData)
+            }
+
+            return {
+                text: result.output,
+                question: incomingInput.question,
+                chatId: result.chatId,
+                sessionId: result.sessionId,
+                executionId: savedExecution.id,
+                agentFlowExecutedData,
+                messages: result.messages,
+                state: result.state,
+                isInterrupted: true,
+                humanInputAction: result.humanInputAction
+            }
+        }
+
+        // Use executedData from the result (collected by NodeStatusStreamer)
+        const agentFlowExecutedData = result.executedData || []
+
+        // Create execution record
+        const { Execution } = await import('../database/entities/Execution')
+        const newExecution = new Execution()
+        Object.assign(newExecution, {
+            agentflowId: chatflow.id,
+            state: 'FINISHED',
+            sessionId: result.sessionId,
             workspaceId,
-            subscriptionId,
-            productId,
-            authHeaders
+            executionData: JSON.stringify(agentFlowExecutedData)
         })
+        const execution = appDataSource.getRepository(Execution).create(newExecution)
+        const savedExecution = await appDataSource.getRepository(Execution).save(execution)
+
+        // Save chat messages to database
+        const apiMessageId = uuidv4()
+        const chatType = evaluationRunId ? ChatType.EVALUATION : isInternal ? ChatType.INTERNAL : ChatType.EXTERNAL
+
+        // Save user message
+        const userMessage = new ChatMessage()
+        userMessage.id = uuidv4()
+        userMessage.chatflowid = chatflow.id
+        userMessage.chatId = result.chatId
+        userMessage.sessionId = result.sessionId
+        userMessage.chatType = chatType
+        userMessage.role = 'userMessage'
+        userMessage.content = incomingInput.question || ''
+        userMessage.createdDate = new Date()
+        userMessage.executionId = savedExecution.id
+        await utilAddChatMessage(userMessage, appDataSource)
+
+        // Save API message (AI response)
+        const apiMessage = new ChatMessage()
+        apiMessage.id = apiMessageId
+        apiMessage.chatflowid = chatflow.id
+        apiMessage.chatId = result.chatId
+        apiMessage.sessionId = result.sessionId
+        apiMessage.chatType = chatType
+        apiMessage.role = 'apiMessage'
+        apiMessage.content = result.output || ''
+        apiMessage.createdDate = new Date()
+        apiMessage.executionId = savedExecution.id
+        const savedApiMessage = await utilAddChatMessage(apiMessage, appDataSource)
+
+        // Send telemetry
+        await telemetry.sendTelemetry(
+            'prediction_sent',
+            {
+                version: await getAppVersion(),
+                chatflowId: chatflow.id,
+                chatId: result.chatId,
+                type: isInternal ? ChatType.INTERNAL : ChatType.EXTERNAL,
+                flowGraph: getTelemetryFlowObj(reactFlowNodes, filteredFlowData.edges)
+            },
+            orgId
+        )
+
+        return {
+            text: result.output,
+            question: incomingInput.question,
+            chatId: result.chatId,
+            sessionId: result.sessionId,
+            chatMessageId: savedApiMessage?.id,
+            executionId: savedExecution.id,
+            agentFlowExecutedData,
+            messages: result.messages,
+            state: result.state
+        }
     }
 
     /*** Get chatflows and prepare data  ***/
@@ -654,12 +795,12 @@ export const executeFlow = async ({
 
             if (agentflow.followUpPrompts) {
                 const followUpPromptsConfig = JSON.parse(agentflow.followUpPrompts)
-                const generatedFollowUpPrompts = await generateFollowUpPrompts(followUpPromptsConfig, apiMessage.content, {
+                const generatedFollowUpPrompts = (await generateFollowUpPrompts(followUpPromptsConfig, apiMessage.content, {
                     chatId,
                     chatflowid: agentflow.id,
                     appDataSource,
                     databaseEntities
-                })
+                })) as any
                 if (generatedFollowUpPrompts?.questions) {
                     apiMessage.followUpPrompts = JSON.stringify(generatedFollowUpPrompts.questions)
                 }
@@ -859,12 +1000,12 @@ export const executeFlow = async ({
         if (result?.artifacts) apiMessage.artifacts = JSON.stringify(result.artifacts)
         if (chatflow.followUpPrompts) {
             const followUpPromptsConfig = JSON.parse(chatflow.followUpPrompts)
-            const followUpPrompts = await generateFollowUpPrompts(followUpPromptsConfig, apiMessage.content, {
+            const followUpPrompts = (await generateFollowUpPrompts(followUpPromptsConfig, apiMessage.content, {
                 chatId,
                 chatflowid,
                 appDataSource,
                 databaseEntities
-            })
+            })) as any
             if (followUpPrompts?.questions) {
                 apiMessage.followUpPrompts = JSON.stringify(followUpPrompts.questions)
             }

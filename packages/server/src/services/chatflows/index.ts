@@ -17,6 +17,7 @@ import { constructGraphs, getAppVersion, getEndingNodes, getTelemetryFlowObj, is
 import { containsBase64File, updateFlowDataWithFilePaths } from '../../utils/fileRepository'
 import { getRunningExpressApp } from '../../utils/getRunningExpressApp'
 import { utilGetUploadsConfig } from '../../utils/getUploadsConfig'
+import { clearGraphCache } from '../../utils/langgraph'
 import logger from '../../utils/logger'
 import { updateStorageUsage } from '../../utils/quotaUsage'
 
@@ -342,6 +343,12 @@ const updateChatflow = async (
     const newDbChatflow = appServer.AppDataSource.getRepository(ChatFlow).merge(chatflow, updateChatFlow)
     await _checkAndUpdateDocumentStoreUsage(newDbChatflow, chatflow.workspaceId)
     const dbResponse = await appServer.AppDataSource.getRepository(ChatFlow).save(newDbChatflow)
+
+    // Clear the LangGraph cache for this chatflow so next execution uses updated flow data
+    if (updateChatFlow.flowData) {
+        clearGraphCache(chatflow.id)
+        logger.debug(`[ChatflowService] Cleared LangGraph cache for chatflow ${chatflow.id}`)
+    }
 
     return dbResponse
 }

@@ -45,7 +45,7 @@ import useApi from '@/hooks/useApi'
 
 // Store
 import { HIDE_CANVAS_DIALOG, SHOW_CANVAS_DIALOG } from '@/store/actions'
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import useNotifier from '@/utils/useNotifier'
 import { enqueueSnackbar as enqueueSnackbarAction, closeSnackbar as closeSnackbarAction } from '@/store/actions'
 
@@ -135,7 +135,7 @@ function UpsertHistoryRow(props) {
                                                                 objectFit: 'contain'
                                                             }}
                                                             alt={node.name}
-                                                            src={`${baseURL}/api/v1/node-icon/${node.name}`}
+                                                            src={`${getBaseURL()}/api/v1/node-icon/${node.name}`}
                                                         />
                                                     </div>
                                                     <Typography variant='h5'>{node.label}</Typography>

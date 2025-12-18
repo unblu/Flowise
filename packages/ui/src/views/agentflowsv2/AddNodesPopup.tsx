@@ -4,6 +4,9 @@ import PropTypes from 'prop-types'
 
 // material-ui
 import {
+    Accordion,
+    AccordionSummary,
+    AccordionDetails,
     Box,
     InputAdornment,
     OutlinedInput,
@@ -20,7 +23,7 @@ import PerfectScrollbar from 'react-perfect-scrollbar'
 import Transitions from '@/ui-component/extended/Transitions'
 
 // icons
-import { IconSearch } from '@tabler/icons-react'
+import { IconSearch, IconChevronDown } from '@tabler/icons-react'
 
 // const
 import { AGENTFLOW_ICONS } from '@/store/constant'
@@ -46,11 +49,15 @@ interface AddNodesPopupProps {
     onClose: () => void
 }
 
+// Allowed categories for agentflowv2
+const ALLOWED_CATEGORIES = ['Agent Flows', 'Unblu', 'Unblu Messages']
+
 const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPopupProps) => {
     const dispatch = useDispatch()
 
     const [searchValue, setSearchValue] = useState('')
-    const [filteredNodes, setFilteredNodes] = useState<NodeData[]>([])
+    const [groupedNodes, setGroupedNodes] = useState<Record<string, NodeData[]>>({})
+    const [categoryExpanded, setCategoryExpanded] = useState<Record<string, boolean>>({})
     const ps = useRef<HTMLElement | null>(null)
 
     const scrollTop = () => {
@@ -61,8 +68,30 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
     }
 
     const filterNodes = (nodes: NodeData[]) => {
-        // Only show Agent Flows category nodes for agentflowv2
-        return nodes.filter((nd) => nd.category === 'Agent Flows')
+        // Show Agent Flows and Unblu category nodes for agentflowv2
+        return nodes.filter((nd) => ALLOWED_CATEGORIES.includes(nd.category))
+    }
+
+    const groupByCategory = (nodes: NodeData[], isSearch = false) => {
+        const filtered = filterNodes(nodes)
+        const grouped = filtered.reduce((acc, node) => {
+            const category = node.category
+            if (!acc[category]) {
+                acc[category] = []
+            }
+            acc[category].push(node)
+            return acc
+        }, {} as Record<string, NodeData[]>)
+
+        setGroupedNodes(grouped)
+
+        // Expand all categories when searching, otherwise keep first category expanded
+        const expanded: Record<string, boolean> = {}
+        const categories = Object.keys(grouped).sort()
+        categories.forEach((cat, index) => {
+            expanded[cat] = isSearch ? true : index === 0
+        })
+        setCategoryExpanded(expanded)
     }
 
     const getSearchedNodes = (value: string) => {
@@ -80,8 +109,15 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
     const handleSearch = (value: string) => {
         setSearchValue(value)
         const results = getSearchedNodes(value)
-        setFilteredNodes(results)
+        groupByCategory(results, !!value)
         scrollTop()
+    }
+
+    const handleAccordionChange = (category: string) => (_event: React.SyntheticEvent, isExpanded: boolean) => {
+        setCategoryExpanded((prev) => ({
+            ...prev,
+            [category]: isExpanded
+        }))
     }
 
     const onDragStart = (event: React.DragEvent, node: NodeData) => {
@@ -100,13 +136,13 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
         if (node) onClose()
     }, [node, onClose])
 
-    // Initialize filtered nodes when nodesData changes
+    // Initialize grouped nodes when nodesData changes
     useEffect(() => {
         if (nodesData) {
-            const agentFlowNodes = filterNodes(nodesData)
-            setFilteredNodes(agentFlowNodes)
+            groupByCategory(nodesData)
             dispatch({ type: SET_COMPONENT_NODES, componentNodes: nodesData })
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [nodesData, dispatch])
 
     // Reset search when popup closes
@@ -114,9 +150,10 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
         if (!open) {
             setSearchValue('')
             if (nodesData) {
-                setFilteredNodes(filterNodes(nodesData))
+                groupByCategory(nodesData)
             }
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, nodesData])
 
     return (
@@ -204,7 +241,7 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
                                     </Box>
                                 </Box>
 
-                                {/* Nodes List */}
+                                {/* Nodes List with Accordions */}
                                 <PerfectScrollbar
                                     containerRef={(el) => {
                                         ps.current = el
@@ -215,108 +252,156 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
                                     }}
                                 >
                                     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                                        {filteredNodes.map((nodeItem, index) => (
-                                            <Box
-                                                key={nodeItem.name}
-                                                onDragStart={(event) => onDragStart(event, nodeItem)}
-                                                draggable
+                                        {Object.keys(groupedNodes).sort().map((category) => (
+                                            <Accordion
+                                                key={category}
+                                                expanded={categoryExpanded[category] || false}
+                                                onChange={handleAccordionChange(category)}
+                                                disableGutters
+                                                elevation={0}
                                                 sx={{
-                                                    position: 'relative',
-                                                    cursor: 'grab',
-                                                    '&:active': {
-                                                        cursor: 'grabbing'
+                                                    '&:before': { display: 'none' },
+                                                    backgroundColor: '#ffffff',
+                                                    '&.Mui-expanded': {
+                                                        margin: 0
                                                     }
                                                 }}
                                             >
-                                                <Box
+                                                <AccordionSummary
+                                                    expandIcon={<IconChevronDown size={18} color='#5c5f6a' />}
                                                     sx={{
-                                                        display: 'flex',
-                                                        flexDirection: 'column',
-                                                        gap: '10px',
-                                                        padding: '10px 16px',
-                                                        backgroundColor: '#ffffff',
-                                                        borderBottomLeftRadius: index === filteredNodes.length - 1 ? '4px' : 0,
-                                                        borderBottomRightRadius: index === filteredNodes.length - 1 ? '4px' : 0,
-                                                        '&:hover': {
-                                                            backgroundColor: '#f5f5f7'
+                                                        minHeight: 40,
+                                                        padding: '0 16px',
+                                                        borderBottom: '1px solid #dcdce0',
+                                                        '&.Mui-expanded': {
+                                                            minHeight: 40
+                                                        },
+                                                        '& .MuiAccordionSummary-content': {
+                                                            margin: '8px 0',
+                                                            '&.Mui-expanded': {
+                                                                margin: '8px 0'
+                                                            }
                                                         }
                                                     }}
                                                 >
-                                                    <Box
+                                                    <Typography
                                                         sx={{
-                                                            display: 'flex',
-                                                            alignItems: 'flex-start',
-                                                            gap: '8px',
-                                                            width: '100%'
+                                                            fontFamily: '"Rubik", sans-serif',
+                                                            fontWeight: 500,
+                                                            fontSize: '12px',
+                                                            lineHeight: '16px',
+                                                            color: '#26337c',
+                                                            textTransform: 'uppercase',
+                                                            letterSpacing: '0.5px'
                                                         }}
                                                     >
-                                                        {/* Icon */}
+                                                        {category}
+                                                    </Typography>
+                                                </AccordionSummary>
+                                                <AccordionDetails sx={{ padding: 0 }}>
+                                                    {groupedNodes[category].map((nodeItem, index) => (
                                                         <Box
+                                                            key={nodeItem.name}
+                                                            onDragStart={(event) => onDragStart(event, nodeItem)}
+                                                            draggable
                                                             sx={{
-                                                                width: 20,
-                                                                height: 20,
-                                                                flexShrink: 0,
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center'
+                                                                position: 'relative',
+                                                                cursor: 'grab',
+                                                                '&:active': {
+                                                                    cursor: 'grabbing'
+                                                                }
                                                             }}
                                                         >
-                                                            {renderIcon(nodeItem)}
-                                                        </Box>
-                                                        {/* Text content */}
-                                                        <Box
-                                                            sx={{
-                                                                display: 'flex',
-                                                                flexDirection: 'column',
-                                                                gap: '4px',
-                                                                flex: 1,
-                                                                minWidth: 0
-                                                            }}
-                                                        >
-                                                            <Typography
+                                                            <Box
                                                                 sx={{
-                                                                    fontFamily: '"Rubik", sans-serif',
-                                                                    fontWeight: 500,
-                                                                    fontSize: '14px',
-                                                                    lineHeight: '20px',
-                                                                    color: '#26337c',
-                                                                    overflow: 'hidden',
-                                                                    textOverflow: 'ellipsis',
-                                                                    whiteSpace: 'nowrap'
+                                                                    display: 'flex',
+                                                                    flexDirection: 'column',
+                                                                    gap: '10px',
+                                                                    padding: '10px 16px',
+                                                                    backgroundColor: '#ffffff',
+                                                                    '&:hover': {
+                                                                        backgroundColor: '#f5f5f7'
+                                                                    }
                                                                 }}
                                                             >
-                                                                {nodeItem.label}
-                                                            </Typography>
-                                                            <Typography
-                                                                sx={{
-                                                                    fontFamily: '"Rubik", sans-serif',
-                                                                    fontWeight: 400,
-                                                                    fontSize: '12px',
-                                                                    lineHeight: '16px',
-                                                                    color: '#5c5f6a'
-                                                                }}
-                                                            >
-                                                                {nodeItem.description}
-                                                            </Typography>
+                                                                <Box
+                                                                    sx={{
+                                                                        display: 'flex',
+                                                                        alignItems: 'flex-start',
+                                                                        gap: '8px',
+                                                                        width: '100%'
+                                                                    }}
+                                                                >
+                                                                    {/* Icon */}
+                                                                    <Box
+                                                                        sx={{
+                                                                            width: 20,
+                                                                            height: 20,
+                                                                            flexShrink: 0,
+                                                                            display: 'flex',
+                                                                            alignItems: 'center',
+                                                                            justifyContent: 'center'
+                                                                        }}
+                                                                    >
+                                                                        {renderIcon(nodeItem)}
+                                                                    </Box>
+                                                                    {/* Text content */}
+                                                                    <Box
+                                                                        sx={{
+                                                                            display: 'flex',
+                                                                            flexDirection: 'column',
+                                                                            gap: '4px',
+                                                                            flex: 1,
+                                                                            minWidth: 0
+                                                                        }}
+                                                                    >
+                                                                        <Typography
+                                                                            sx={{
+                                                                                fontFamily: '"Rubik", sans-serif',
+                                                                                fontWeight: 500,
+                                                                                fontSize: '14px',
+                                                                                lineHeight: '20px',
+                                                                                color: '#26337c',
+                                                                                overflow: 'hidden',
+                                                                                textOverflow: 'ellipsis',
+                                                                                whiteSpace: 'nowrap'
+                                                                            }}
+                                                                        >
+                                                                            {nodeItem.label}
+                                                                        </Typography>
+                                                                        <Typography
+                                                                            sx={{
+                                                                                fontFamily: '"Rubik", sans-serif',
+                                                                                fontWeight: 400,
+                                                                                fontSize: '12px',
+                                                                                lineHeight: '16px',
+                                                                                color: '#5c5f6a'
+                                                                            }}
+                                                                        >
+                                                                            {nodeItem.description}
+                                                                        </Typography>
+                                                                    </Box>
+                                                                </Box>
+                                                            </Box>
+                                                            {/* Divider line */}
+                                                            {index < groupedNodes[category].length - 1 && (
+                                                                <Box
+                                                                    sx={{
+                                                                        position: 'absolute',
+                                                                        bottom: 0,
+                                                                        left: 16,
+                                                                        right: 16,
+                                                                        height: '1px',
+                                                                        backgroundColor: '#dcdce0'
+                                                                    }}
+                                                                />
+                                                            )}
                                                         </Box>
-                                                    </Box>
-                                                </Box>
-                                                {/* Divider line */}
-                                                {index < filteredNodes.length - 1 && (
-                                                    <Box
-                                                        sx={{
-                                                            position: 'absolute',
-                                                            bottom: 0,
-                                                            left: 0,
-                                                            right: 0,
-                                                            height: '1px',
-                                                            backgroundColor: '#dcdce0'
-                                                        }}
-                                                    />
-                                                )}
-                                            </Box>
+                                                    ))}
+                                                </AccordionDetails>
+                                            </Accordion>
                                         ))}
-                                        {filteredNodes.length === 0 && (
+                                        {Object.keys(groupedNodes).length === 0 && (
                                             <Box sx={{ p: '16px', textAlign: 'center' }}>
                                                 <Typography
                                                     sx={{

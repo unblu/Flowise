@@ -31,7 +31,7 @@ import StopCircleIcon from '@mui/icons-material/StopCircle'
 import CancelIcon from '@mui/icons-material/Cancel'
 
 // const
-import { baseURL, AGENTFLOW_ICONS } from '@/store/constant'
+import { getBaseURL, AGENTFLOW_ICONS } from '@/store/constant'
 
 const CardWrapper = styled(MainCard)(() => ({
     background: '#e9ebf4',
@@ -229,7 +229,7 @@ const AgentFlowNode = ({ data }) => {
         <div ref={ref} onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}>
             <StyledNodeToolbar>
                 <ButtonGroup sx={{ gap: 1 }} variant='outlined' aria-label='Basic button group'>
-                    {data.name !== 'startAgentflow' && (
+                    {!['startAgentflow', 'unbluBotStartAgentflow'].includes(data.name) && (
                         <IconButton
                             size={'small'}
                             title='Duplicate'
@@ -518,7 +518,7 @@ const AgentFlowNode = ({ data }) => {
                                                                 <Box
                                                                     key={`tool-${configIndex}-${toolIndex}-${propIndex}`}
                                                                     component='img'
-                                                                    src={`${baseURL}/api/v1/node-icon/${toolName}`}
+                                                                    src={`${getBaseURL()}/api/v1/node-icon/${toolName}`}
                                                                     alt={toolName}
                                                                     sx={{
                                                                         width: 20,
@@ -616,7 +616,7 @@ const AgentFlowNode = ({ data }) => {
                                                         <Box
                                                             key={`tool-${configIndex}-${toolIndex}`}
                                                             component='img'
-                                                            src={`${baseURL}/api/v1/node-icon/${toolName}`}
+                                                            src={`${getBaseURL()}/api/v1/node-icon/${toolName}`}
                                                             alt={toolName}
                                                             sx={{
                                                                 width: 20,

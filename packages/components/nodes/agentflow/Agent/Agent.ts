@@ -11,7 +11,7 @@ import {
     IServerSideEventStreamer,
     IUsedTool
 } from '../../../src/Interface'
-import { AIMessageChunk, BaseMessageLike, MessageContentText } from '@langchain/core/messages'
+import { AIMessage, AIMessageChunk, BaseMessageLike, MessageContentText } from '@langchain/core/messages'
 import { AnalyticHandler } from '../../../src/handler'
 import { DEFAULT_SUMMARIZER_TEMPLATE } from '../prompt'
 import { ILLMMessage } from '../Interface.Agentflow'
@@ -26,7 +26,10 @@ import {
     getUniqueImageMessages,
     processMessagesWithImages,
     replaceBase64ImagesWithFileReferences,
-    updateFlowState
+    updateFlowState,
+    getStateFromInput,
+    getMessagesFromInput,
+    getUserInputFromInput
 } from '../utils'
 import { convertMultiOptionsToStringArray, getCredentialData, getCredentialParam, processTemplateVariables } from '../../../src/utils'
 import { addSingleFileToStorage } from '../../../src/storageUtils'
@@ -544,7 +547,15 @@ class Agent_Agentflow implements INode {
         }
     }
 
-    async run(nodeData: INodeData, input: string | Record<string, any>, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - messages: AIMessage with agent response
+     * - state: Updated flow state
+     * - output: Agent execution metadata (tools, tokens, etc.)
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         let llmIds: ICommonObject | undefined
         let analyticHandlers = options.analyticHandlers as AnalyticHandler
 
@@ -772,10 +783,11 @@ class Agent_Agentflow implements INode {
             const _agentUpdateState = nodeData.inputs?.agentUpdateState
             const agentMessages = (nodeData.inputs?.agentMessages as unknown as ILLMMessage[]) ?? []
 
-            // Extract runtime state and history
-            const state = options.agentflowRuntime?.state as ICommonObject
+            // Extract runtime state and history from LangGraph input
+            const state = getStateFromInput(input)
             const pastChatHistory = (options.pastChatHistory as BaseMessageLike[]) ?? []
-            const runtimeChatHistory = (options.agentflowRuntime?.chatHistory as BaseMessageLike[]) ?? []
+            const runtimeChatHistory = getMessagesFromInput(input)
+            const userInputString = getUserInputFromInput(input)
             const prependedChatHistory = options.prependedChatHistory as IMessage[]
             const chatId = options.chatId as string
 
@@ -919,7 +931,7 @@ class Agent_Agentflow implements INode {
                     llmNodeInstance,
                     nodeData,
                     userMessage,
-                    input,
+                    userInputString,
                     abortController,
                     options,
                     modelConfig,
@@ -941,10 +953,10 @@ class Agent_Agentflow implements INode {
                     }
                 }
 
-                if (input && typeof input === 'string' && !agentMessages.some((msg) => msg.role === 'user')) {
+                if (userInputString && !agentMessages.some((msg) => msg.role === 'user')) {
                     messages.push({
                         role: 'user',
-                        content: input
+                        content: userInputString
                     })
                 }
             }
@@ -1199,65 +1211,51 @@ class Agent_Agentflow implements INode {
                 pastImageMessagesWithFileRef
             )
 
-            // Only add to runtime chat history if this is the first node
-            const inputMessages = []
-            if (!runtimeChatHistory.length) {
-                if (runtimeImageMessagesWithFileRef.length) {
-                    inputMessages.push(...runtimeImageMessagesWithFileRef)
-                }
-                if (input && typeof input === 'string') {
-                    if (!enableMemory) {
-                        if (!agentMessages.some((msg) => msg.role === 'user')) {
-                            inputMessages.push({ role: 'user', content: input })
-                        } else {
-                            agentMessages.map((msg) => {
-                                if (msg.role === 'user') {
-                                    inputMessages.push({ role: 'user', content: msg.content })
-                                }
-                            })
-                        }
-                    } else {
-                        inputMessages.push({ role: 'user', content: input })
-                    }
-                }
-            }
+            // Build response messages for LangGraph
+            const responseMessages: BaseMessageLike[] = []
 
+            // Add the final assistant response as AIMessage
             const returnResponseAs = nodeData.inputs?.agentReturnResponseAs as string
             let returnRole = 'user'
             if (returnResponseAs === 'assistantMessage') {
                 returnRole = 'assistant'
             }
 
-            // Prepare and return the final output
+            responseMessages.push(new AIMessage({
+                content: finalResponse,
+                name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id,
+                additional_kwargs: {
+                    ...(artifacts && artifacts.length > 0 && { artifacts }),
+                    ...(fileAnnotations && fileAnnotations.length > 0 && { fileAnnotations }),
+                    ...(usedTools && usedTools.length > 0 && { usedTools })
+                }
+            }))
+
+            // Build inputMessages for chatHistory (only for first node - when no runtime chat history)
+            const inputMessages: Array<{ role: string; content: string; name?: string }> = []
+            if (!runtimeChatHistory.length) {
+                if (userInputString) {
+                    inputMessages.push({ role: 'user', content: userInputString })
+                }
+            }
+
+            // Return LangGraph-compatible state update with additional fields for UI display
             return {
-                id: nodeData.id,
-                name: this.name,
+                messages: responseMessages,
+                state: newState,
+                output,
+                // Additional fields for UI Execution display (backwards compatible)
                 input: {
                     messages: messagesWithFileReferences,
                     ...nodeData.inputs
                 },
-                output,
-                state: newState,
                 chatHistory: [
                     ...inputMessages,
-
-                    // Add the messages that were specifically added during tool calls, this enable other nodes to see the full tool call history, temporaraily disabled
-                    // ...toolCallMessages,
-
                     // End with the final assistant response
                     {
                         role: returnRole,
                         content: finalResponse,
-                        name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id,
-                        ...(((artifacts && artifacts.length > 0) ||
-                            (fileAnnotations && fileAnnotations.length > 0) ||
-                            (usedTools && usedTools.length > 0)) && {
-                            additional_kwargs: {
-                                ...(artifacts && artifacts.length > 0 && { artifacts }),
-                                ...(fileAnnotations && fileAnnotations.length > 0 && { fileAnnotations }),
-                                ...(usedTools && usedTools.length > 0 && { usedTools })
-                            }
-                        })
+                        name: nodeData?.label ? nodeData?.label.toLowerCase().replace(/\s/g, '_').trim() : nodeData?.id
                     }
                 ]
             }
@@ -1410,7 +1408,7 @@ class Agent_Agentflow implements INode {
         llmNodeInstance,
         nodeData,
         userMessage,
-        input,
+        userInputString,
         abortController,
         options,
         modelConfig,
@@ -1424,7 +1422,7 @@ class Agent_Agentflow implements INode {
         llmNodeInstance: BaseChatModel
         nodeData: INodeData
         userMessage: string
-        input: string | Record<string, any>
+        userInputString: string
         abortController: AbortController
         options: ICommonObject
         modelConfig: ICommonObject
@@ -1436,7 +1434,7 @@ class Agent_Agentflow implements INode {
         pastImageMessagesWithFileRef.push(...transformedPastMessages)
 
         let pastMessages = [...pastChatHistory, ...runtimeChatHistory]
-        if (!runtimeChatHistory.length && input && typeof input === 'string') {
+        if (!runtimeChatHistory.length && userInputString) {
             /*
              * If this is the first node:
              * - Add images to messages if exist
@@ -1452,7 +1450,7 @@ class Agent_Agentflow implements INode {
             }
             pastMessages.push({
                 role: 'user',
-                content: input
+                content: userInputString
             })
         }
         const { updatedMessages, transformedMessages } = await processMessagesWithImages(pastMessages, options)
@@ -1781,8 +1779,8 @@ class Agent_Agentflow implements INode {
                     chatflowId: options.chatflowid,
                     sessionId: options.sessionId,
                     chatId: options.chatId,
-                    input: input,
-                    state: options.agentflowRuntime?.state
+                    input: getUserInputFromInput(input),
+                    state: getStateFromInput(input)
                 }
 
                 if (isToolRequireHumanInput) {
@@ -2088,8 +2086,8 @@ class Agent_Agentflow implements INode {
                     chatflowId: options.chatflowid,
                     sessionId: options.sessionId,
                     chatId: options.chatId,
-                    input: input,
-                    state: options.agentflowRuntime?.state
+                    input: getUserInputFromInput(input),
+                    state: getStateFromInput(input)
                 }
 
                 if (humanInput.type === 'reject') {

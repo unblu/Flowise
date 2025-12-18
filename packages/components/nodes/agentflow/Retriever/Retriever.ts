@@ -7,7 +7,7 @@ import {
     INodeParams,
     IServerSideEventStreamer
 } from '../../../src/Interface'
-import { updateFlowState } from '../utils'
+import { updateFlowState, getStateFromInput, getUserInputFromInput } from '../utils'
 import { processTemplateVariables } from '../../../src/utils'
 import { DataSource } from 'typeorm'
 import { BaseRetriever } from '@langchain/core/retrievers'
@@ -136,12 +136,22 @@ class Retriever_Agentflow implements INode {
         }
     }
 
-    async run(nodeData: INodeData, input: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - state: Updated flow state
+     * - output: Retrieved documents content
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
         const retrieverQuery = nodeData.inputs?.retrieverQuery as string
         const outputFormat = nodeData.inputs?.outputFormat as string
         const _retrieverUpdateState = nodeData.inputs?.retrieverUpdateState
 
-        const state = options.agentflowRuntime?.state as ICommonObject
+        // Get state and user input from LangGraph input
+        const state = getStateFromInput(input)
+        const userInput = getUserInputFromInput(input)
+
         const chatId = options.chatId as string
         const isLastNode = options.isLastNode as boolean
         const isStreamable = isLastNode && options.sseStreamer !== undefined
@@ -173,7 +183,7 @@ class Retriever_Agentflow implements INode {
                     options
                 )) as BaseRetriever
 
-                docs = await docStoreVectorInstance.invoke(retrieverQuery || input, { signal: abortController?.signal })
+                docs = await docStoreVectorInstance.invoke(retrieverQuery || userInput, { signal: abortController?.signal })
             }
         }
 
@@ -200,19 +210,17 @@ class Retriever_Agentflow implements INode {
 
             newState = processTemplateVariables(newState, finalOutput)
 
-            const returnOutput = {
-                id: nodeData.id,
-                name: this.name,
-                input: {
-                    question: retrieverQuery || input
-                },
+            // Return LangGraph-compatible state update with additional fields for UI display
+            return {
+                state: newState,
                 output: {
                     content: finalOutput
                 },
-                state: newState
+                // Additional fields for UI Execution display (backwards compatible)
+                input: {
+                    question: retrieverQuery || userInput
+                }
             }
-
-            return returnOutput
         } catch (e) {
             throw new Error(e)
         }
