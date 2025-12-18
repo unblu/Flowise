@@ -1,6 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
     <head>
+        <!-- Dynamic base tag for proxy deployments - must be first in head -->
+        <script>
+            (function() {
+                // Find the base path by looking at the current script or document location
+                // This handles proxy deployments where the app is served from a sub-path
+                var scripts = document.getElementsByTagName('script');
+                var currentScript = scripts[scripts.length - 1];
+                var basePath = '';
+
+                // Method 1: Try to determine base from document URL by finding known app paths
+                var pathname = window.location.pathname;
+                var knownAppPaths = ['/v2/', '/canvas/', '/agentcanvas/', '/chatflows/', '/agentflows/'];
+
+                for (var i = 0; i < knownAppPaths.length; i++) {
+                    var idx = pathname.indexOf(knownAppPaths[i]);
+                    if (idx > 0) {
+                        basePath = pathname.substring(0, idx + 1);
+                        break;
+                    }
+                }
+
+                // Method 2: If no known path found, check if we're at a deep path with UUID
+                if (!basePath) {
+                    // Match patterns like /app/aria-ui/v2/agentcanvas/123-456-789
+                    var match = pathname.match(/^(.*?\/)[a-z0-9-]+\/[a-f0-9-]{36}/i);
+                    if (match) {
+                        basePath = match[1];
+                    }
+                }
+
+                // Method 3: Fall back to current directory if at root-like path
+                if (!basePath && pathname !== '/' && pathname !== '/index.html') {
+                    // Remove trailing segments that look like routes
+                    var segments = pathname.split('/').filter(Boolean);
+                    if (segments.length > 0) {
+                        // Keep only the first segment(s) that don't look like routes
+                        var routePatterns = /^(v2|canvas|agentcanvas|chatflows|agentflows|marketplaces|credentials|tools|apikey|variables|document-stores|assistants|executions|account|users|roles|workspaces|logs|files|datasets|evaluations|evaluators)$/i;
+                        for (var j = 0; j < segments.length; j++) {
+                            if (routePatterns.test(segments[j])) {
+                                basePath = '/' + segments.slice(0, j).join('/') + '/';
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // Only add base tag if we found a non-root base path
+                if (basePath && basePath !== '/' && basePath !== './') {
+                    var base = document.createElement('base');
+                    base.href = basePath;
+                    document.head.insertBefore(base, document.head.firstChild);
+                    console.debug('[Base Path] Set base href to:', basePath);
+                }
+            })();
+        </script>
         <title>Flowise - Build AI Agents, Visually</title>
         <link rel="icon" href="favicon.ico" />
         <!-- Meta Tags-->
