@@ -682,7 +682,7 @@ const AgentflowCanvas = () => {
 
             <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100%' }}>
                 {/* Header - Workflow Name */}
-                <CanvasHeaderV2 chatflow={chatflow} />
+                {/* <CanvasHeaderV2 chatflow={chatflow} /> */}
 
                 {/* Toolbar - Add nodes + Preview buttons */}
                 <CanvasToolbarV2
