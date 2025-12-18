@@ -614,7 +614,8 @@ export const getAvailableNodesForVariable = (nodes, edges, target, targetHandle,
     //                    {source}  -{sourceHandle}                           -{target}  -{targetHandle}
     const parentNodes = []
 
-    const isAgentFlowV2 = nodes.find((nd) => nd.id === target)?.data?.category === 'Agent Flows'
+    const AGENTFLOW_V2_CATEGORIES = ['Agent Flows', 'Unblu', 'Unblu Messages']
+    const isAgentFlowV2 = AGENTFLOW_V2_CATEGORIES.includes(nodes.find((nd) => nd.id === target)?.data?.category)
 
     const isSeqAgent = nodes.find((nd) => nd.id === target)?.data?.category === 'Sequential Agents'
 

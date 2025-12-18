@@ -145,29 +145,36 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange, externalOpen, anch
             >
                 {({ TransitionProps }) => (
                     <Transitions in={open} {...TransitionProps}>
-                        <Paper
-                            elevation={0}
-                            sx={{
-                                borderRadius: '4px',
-                                overflow: 'hidden',
-                                minWidth: 280,
-                                maxWidth: 320,
-                                backgroundColor: '#ffffff',
-                                boxShadow: '0px 8px 16px -4px rgba(54,56,62,0.25), 0px 2px 6px -2px rgba(54,56,62,0.25), 0px 0px 1px rgba(54,56,62,0.25)'
-                            }}
+                        <ClickAwayListener
+                            onClickAway={handleClose}
+                            mouseEvent={open ? 'onClick' : false}
+                            touchEvent={open ? 'onTouchEnd' : false}
                         >
-                            <ClickAwayListener onClickAway={handleClose}>
-                                <Box>
-                                    {/* Header with title and action buttons */}
-                                    <Box
-                                        sx={{
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            p: '16px',
-                                            borderBottom: '1px solid #dcdce0'
-                                        }}
-                                    >
+                            <Paper
+                                elevation={0}
+                                sx={{
+                                    borderRadius: '4px',
+                                    overflow: 'hidden',
+                                    minWidth: 360,
+                                    maxWidth: 420,
+                                    maxHeight: 'calc(100vh - 150px)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    backgroundColor: '#ffffff',
+                                    boxShadow: '0px 8px 16px -4px rgba(54,56,62,0.25), 0px 2px 6px -2px rgba(54,56,62,0.25), 0px 0px 1px rgba(54,56,62,0.25)'
+                                }}
+                            >
+                                {/* Header with title and action buttons */}
+                                <Box
+                                    sx={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        p: '16px',
+                                        borderBottom: '1px solid #dcdce0',
+                                        flexShrink: 0
+                                    }}
+                                >
                                         <Typography
                                             sx={{
                                                 fontFamily: '"Rubik", sans-serif',
@@ -215,7 +222,8 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange, externalOpen, anch
                                             </IconButton>
                                         </Box>
                                     </Box>
-                                    {/* Chat content */}
+                                {/* Chat content - scrollable container */}
+                                <Box sx={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
                                     <ChatMessage
                                         isAgentCanvas={isAgentCanvas}
                                         chatflowid={chatflowid}
@@ -224,8 +232,8 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange, externalOpen, anch
                                         setPreviews={setPreviews}
                                     />
                                 </Box>
-                            </ClickAwayListener>
-                        </Paper>
+                            </Paper>
+                        </ClickAwayListener>
                     </Transitions>
                 )}
             </Popper>

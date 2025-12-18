@@ -394,7 +394,7 @@ const AgentFlowNode = ({ data }) => {
                             ) : (
                                 <img
                                     style={{ width: 20, height: 20, objectFit: 'contain' }}
-                                    src={`${baseURL}/api/v1/node-icon/${data.name}`}
+                                    src={`${getBaseURL()}/api/v1/node-icon/${data.name}`}
                                     alt={data.name}
                                 />
                             )}
@@ -439,7 +439,7 @@ const AgentFlowNode = ({ data }) => {
                                         >
                                             <img
                                                 style={{ width: 16, height: 16, objectFit: 'contain' }}
-                                                src={`${baseURL}/api/v1/node-icon/${item.model}`}
+                                                src={`${getBaseURL()}/api/v1/node-icon/${item.model}`}
                                                 alt={item.model}
                                             />
                                             <Typography
