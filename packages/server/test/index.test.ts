@@ -34,6 +34,7 @@ import { conditionalRoutingTest } from './utils/langgraph/conditionalRouting.tes
 import { annotationTest } from './utils/langgraph/annotation.test'
 import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
 import { nativeBuilderTest } from './utils/langgraph/nativeBuilder.test'
+import { nativeExecutorTest } from './utils/langgraph/nativeExecutor.test'
 import { nodeStatusStreamerTest } from './utils/langgraph/nodeStatusStreamer.test'
 import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test'
 import { proxyAssetRewriteMiddlewareTest, proxyApiRewriteMiddlewareTest } from './middlewares/proxyAssetRewrite.middleware.test'
@@ -183,5 +184,6 @@ describe('LangGraph Test', () => {
     annotationTest()
     nodeFactoryTest()
     nativeBuilderTest()
+    nativeExecutorTest()
     nodeStatusStreamerTest()
 })

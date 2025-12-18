@@ -52,7 +52,8 @@ export class NativeLangGraphExecutor {
 
         const executionId = uuidv4()
         const actualChatId = chatId || uuidv4()
-        const actualSessionId = sessionId || uuidv4()
+        // Use chatId as sessionId fallback to ensure chat history is found on subsequent executions
+        const actualSessionId = sessionId || actualChatId
 
         // Determine threadId based on whether this is a resume or new execution
         const actualThreadId = this.resolveThreadId(actualChatId, executionId, humanInput, options.threadId)
