@@ -70,7 +70,7 @@ const blacklistForChatflowCanvas = {
     Memory: agentMemoryNodes
 }
 
-const AddNodes = ({ nodesData, node, isAgentCanvas, isAgentflowv2, onFlowGenerated }) => {
+const AddNodes = ({ nodesData, node, isAgentCanvas, isAgentflowv2, onFlowGenerated, externalOpen, onExternalOpenChange }) => {
     const theme = useTheme()
     const customization = useSelector((state) => state.customization)
     const dispatch = useDispatch()
@@ -285,7 +285,18 @@ const AddNodes = ({ nodesData, node, isAgentCanvas, isAgentflowv2, onFlowGenerat
         }
 
         prevOpen.current = open
-    }, [open])
+        // Notify parent of open state change
+        if (onExternalOpenChange) {
+            onExternalOpenChange(open)
+        }
+    }, [open, onExternalOpenChange])
+
+    // Handle external open state
+    useEffect(() => {
+        if (externalOpen !== undefined && externalOpen !== open) {
+            setOpen(externalOpen)
+        }
+    }, [externalOpen])
 
     useEffect(() => {
         if (node) setOpen(false)
@@ -671,7 +682,9 @@ AddNodes.propTypes = {
     node: PropTypes.object,
     onFlowGenerated: PropTypes.func,
     isAgentCanvas: PropTypes.bool,
-    isAgentflowv2: PropTypes.bool
+    isAgentflowv2: PropTypes.bool,
+    externalOpen: PropTypes.bool,
+    onExternalOpenChange: PropTypes.func
 }
 
 export default memo(AddNodes)
