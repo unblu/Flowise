@@ -10,10 +10,26 @@ const apiClient = axios.create({
     withCredentials: true
 })
 
+// Normalize a URL by removing consecutive slashes (except in protocol)
+const normalizeUrl = (url: string): string => {
+    // Split at protocol separator, normalize path, then rejoin
+    const protocolMatch = url.match(/^(https?:\/\/)(.*)$/)
+    if (protocolMatch) {
+        return protocolMatch[1] + protocolMatch[2].replace(/\/+/g, '/')
+    }
+    return url.replace(/\/+/g, '/')
+}
+
 // Request interceptor: set baseURL dynamically on every request
 apiClient.interceptors.request.use((config) => {
-    const proxyUrl = getProxyUrl()
-    config.baseURL = `${proxyUrl}/api/v1`
+    const proxyUrl = getProxyUrl().replace(/\/+$/, '') // Remove trailing slashes
+    const baseURL = normalizeUrl(`${proxyUrl}/api/v1`)
+    config.baseURL = baseURL
+
+    // Normalize the request URL as well to handle any double slashes
+    if (config.url) {
+        config.url = normalizeUrl(config.url)
+    }
 
     console.debug('[API Client] Request interceptor:', {
         method: config.method?.toUpperCase(),
@@ -36,7 +52,8 @@ apiClient.interceptors.response.use(
             if (error.response.data.message === ErrorMessage.TOKEN_EXPIRED && error.response.data.retry === true) {
                 const originalRequest = error.config
                 // call api to get new token
-                const response = await axios.post(`${getProxyUrl()}/api/v1/auth/refreshToken`, {}, { withCredentials: true })
+                const refreshUrl = normalizeUrl(`${getProxyUrl().replace(/\/+$/, '')}/api/v1/auth/refreshToken`)
+                const response = await axios.post(refreshUrl, {}, { withCredentials: true })
                 if (response.data.id) {
                     // retry the original request
                     return apiClient.request(originalRequest)

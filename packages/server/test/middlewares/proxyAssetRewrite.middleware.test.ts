@@ -6,6 +6,7 @@ import {
     rewriteApiPath,
     proxyAssetRewriteMiddleware,
     proxyApiRewriteMiddleware,
+    normalizeSlashes,
     STATIC_FILE_PATTERNS,
     API_PATH_PATTERN
 } from '../../src/middlewares/proxyAssetRewrite'
@@ -297,6 +298,49 @@ export function proxyAssetRewriteMiddlewareTest() {
                 }
             })
         })
+
+        describe('normalizeSlashes', () => {
+            it('should remove consecutive slashes', () => {
+                expect(normalizeSlashes('/api/v1//chatflows')).toBe('/api/v1/chatflows')
+            })
+
+            it('should handle multiple consecutive slashes', () => {
+                expect(normalizeSlashes('/api///v1////chatflows')).toBe('/api/v1/chatflows')
+            })
+
+            it('should not modify paths with single slashes', () => {
+                expect(normalizeSlashes('/api/v1/chatflows')).toBe('/api/v1/chatflows')
+            })
+
+            it('should handle empty string', () => {
+                expect(normalizeSlashes('')).toBe('')
+            })
+
+            it('should handle root path', () => {
+                expect(normalizeSlashes('/')).toBe('/')
+            })
+
+            it('should handle double slash at start', () => {
+                expect(normalizeSlashes('//api/v1/chatflows')).toBe('/api/v1/chatflows')
+            })
+
+            it('should handle double slash at end', () => {
+                expect(normalizeSlashes('/api/v1/chatflows//')).toBe('/api/v1/chatflows/')
+            })
+        })
+
+        describe('proxyAssetRewriteMiddleware with double slashes', () => {
+            it('should normalize double slashes in rewritten path', () => {
+                const req = createMockRequest('/aria-ui//v2//assets//index.js')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyAssetRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/assets/index.js')
+                expect(next).toHaveBeenCalled()
+            })
+        })
     })
 }
 
@@ -495,6 +539,41 @@ export function proxyApiRewriteMiddlewareTest() {
                 const path = '/app/aria-ui/api/v1/chatflows?search=test&category=ai&page=1&limit=20'
                 const result = rewriteApiPath(path)
                 expect(result).toBe('/api/v1/chatflows?search=test&category=ai&page=1&limit=20')
+            })
+        })
+
+        describe('proxyApiRewriteMiddleware with double slashes', () => {
+            it('should normalize double slashes in rewritten API path', () => {
+                const req = createMockRequest('/aria-ui//api//v1//chatflows')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/api/v1/chatflows')
+                expect(next).toHaveBeenCalled()
+            })
+
+            it('should normalize double slashes between v1 and endpoint', () => {
+                const req = createMockRequest('/proxy/api/v1//chatflows')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/api/v1/chatflows')
+                expect(next).toHaveBeenCalled()
+            })
+
+            it('should handle multiple double slashes in API path', () => {
+                const req = createMockRequest('/proxy//api///v1////chatflows')
+                const res = createMockResponse()
+                const next = createMockNext()
+
+                proxyApiRewriteMiddleware(req as Request, res as Response, next)
+
+                expect(req.url).toBe('/api/v1/chatflows')
+                expect(next).toHaveBeenCalled()
             })
         })
     })

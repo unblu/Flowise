@@ -13,6 +13,17 @@ export const STATIC_FILE_PATTERNS = ['/assets/', '/favicon.ico', '/manifest.json
 export const API_PATH_PATTERN = '/api/'
 
 /**
+ * Normalize a path by removing consecutive slashes.
+ * e.g., /api/v1//chatflows → /api/v1/chatflows
+ *
+ * @param path - The path to normalize
+ * @returns The normalized path with single slashes
+ */
+export const normalizeSlashes = (path: string): string => {
+    return path.replace(/\/+/g, '/')
+}
+
+/**
  * Check if proxy asset path rewrite is enabled via environment variable.
  * When enabled, nested asset paths are rewritten to root paths.
  * e.g., /proxy-path/v2/canvas/assets/index.js → /assets/index.js
@@ -73,13 +84,16 @@ export const rewriteApiPath = (path: string): string | null => {
  * - Request: /aria-ui/v2/agentcanvas/assets/index.js
  * - Rewritten to: /assets/index.js
  *
+ * Also normalizes double slashes: /assets//file.js → /assets/file.js
+ *
  * Enable by setting PROXY_ASSET_PATH_REWRITE=true in environment.
  */
 export const proxyAssetRewriteMiddleware = (req: Request, res: Response, next: NextFunction): void => {
     const originalPath = req.path
-    const rewrittenPath = rewriteAssetPath(originalPath)
+    let rewrittenPath = rewriteAssetPath(originalPath)
 
     if (rewrittenPath) {
+        rewrittenPath = normalizeSlashes(rewrittenPath)
         req.url = rewrittenPath
         logger.debug(`[Asset Rewrite] ${originalPath} → ${req.url}`)
     }
@@ -95,13 +109,16 @@ export const proxyAssetRewriteMiddleware = (req: Request, res: Response, next: N
  * - Request: /aria-ui/api/v1/settings
  * - Rewritten to: /api/v1/settings
  *
+ * Also normalizes double slashes: /api/v1//chatflows → /api/v1/chatflows
+ *
  * Enable by setting PROXY_API_PATH_REWRITE=true in environment.
  */
 export const proxyApiRewriteMiddleware = (req: Request, res: Response, next: NextFunction): void => {
     const originalPath = req.path
-    const rewrittenPath = rewriteApiPath(originalPath)
+    let rewrittenPath = rewriteApiPath(originalPath)
 
     if (rewrittenPath) {
+        rewrittenPath = normalizeSlashes(rewrittenPath)
         req.url = rewrittenPath
         logger.debug(`[API Rewrite] ${originalPath} → ${req.url}`)
     }
