@@ -444,7 +444,7 @@ export class NodeStatusStreamer {
             // Stream the restored state to the UI
             this.streamAllExecutedData()
 
-            logger.debug(`[NodeStreamer] UI state restored for ${executedNodeIds.size} nodes`)
+            logger.debug(`[NodeStreamer] UI state restored for ${executedNodeIds.size} nodes, executedData.length=${this.executedData.length}`)
         } catch (error) {
             // Don't fail the execution if UI restore fails - just log a warning
             logger.warn(`[NodeStreamer] Could not restore UI state from checkpoint: ${error}`)

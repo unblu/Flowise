@@ -171,6 +171,7 @@ export function handleSuccess(
 
     // Get executed data from streamer
     const executedData = streamer?.getExecutedData() || []
+    logger.debug(`[InterruptHandler] handleSuccess: output=${JSON.stringify(output)?.substring(0, 100)}, executedData.length=${executedData.length}, messages.length=${finalState?.messages?.length || 0}`)
 
     return {
         output,

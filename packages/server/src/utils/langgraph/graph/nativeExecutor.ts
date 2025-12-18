@@ -335,11 +335,16 @@ export class NativeLangGraphExecutor {
             })
 
             let currentNodeTimer: ReturnType<typeof lgTimer.start> | undefined
+            let chunkCount = 0
 
             for await (const chunk of streamResult) {
+                chunkCount++
+                logger.debug(`[LangGraph] Stream chunk ${chunkCount}: ${JSON.stringify(Object.keys(chunk))}`)
+
                 // Check for __interrupt__ in the chunk
                 if ('__interrupt__' in chunk) {
                     interruptData = chunk.__interrupt__
+                    logger.debug(`[LangGraph] Interrupt detected in chunk`)
                     continue
                 }
 
@@ -420,6 +425,9 @@ export class NativeLangGraphExecutor {
             if (currentNodeTimer && nodeTimings.length > 0) {
                 nodeTimings[nodeTimings.length - 1].durationMs = currentNodeTimer.stop()
             }
+
+            // Log stream completion
+            logger.debug(`[LangGraph] Stream completed: ${chunkCount} chunks, ${nodeCount} nodes, finalState.output=${JSON.stringify(finalState.output)?.substring(0, 100)}`)
 
             // Log performance for slow nodes
             for (const timing of nodeTimings) {
