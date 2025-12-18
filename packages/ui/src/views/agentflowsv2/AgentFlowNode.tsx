@@ -16,7 +16,6 @@ import NodeInfoDialog from '@/ui-component/dialog/NodeInfoDialog'
 import {
     IconCheck,
     IconExclamationMark,
-    IconCircleChevronRightFilled,
     IconCopy,
     IconTrash,
     IconInfoCircle,
@@ -34,13 +33,14 @@ import CancelIcon from '@mui/icons-material/Cancel'
 // const
 import { getBaseURL, AGENTFLOW_ICONS } from '@/store/constant'
 
-const CardWrapper = styled(MainCard)(({ theme }) => ({
-    background: theme.palette.card.main,
-    color: theme.darkTextPrimary,
-    border: 'solid 1px',
+const CardWrapper = styled(MainCard)(() => ({
+    background: '#e9ebf4',
+    color: '#26337c',
+    border: '1px solid #323e7f',
+    borderRadius: '4px',
     width: 'max-content',
     height: 'auto',
-    padding: '10px',
+    padding: '16px 8px',
     boxShadow: 'none'
 }))
 
@@ -51,6 +51,28 @@ const StyledNodeToolbar = styled(NodeToolbar)(({ theme }) => ({
     borderRadius: '10px',
     boxShadow: '0 2px 14px 0 rgb(32 40 45 / 8%)'
 }))
+
+// Check if node has sub-content (model configs or tools) that requires top alignment
+const hasSubContent = (nodeData) => {
+    const modelConfigs = [
+        { model: nodeData.inputs?.llmModel, config: nodeData.inputs?.llmModelConfig },
+        { model: nodeData.inputs?.agentModel, config: nodeData.inputs?.agentModelConfig },
+        { model: nodeData.inputs?.conditionAgentModel, config: nodeData.inputs?.conditionAgentModelConfig }
+    ]
+    const hasModels = modelConfigs.some((item) => item.model && item.config)
+
+    const hasTools =
+        (nodeData.inputs?.llmTools && nodeData.inputs.llmTools.length > 0) ||
+        (nodeData.inputs?.agentTools && nodeData.inputs.agentTools.length > 0) ||
+        nodeData.inputs?.selectedTool ||
+        nodeData.inputs?.toolAgentflowSelectedTool ||
+        (nodeData.inputs?.agentKnowledgeVSEmbeddings && nodeData.inputs.agentKnowledgeVSEmbeddings.length > 0) ||
+        nodeData.inputs?.agentToolsBuiltInOpenAI ||
+        nodeData.inputs?.agentToolsBuiltInGemini ||
+        nodeData.inputs?.agentToolsBuiltInAnthropic
+
+    return hasModels || hasTools
+}
 
 // ===========================|| CANVAS NODE ||=========================== //
 
@@ -68,14 +90,20 @@ const AgentFlowNode = ({ data }) => {
     const [showInfoDialog, setShowInfoDialog] = useState(false)
     const [infoDialogProps, setInfoDialogProps] = useState({})
 
+    // Figma design colors
+    const nodeBackgroundColor = '#e9ebf4'
+    const nodeBorderColor = '#323e7f'
+    const nodeIconBackgroundColor = '#323e7f'
+    const nodeTextColor = '#26337c'
+
     const defaultColor = '#666666' // fallback color if data.color is not present
     const nodeColor = data.color || defaultColor
 
     // Get different shades of the color based on state
     const getStateColor = () => {
-        if (data.selected) return nodeColor
-        if (isHovered) return alpha(nodeColor, 0.8)
-        return alpha(nodeColor, 0.5)
+        if (data.selected) return nodeBorderColor
+        if (isHovered) return nodeBorderColor
+        return nodeBorderColor
     }
 
     const getOutputAnchors = () => {
@@ -102,10 +130,8 @@ const AgentFlowNode = ({ data }) => {
     }
 
     const getBackgroundColor = () => {
-        if (customization.isDarkMode) {
-            return isHovered ? darken(nodeColor, 0.7) : darken(nodeColor, 0.8)
-        }
-        return isHovered ? lighten(nodeColor, 0.8) : lighten(nodeColor, 0.9)
+        // Use Figma design background color
+        return nodeBackgroundColor
     }
 
     const getStatusBackgroundColor = (status) => {
@@ -329,7 +355,7 @@ const AgentFlowNode = ({ data }) => {
                             id={data.id}
                             style={{
                                 width: 5,
-                                height: 20,
+                                height: 16,
                                 backgroundColor: 'transparent',
                                 border: 'none',
                                 position: 'absolute',
@@ -339,8 +365,9 @@ const AgentFlowNode = ({ data }) => {
                             <div
                                 style={{
                                     width: 5,
-                                    height: 20,
-                                    backgroundColor: nodeColor,
+                                    height: 16,
+                                    backgroundColor: nodeBorderColor,
+                                    borderRadius: '1px',
                                     position: 'absolute',
                                     left: '50%',
                                     top: '50%',
@@ -350,47 +377,37 @@ const AgentFlowNode = ({ data }) => {
                         </Handle>
                     )}
 
-                    <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
-                        <Box item style={{ width: 50 }}>
+                    <div style={{ display: 'flex', flexDirection: 'row', alignItems: hasSubContent(data) ? 'flex-start' : 'center', gap: '8px' }}>
+                        <Box
+                            sx={{
+                                backgroundColor: nodeIconBackgroundColor,
+                                borderRadius: '4px',
+                                padding: '8px',
+                                display: 'flex',
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                flexShrink: 0
+                            }}
+                        >
                             {data.color && !data.icon ? (
-                                <div
-                                    style={{
-                                        ...theme.typography.commonAvatar,
-                                        ...theme.typography.largeAvatar,
-                                        borderRadius: '15px',
-                                        backgroundColor: data.color,
-                                        cursor: 'grab',
-                                        display: 'flex',
-                                        justifyContent: 'center',
-                                        alignItems: 'center',
-                                        background: data.color
-                                    }}
-                                >
-                                    {renderIcon(data)}
-                                </div>
+                                renderIcon(data)
                             ) : (
-                                <div
-                                    style={{
-                                        ...theme.typography.commonAvatar,
-                                        ...theme.typography.largeAvatar,
-                                        borderRadius: '50%',
-                                        backgroundColor: 'white',
-                                        cursor: 'grab'
-                                    }}
-                                >
-                                    <img
-                                        style={{ width: '100%', height: '100%', padding: 5, objectFit: 'contain' }}
-                                        src={`${getBaseURL()}/api/v1/node-icon/${data.name}`}
-                                        alt={data.name}
-                                    />
-                                </div>
+                                <img
+                                    style={{ width: 20, height: 20, objectFit: 'contain' }}
+                                    src={`${baseURL}/api/v1/node-icon/${data.name}`}
+                                    alt={data.name}
+                                />
                             )}
                         </Box>
-                        <Box>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', justifyContent: hasSubContent(data) ? 'flex-start' : 'center' }}>
                             <Typography
                                 sx={{
-                                    fontSize: '0.85rem',
-                                    fontWeight: 500
+                                    fontFamily: '"Rubik", sans-serif',
+                                    fontSize: '14px',
+                                    fontWeight: 400,
+                                    lineHeight: '20px',
+                                    color: nodeTextColor,
+                                    whiteSpace: 'nowrap'
                                 }}
                             >
                                 {data.label}
@@ -408,31 +425,35 @@ const AgentFlowNode = ({ data }) => {
                                 return modelConfigs
                                     .filter((item) => item.model && item.config)
                                     .map((item, index) => (
-                                        <Box key={`model-${index}`} sx={{ display: 'flex', gap: 1, mt: 1 }}>
-                                            <Box
+                                        <Box
+                                            key={`model-${index}`}
+                                            sx={{
+                                                backgroundColor: '#ffffff',
+                                                borderRadius: '4px',
+                                                padding: '2px 4px',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '4px',
+                                                width: 'max-content'
+                                            }}
+                                        >
+                                            <img
+                                                style={{ width: 16, height: 16, objectFit: 'contain' }}
+                                                src={`${baseURL}/api/v1/node-icon/${item.model}`}
+                                                alt={item.model}
+                                            />
+                                            <Typography
                                                 sx={{
-                                                    backgroundColor: customization.isDarkMode
-                                                        ? 'rgba(255, 255, 255, 0.2)'
-                                                        : 'rgba(255, 255, 255, 0.9)',
-                                                    borderRadius: '16px',
-                                                    width: 'max-content',
-                                                    height: 24,
-                                                    pl: 1,
-                                                    pr: 1,
-                                                    display: 'flex',
-                                                    justifyContent: 'center',
-                                                    alignItems: 'center'
+                                                    fontFamily: '"Rubik", sans-serif',
+                                                    fontSize: '12px',
+                                                    fontWeight: 400,
+                                                    lineHeight: '16px',
+                                                    color: '#5c5f6a',
+                                                    whiteSpace: 'nowrap'
                                                 }}
                                             >
-                                                <img
-                                                    style={{ width: 20, height: 20, objectFit: 'contain' }}
-                                                    src={`${getBaseURL()}/api/v1/node-icon/${item.model}`}
-                                                    alt={item.model}
-                                                />
-                                                <Typography sx={{ fontSize: '0.7rem', ml: 0.5 }}>
-                                                    {item.config.modelName || item.config.model}
-                                                </Typography>
-                                            </Box>
+                                                {item.config.modelName || item.config.model}
+                                            </Typography>
                                         </Box>
                                     ))
                             })()}
@@ -621,34 +642,27 @@ const AgentFlowNode = ({ data }) => {
                                 key={outputAnchor.id}
                                 id={outputAnchor.id}
                                 style={{
-                                    height: 20,
-                                    width: 20,
+                                    height: 16,
+                                    width: 5,
                                     top: getAnchorPosition(index),
                                     backgroundColor: 'transparent',
                                     border: 'none',
                                     position: 'absolute',
-                                    right: -10,
-                                    opacity: isHovered ? 1 : 0,
-                                    transition: 'opacity 0.2s'
+                                    right: -2,
+                                    opacity: 1
                                 }}
                             >
                                 <div
                                     style={{
                                         position: 'absolute',
-                                        width: 20,
-                                        height: 20,
-                                        borderRadius: '50%',
-                                        backgroundColor: theme.palette.background.paper, // or 'white'
-                                        pointerEvents: 'none'
-                                    }}
-                                />
-                                <IconCircleChevronRightFilled
-                                    size={20}
-                                    color={nodeColor}
-                                    style={{
+                                        width: 5,
+                                        height: 16,
+                                        borderRadius: '1px',
+                                        backgroundColor: nodeBorderColor,
                                         pointerEvents: 'none',
-                                        position: 'relative',
-                                        zIndex: 1
+                                        left: '50%',
+                                        top: '50%',
+                                        transform: 'translate(-50%, -50%)'
                                     }}
                                 />
                             </Handle>

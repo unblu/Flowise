@@ -1,14 +1,11 @@
-import { memo, useState, useRef, useEffect, useContext } from 'react'
+import { memo, useState, useEffect, useContext } from 'react'
 import { useDispatch } from 'react-redux'
 import PropTypes from 'prop-types'
 
-import { ClickAwayListener, Paper, Popper, Button } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
-import { IconMessage, IconX, IconEraser, IconArrowsMaximize } from '@tabler/icons-react'
+import { ClickAwayListener, Paper, Button, Box, Typography, IconButton, Popper } from '@mui/material'
+import { IconX, IconEraser, IconArrowsMaximize } from '@tabler/icons-react'
 
 // project import
-import { StyledFab } from '@/ui-component/button/StyledFab'
-import MainCard from '@/ui-component/cards/MainCard'
 import Transitions from '@/ui-component/extended/Transitions'
 import ChatMessage from './ChatMessage'
 import ChatExpandDialog from './ChatExpandDialog'
@@ -27,8 +24,7 @@ import { enqueueSnackbar as enqueueSnackbarAction, closeSnackbar as closeSnackba
 // Utils
 import { getLocalStorageChatflow, removeLocalStorageChatHistory } from '@/utils/genericHelper'
 
-const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange }) => {
-    const theme = useTheme()
+const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange, externalOpen, anchorEl }) => {
     const { confirm } = useConfirm()
     const dispatch = useDispatch()
     const { clearAgentflowNodeStatus } = useContext(flowContext)
@@ -42,21 +38,9 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange }) => {
     const [expandDialogProps, setExpandDialogProps] = useState({})
     const [previews, setPreviews] = useState([])
 
-    const anchorRef = useRef(null)
-    const prevOpen = useRef(open)
-
-    const handleClose = (event) => {
-        if (anchorRef.current && anchorRef.current.contains(event.target)) {
-            return
-        }
+    const handleClose = () => {
         setOpen(false)
         if (onOpenChange) onOpenChange(false)
-    }
-
-    const handleToggle = () => {
-        const newOpenState = !open
-        setOpen(newOpenState)
-        if (onOpenChange) onOpenChange(newOpenState)
     }
 
     const expandChat = () => {
@@ -130,85 +114,108 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange }) => {
         }
     }
 
+    // Handle external open state
     useEffect(() => {
-        if (prevOpen.current === true && open === false) {
-            anchorRef.current.focus()
-            if (onOpenChange) onOpenChange(false)
+        if (externalOpen !== undefined && externalOpen !== open) {
+            setOpen(externalOpen)
         }
-        prevOpen.current = open
-
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, chatflowid])
+    }, [externalOpen])
 
     return (
         <>
-            <StyledFab
-                sx={{ position: 'absolute', right: 20, top: 20 }}
-                ref={anchorRef}
-                size='small'
-                color='secondary'
-                aria-label='chat'
-                title='Chat'
-                onClick={handleToggle}
-            >
-                {open ? <IconX /> : <IconMessage />}
-            </StyledFab>
-
-            {open && (
-                <StyledFab
-                    sx={{ position: 'absolute', right: 80, top: 20 }}
-                    onClick={clearChat}
-                    size='small'
-                    color='error'
-                    aria-label='clear'
-                    title='Clear Chat History'
-                >
-                    <IconEraser />
-                </StyledFab>
-            )}
-            {open && (
-                <StyledFab
-                    sx={{ position: 'absolute', right: 140, top: 20 }}
-                    onClick={expandChat}
-                    size='small'
-                    color='primary'
-                    aria-label='expand'
-                    title='Expand Chat'
-                >
-                    <IconArrowsMaximize />
-                </StyledFab>
-            )}
             <Popper
                 placement='bottom-end'
                 open={open}
-                anchorEl={anchorRef.current}
+                anchorEl={anchorEl}
                 role={undefined}
                 transition
-                disablePortal
+                disablePortal={false}
                 popperOptions={{
                     modifiers: [
                         {
                             name: 'offset',
                             options: {
-                                offset: [40, 14]
+                                offset: [0, 8]
                             }
                         }
                     ]
                 }}
-                sx={{ zIndex: 1000 }}
+                sx={{ zIndex: 1300 }}
             >
                 {({ TransitionProps }) => (
                     <Transitions in={open} {...TransitionProps}>
-                        <Paper>
+                        <Paper
+                            elevation={0}
+                            sx={{
+                                borderRadius: '4px',
+                                overflow: 'hidden',
+                                minWidth: 280,
+                                maxWidth: 320,
+                                backgroundColor: '#ffffff',
+                                boxShadow: '0px 8px 16px -4px rgba(54,56,62,0.25), 0px 2px 6px -2px rgba(54,56,62,0.25), 0px 0px 1px rgba(54,56,62,0.25)'
+                            }}
+                        >
                             <ClickAwayListener onClickAway={handleClose}>
-                                <MainCard
-                                    border={false}
-                                    className='cloud-wrapper'
-                                    elevation={16}
-                                    content={false}
-                                    boxShadow
-                                    shadow={theme.shadows[16]}
-                                >
+                                <Box>
+                                    {/* Header with title and action buttons */}
+                                    <Box
+                                        sx={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            p: '16px',
+                                            borderBottom: '1px solid #dcdce0'
+                                        }}
+                                    >
+                                        <Typography
+                                            sx={{
+                                                fontFamily: '"Rubik", sans-serif',
+                                                fontWeight: 500,
+                                                fontSize: '14px',
+                                                lineHeight: '20px',
+                                                color: '#26337c'
+                                            }}
+                                        >
+                                            Preview
+                                        </Typography>
+                                        <Box sx={{ display: 'flex', gap: '4px' }}>
+                                            <IconButton
+                                                size='small'
+                                                onClick={clearChat}
+                                                title='Clear Chat History'
+                                                sx={{
+                                                    color: '#5c5f6a',
+                                                    '&:hover': { color: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.1)' }
+                                                }}
+                                            >
+                                                <IconEraser size={18} />
+                                            </IconButton>
+                                            <IconButton
+                                                size='small'
+                                                onClick={expandChat}
+                                                title='Expand Chat'
+                                                sx={{
+                                                    color: '#5c5f6a',
+                                                    '&:hover': { color: '#26337c', backgroundColor: 'rgba(38, 51, 124, 0.1)' }
+                                                }}
+                                            >
+                                                <IconArrowsMaximize size={18} />
+                                            </IconButton>
+                                            <IconButton
+                                                size='small'
+                                                onClick={handleClose}
+                                                title='Close'
+                                                sx={{
+                                                    color: '#5c5f6a',
+                                                    '&:hover': { color: '#26337c', backgroundColor: 'rgba(38, 51, 124, 0.1)' }
+                                                }}
+                                            >
+                                                <IconX size={18} />
+                                            </IconButton>
+                                        </Box>
+                                    </Box>
+                                    {/* Chat content */}
                                     <ChatMessage
                                         isAgentCanvas={isAgentCanvas}
                                         chatflowid={chatflowid}
@@ -216,7 +223,7 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange }) => {
                                         previews={previews}
                                         setPreviews={setPreviews}
                                     />
-                                </MainCard>
+                                </Box>
                             </ClickAwayListener>
                         </Paper>
                     </Transitions>
@@ -238,7 +245,9 @@ const ChatPopUp = ({ chatflowid, isAgentCanvas, onOpenChange }) => {
 ChatPopUp.propTypes = {
     chatflowid: PropTypes.string,
     isAgentCanvas: PropTypes.bool,
-    onOpenChange: PropTypes.func
+    onOpenChange: PropTypes.func,
+    externalOpen: PropTypes.bool,
+    anchorEl: PropTypes.object
 }
 
 export default memo(ChatPopUp)
