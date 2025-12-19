@@ -57,7 +57,7 @@ export const authenticateUnbluJwt = async (req: Request): Promise<UnbluAuthResul
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
         logger.warn('[Unblu Auth] Missing or invalid Authorization header')
-        return { success: false, error: 'Missing or invalid Authorization header', statusCode: StatusCodes.UNAUTHORIZED }
+        return { success: false, error: 'Unauthorized: Missing or invalid Authorization header', statusCode: StatusCodes.UNAUTHORIZED }
     }
 
     const token = authHeader.substring(7) // Remove 'Bearer ' prefix
@@ -100,7 +100,7 @@ export const authenticateUnbluJwt = async (req: Request): Promise<UnbluAuthResul
 
             if (!decoded) {
                 logger.warn('[Unblu Auth] Failed to decode JWT token')
-                return { success: false, error: 'Invalid token format', statusCode: StatusCodes.UNAUTHORIZED }
+                return { success: false, error: 'Unauthorized: Invalid token format', statusCode: StatusCodes.UNAUTHORIZED }
             }
 
             logger.debug('[Unblu Auth] JWT decoded without signature verification')
@@ -109,7 +109,7 @@ export const authenticateUnbluJwt = async (req: Request): Promise<UnbluAuthResul
         // Validate required field: unbluAccountId
         if (!decoded.unbluAccountId) {
             logger.warn('[Unblu Auth] JWT missing required field: unbluAccountId')
-            return { success: false, error: 'Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
+            return { success: false, error: 'Unauthorized: Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
         }
 
         // Use unbluAccountId as fallback for userId if not present
@@ -119,13 +119,13 @@ export const authenticateUnbluJwt = async (req: Request): Promise<UnbluAuthResul
         const idPattern = /^[a-zA-Z0-9_-]+$/
         if (!idPattern.test(userId) || !idPattern.test(decoded.unbluAccountId)) {
             logger.warn('[Unblu Auth] Invalid character in userId or unbluAccountId')
-            return { success: false, error: 'Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
+            return { success: false, error: 'Unauthorized: Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
         }
 
         // Validate length to prevent excessively long IDs
         if (userId.length > 255 || decoded.unbluAccountId.length > 255) {
             logger.warn('[Unblu Auth] userId or unbluAccountId exceeds maximum length')
-            return { success: false, error: 'Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
+            return { success: false, error: 'Unauthorized: Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
         }
 
         // Auto-provision User, Organization, Workspace if they don't exist
@@ -176,10 +176,10 @@ export const authenticateUnbluJwt = async (req: Request): Promise<UnbluAuthResul
     } catch (error) {
         if (error instanceof jwt.TokenExpiredError) {
             logger.warn('[Unblu Auth] JWT token expired')
-            return { success: false, error: 'Token expired', statusCode: StatusCodes.UNAUTHORIZED }
+            return { success: false, error: 'Unauthorized: Token expired', statusCode: StatusCodes.UNAUTHORIZED }
         } else if (error instanceof jwt.JsonWebTokenError) {
             logger.warn(`[Unblu Auth] JWT verification failed: ${error.message}`)
-            return { success: false, error: 'Invalid token', statusCode: StatusCodes.UNAUTHORIZED }
+            return { success: false, error: 'Unauthorized: Invalid token', statusCode: StatusCodes.UNAUTHORIZED }
         } else {
             logger.error('[Unblu Auth] Unexpected error during authentication:', error)
             return { success: false, error: 'Internal server error', statusCode: StatusCodes.INTERNAL_SERVER_ERROR }

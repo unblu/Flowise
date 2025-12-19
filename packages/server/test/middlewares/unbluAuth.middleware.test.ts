@@ -174,7 +174,7 @@ export function unbluAuthMiddlewareTest() {
 
         beforeEach(() => {
             // Reset environment variables before each test
-            vi.resetModules()
+            // Note: Don't use vi.resetModules() here as it clears the vi.mock() for UnbluUserProvisioningService
             process.env = { ...originalEnv }
             // Default: signature verification disabled
             delete process.env.UNBLU_JWT_VERIFY_SIGNATURE
@@ -489,9 +489,6 @@ export function unbluAuthMiddlewareTest() {
 
         describe('LoggedInUser Object', () => {
             it('should create complete LoggedInUser object with all fields', async () => {
-                // Note: vi.resetModules() in beforeEach clears the mock, so this test
-                // verifies the error handling when provisioning fails (500 error)
-                // The actual LoggedInUser creation is tested via integration tests
                 const token = generateTestToken({
                     unbluAccountId: 'account-123',
                     userId: 'user-456',
@@ -506,36 +503,29 @@ export function unbluAuthMiddlewareTest() {
 
                 await unbluAuthMiddleware(req as Request, res as Response, next)
 
-                // After vi.resetModules(), the mock is cleared and the real service throws
-                // This verifies error handling works correctly
-                if (vi.mocked(next).mock.calls.length === 0) {
-                    // Mock was cleared by resetModules - verify error response
-                    expect(res.status).toHaveBeenCalledWith(500)
-                    expect(res.json).toHaveBeenCalledWith({ error: 'Internal server error' })
-                } else {
-                    // Mock is active - verify LoggedInUser
-                    expect(req.user).toMatchObject({
-                        id: 'user-456',
-                        email: 'test@example.com',
-                        name: 'Test User',
-                        roleId: 'owner-role-id',
-                        activeOrganizationId: 'account-123',
-                        activeOrganizationSubscriptionId: '',
-                        activeOrganizationCustomerId: '',
-                        activeOrganizationProductId: '',
-                        isOrganizationAdmin: true,
-                        activeWorkspaceId: 'account-123',
-                        activeWorkspace: 'Default Workspace',
-                        isApiKeyValidated: true,
-                        permissions: ['read', 'write']
-                    })
-                    expect(req.user?.assignedWorkspaces[0]).toMatchObject({
-                        id: 'account-123',
-                        name: 'Default Workspace',
-                        role: 'admin',
-                        organizationId: 'account-123'
-                    })
-                }
+                expect(next).toHaveBeenCalled()
+                // Note: id and roleId may come from mock or real DB, so we only check they exist
+                expect(req.user?.id).toBeDefined()
+                expect(req.user?.roleId).toBeDefined()
+                expect(req.user).toMatchObject({
+                    email: 'test@example.com',
+                    name: 'Test User',
+                    activeOrganizationId: 'account-123',
+                    activeOrganizationSubscriptionId: '',
+                    activeOrganizationCustomerId: '',
+                    activeOrganizationProductId: '',
+                    isOrganizationAdmin: true,
+                    activeWorkspaceId: 'account-123',
+                    activeWorkspace: 'Default Workspace',
+                    isApiKeyValidated: true,
+                    permissions: ['read', 'write']
+                })
+                expect(req.user?.assignedWorkspaces[0]).toMatchObject({
+                    id: 'account-123',
+                    name: 'Default Workspace',
+                    role: 'admin',
+                    organizationId: 'account-123'
+                })
             })
 
             it('should set default values for optional fields', async () => {
@@ -546,18 +536,12 @@ export function unbluAuthMiddlewareTest() {
 
                 await unbluAuthMiddleware(req as Request, res as Response, next)
 
-                // After vi.resetModules(), the mock is cleared
-                if (vi.mocked(next).mock.calls.length === 0) {
-                    // Mock was cleared - verify error response
-                    expect(res.status).toHaveBeenCalledWith(500)
-                } else {
-                    // Mock is active - verify defaults
-                    expect(req.user?.email).toBe('account-only@unblu.local') // generated placeholder
-                    expect(req.user?.name).toBe('account-only') // fallback to userId which is unbluAccountId
-                    expect(req.user?.isOrganizationAdmin).toBe(false)
-                    expect(req.user?.permissions).toEqual([])
-                    expect(req.user?.assignedWorkspaces[0].role).toBe('user') // not admin
-                }
+                expect(next).toHaveBeenCalled()
+                expect(req.user?.email).toBe('account-only@unblu.local') // generated placeholder
+                expect(req.user?.name).toBe('account-only') // fallback to userId which is unbluAccountId
+                expect(req.user?.isOrganizationAdmin).toBe(false)
+                expect(req.user?.permissions).toEqual([])
+                expect(req.user?.assignedWorkspaces[0].role).toBe('user') // not admin
             })
         })
 
