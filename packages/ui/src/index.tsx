@@ -17,6 +17,7 @@ import { ErrorProvider } from '@/store/context/ErrorContext'
 
 // iframe bridge
 import { waitForInitialization, sendFinishedInitialization } from '@/iframeBridge'
+import { getBasename } from '@/config'
 
 // Wait for iframe initialization before starting the app
 waitForInitialization()
@@ -28,10 +29,14 @@ waitForInitialization()
         }
         const root = createRoot(container)
 
+        // Get basename after initialization (proxyUrl is now available)
+        const basename = getBasename()
+        console.debug('[App] Starting with basename:', basename)
+
         root.render(
             <React.StrictMode>
                 <Provider store={store}>
-                    <BrowserRouter>
+                    <BrowserRouter basename={basename}>
                         <SnackbarProvider>
                             <ConfigProvider>
                                 <ErrorProvider>

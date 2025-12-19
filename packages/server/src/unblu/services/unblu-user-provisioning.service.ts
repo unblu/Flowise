@@ -68,6 +68,8 @@ export class UnbluUserProvisioningService {
      * Provision or get existing user, organization, workspace, and associations.
      * This is the main entry point for the service.
      *
+     * Uses INSERT OR IGNORE for all entities, making it safe for concurrent calls.
+     *
      * @param input The JWT payload data
      * @returns ProvisioningResult with all entities
      * @throws InternalFlowiseError if provisioning fails
@@ -82,56 +84,26 @@ export class UnbluUserProvisioningService {
             const email = input.email || generatePlaceholderEmail(userId)
             const name = input.name || userId
 
+            logger.debug(`[Unblu Provisioning] Input: userId=${userId}, email=${email}, unbluAccountId=${input.unbluAccountId}`)
+
             // Get the OWNER role first (required for associations)
             const ownerRole = await this.getOwnerRole(queryRunner)
 
-            // Check if all entities already exist
-            const existingResult = await this.findExistingEntities(queryRunner, userId, input.unbluAccountId)
+            // Create or get all entities (uses INSERT OR IGNORE for concurrent safety)
+            const result = await this.createMissingEntities(
+                queryRunner,
+                userId,
+                email,
+                name,
+                input.unbluAccountId,
+                ownerRole
+            )
 
-            if (existingResult) {
-                logger.debug(`[Unblu Provisioning] Found existing user: ${userId}, workspace: ${input.unbluAccountId}`)
-                return {
-                    ...existingResult,
-                    ownerRole
-                }
-            }
+            logger.info(`[Unblu Provisioning] Provisioned user: ${result.user.id}, workspace: ${input.unbluAccountId}`)
 
-            // Need to create entities - use transaction
-            await queryRunner.startTransaction()
-
-            try {
-                const result = await this.createAllEntities(
-                    queryRunner,
-                    userId,
-                    email,
-                    name,
-                    input.unbluAccountId,
-                    ownerRole
-                )
-
-                await queryRunner.commitTransaction()
-                logger.info(`[Unblu Provisioning] Created new user: ${userId}, workspace: ${input.unbluAccountId}`)
-
-                return {
-                    ...result,
-                    ownerRole
-                }
-            } catch (error) {
-                await queryRunner.rollbackTransaction()
-
-                // Handle race condition: another request may have created the entities
-                if (this.isDuplicateKeyError(error)) {
-                    logger.debug(`[Unblu Provisioning] Race condition detected, retrying lookup for user: ${userId}`)
-                    const retryResult = await this.findExistingEntities(queryRunner, userId, input.unbluAccountId)
-                    if (retryResult) {
-                        return {
-                            ...retryResult,
-                            ownerRole
-                        }
-                    }
-                }
-
-                throw error
+            return {
+                ...result,
+                ownerRole
             }
         } catch (error) {
             logger.error('[Unblu Provisioning] Failed to provision user:', error)
@@ -160,44 +132,10 @@ export class UnbluUserProvisioningService {
     }
 
     /**
-     * Find existing entities if they all exist
+     * Create or get all entities in the correct order.
+     * Each create method uses INSERT OR IGNORE for concurrent safety.
      */
-    private async findExistingEntities(
-        queryRunner: QueryRunner,
-        userId: string,
-        unbluAccountId: string
-    ): Promise<Omit<ProvisioningResult, 'ownerRole'> | null> {
-        // Check user
-        const user = await queryRunner.manager.findOne(User, { where: { id: userId } })
-        if (!user) return null
-
-        // Check organization (using unbluAccountId as ID)
-        const organization = await queryRunner.manager.findOne(Organization, { where: { id: unbluAccountId } })
-        if (!organization) return null
-
-        // Check workspace (using unbluAccountId as ID)
-        const workspace = await queryRunner.manager.findOne(Workspace, { where: { id: unbluAccountId } })
-        if (!workspace) return null
-
-        // Check organization user association
-        const organizationUser = await queryRunner.manager.findOne(OrganizationUser, {
-            where: { organizationId: unbluAccountId, userId }
-        })
-        if (!organizationUser) return null
-
-        // Check workspace user association
-        const workspaceUser = await queryRunner.manager.findOne(WorkspaceUser, {
-            where: { workspaceId: unbluAccountId, userId }
-        })
-        if (!workspaceUser) return null
-
-        return { user, organization, workspace, organizationUser, workspaceUser }
-    }
-
-    /**
-     * Create all entities in the correct order within a transaction
-     */
-    private async createAllEntities(
+    private async createMissingEntities(
         queryRunner: QueryRunner,
         userId: string,
         email: string,
@@ -205,26 +143,54 @@ export class UnbluUserProvisioningService {
         unbluAccountId: string,
         ownerRole: Role
     ): Promise<Omit<ProvisioningResult, 'ownerRole'>> {
-        // 1. Create User first (with self-referencing createdBy/updatedBy)
+        // 1. Create or get User
         const user = await this.createUser(queryRunner, userId, email, name)
+        const actualUserId = user.id
+        logger.debug(`[Unblu Provisioning] User: ${actualUserId}`)
 
-        // 2. Create Organization (using unbluAccountId as ID)
-        const organization = await this.createOrganization(queryRunner, unbluAccountId, userId)
+        // 2. Create or get Organization
+        const organization = await this.createOrganization(queryRunner, unbluAccountId, actualUserId)
+        logger.debug(`[Unblu Provisioning] Organization: ${organization.id}`)
 
-        // 3. Create OrganizationUser association
-        const organizationUser = await this.createOrganizationUser(queryRunner, unbluAccountId, userId, ownerRole.id)
+        // 3. Create or get OrganizationUser
+        const organizationUser = await this.createOrganizationUser(queryRunner, unbluAccountId, actualUserId, ownerRole.id)
+        logger.debug(`[Unblu Provisioning] OrganizationUser created/found`)
 
-        // 4. Create Workspace (using unbluAccountId as ID)
-        const workspace = await this.createWorkspace(queryRunner, unbluAccountId, unbluAccountId, userId)
+        // 4. Create or get Workspace
+        const workspace = await this.createWorkspace(queryRunner, unbluAccountId, unbluAccountId, actualUserId)
+        logger.debug(`[Unblu Provisioning] Workspace: ${workspace.id}`)
 
-        // 5. Create WorkspaceUser association
-        const workspaceUser = await this.createWorkspaceUser(queryRunner, unbluAccountId, userId, ownerRole.id)
+        // 5. Create or get WorkspaceUser
+        const workspaceUser = await this.createWorkspaceUser(queryRunner, unbluAccountId, actualUserId, ownerRole.id)
+        logger.debug(`[Unblu Provisioning] WorkspaceUser created/found`)
 
         return { user, organization, workspace, organizationUser, workspaceUser }
     }
 
     /**
-     * Create a new user with self-referencing createdBy/updatedBy
+     * Insert a record using INSERT OR IGNORE (ON CONFLICT DO NOTHING).
+     * Returns true if inserted, false if already existed.
+     */
+    private async insertOrIgnore<T>(
+        queryRunner: QueryRunner,
+        entity: { new (): T },
+        values: Record<string, any>
+    ): Promise<boolean> {
+        const result = await queryRunner.manager
+            .createQueryBuilder()
+            .insert()
+            .into(entity)
+            .values(values)
+            .orIgnore()
+            .execute()
+
+        // SQLite returns affectedRows, PostgreSQL returns affected in identifiers
+        return (result.raw?.changes ?? result.identifiers?.length ?? 0) > 0
+    }
+
+    /**
+     * Create or get existing user with self-referencing createdBy/updatedBy.
+     * Uses INSERT OR IGNORE for concurrent safety.
      */
     private async createUser(
         queryRunner: QueryRunner,
@@ -232,38 +198,60 @@ export class UnbluUserProvisioningService {
         email: string,
         name: string
     ): Promise<User> {
-        const user = queryRunner.manager.create(User, {
-            id: userId,
-            email,
-            name,
-            status: UserStatus.ACTIVE,
-            createdBy: userId, // Self-reference
-            updatedBy: userId  // Self-reference
-        })
+        try {
+            await this.insertOrIgnore(queryRunner, User, {
+                id: userId,
+                email,
+                name,
+                status: UserStatus.ACTIVE,
+                createdBy: userId,
+                updatedBy: userId
+            })
+        } catch (error) {
+            // Fallback: if insert fails for any reason, try to find existing
+            logger.debug(`[Unblu Provisioning] insertOrIgnore user failed, will lookup: ${error instanceof Error ? error.message : 'Unknown'}`)
+        }
 
-        return await queryRunner.manager.save(User, user)
+        const user = await queryRunner.manager.findOne(User, { where: { id: userId } })
+        if (!user) {
+            // Also try by email as fallback
+            const userByEmail = await queryRunner.manager.findOne(User, { where: { email } })
+            if (userByEmail) return userByEmail
+            throw new Error(`Failed to create or find user: ${userId}`)
+        }
+        return user
     }
 
     /**
-     * Create a new organization using unbluAccountId as ID
+     * Create or get existing organization using unbluAccountId as ID.
+     * Uses INSERT OR IGNORE for concurrent safety.
      */
     private async createOrganization(
         queryRunner: QueryRunner,
         unbluAccountId: string,
         userId: string
     ): Promise<Organization> {
-        const organization = queryRunner.manager.create(Organization, {
-            id: unbluAccountId,
-            name: OrganizationName.DEFAULT_ORGANIZATION,
-            createdBy: userId,
-            updatedBy: userId
-        })
+        try {
+            await this.insertOrIgnore(queryRunner, Organization, {
+                id: unbluAccountId,
+                name: OrganizationName.DEFAULT_ORGANIZATION,
+                createdBy: userId,
+                updatedBy: userId
+            })
+        } catch (error) {
+            logger.debug(`[Unblu Provisioning] insertOrIgnore org failed, will lookup: ${error instanceof Error ? error.message : 'Unknown'}`)
+        }
 
-        return await queryRunner.manager.save(Organization, organization)
+        const organization = await queryRunner.manager.findOne(Organization, { where: { id: unbluAccountId } })
+        if (!organization) {
+            throw new Error(`Failed to create or find organization: ${unbluAccountId}`)
+        }
+        return organization
     }
 
     /**
-     * Create OrganizationUser association
+     * Create or get existing OrganizationUser association.
+     * Uses INSERT OR IGNORE for concurrent safety.
      */
     private async createOrganizationUser(
         queryRunner: QueryRunner,
@@ -271,20 +259,31 @@ export class UnbluUserProvisioningService {
         userId: string,
         roleId: string
     ): Promise<OrganizationUser> {
-        const organizationUser = queryRunner.manager.create(OrganizationUser, {
-            organizationId,
-            userId,
-            roleId,
-            status: OrganizationUserStatus.ACTIVE,
-            createdBy: userId,
-            updatedBy: userId
-        })
+        try {
+            await this.insertOrIgnore(queryRunner, OrganizationUser, {
+                organizationId,
+                userId,
+                roleId,
+                status: OrganizationUserStatus.ACTIVE,
+                createdBy: userId,
+                updatedBy: userId
+            })
+        } catch (error) {
+            logger.debug(`[Unblu Provisioning] insertOrIgnore orgUser failed, will lookup: ${error instanceof Error ? error.message : 'Unknown'}`)
+        }
 
-        return await queryRunner.manager.save(OrganizationUser, organizationUser)
+        const organizationUser = await queryRunner.manager.findOne(OrganizationUser, {
+            where: { organizationId, userId }
+        })
+        if (!organizationUser) {
+            throw new Error(`Failed to create or find organization-user: ${organizationId}/${userId}`)
+        }
+        return organizationUser
     }
 
     /**
-     * Create a new workspace using unbluAccountId as ID
+     * Create or get existing workspace using unbluAccountId as ID.
+     * Uses INSERT OR IGNORE for concurrent safety.
      */
     private async createWorkspace(
         queryRunner: QueryRunner,
@@ -292,19 +291,28 @@ export class UnbluUserProvisioningService {
         organizationId: string,
         userId: string
     ): Promise<Workspace> {
-        const workspace = queryRunner.manager.create(Workspace, {
-            id: workspaceId,
-            name: WorkspaceName.DEFAULT_WORKSPACE,
-            organizationId,
-            createdBy: userId,
-            updatedBy: userId
-        })
+        try {
+            await this.insertOrIgnore(queryRunner, Workspace, {
+                id: workspaceId,
+                name: WorkspaceName.DEFAULT_WORKSPACE,
+                organizationId,
+                createdBy: userId,
+                updatedBy: userId
+            })
+        } catch (error) {
+            logger.debug(`[Unblu Provisioning] insertOrIgnore workspace failed, will lookup: ${error instanceof Error ? error.message : 'Unknown'}`)
+        }
 
-        return await queryRunner.manager.save(Workspace, workspace)
+        const workspace = await queryRunner.manager.findOne(Workspace, { where: { id: workspaceId } })
+        if (!workspace) {
+            throw new Error(`Failed to create or find workspace: ${workspaceId}`)
+        }
+        return workspace
     }
 
     /**
-     * Create WorkspaceUser association
+     * Create or get existing WorkspaceUser association.
+     * Uses INSERT OR IGNORE for concurrent safety.
      */
     private async createWorkspaceUser(
         queryRunner: QueryRunner,
@@ -312,37 +320,25 @@ export class UnbluUserProvisioningService {
         userId: string,
         roleId: string
     ): Promise<WorkspaceUser> {
-        const workspaceUser = queryRunner.manager.create(WorkspaceUser, {
-            workspaceId,
-            userId,
-            roleId,
-            status: WorkspaceUserStatus.ACTIVE,
-            createdBy: userId,
-            updatedBy: userId
-        })
-
-        return await queryRunner.manager.save(WorkspaceUser, workspaceUser)
-    }
-
-    /**
-     * Check if an error is a duplicate key constraint error
-     */
-    private isDuplicateKeyError(error: unknown): boolean {
-        if (error instanceof Error) {
-            const message = error.message.toLowerCase()
-            // SQLite
-            if (message.includes('unique constraint') || message.includes('sqlite_constraint')) {
-                return true
-            }
-            // PostgreSQL
-            if (message.includes('duplicate key') || message.includes('unique_violation')) {
-                return true
-            }
-            // MySQL
-            if (message.includes('duplicate entry') || message.includes('er_dup_entry')) {
-                return true
-            }
+        try {
+            await this.insertOrIgnore(queryRunner, WorkspaceUser, {
+                workspaceId,
+                userId,
+                roleId,
+                status: WorkspaceUserStatus.ACTIVE,
+                createdBy: userId,
+                updatedBy: userId
+            })
+        } catch (error) {
+            logger.debug(`[Unblu Provisioning] insertOrIgnore workspaceUser failed, will lookup: ${error instanceof Error ? error.message : 'Unknown'}`)
         }
-        return false
+
+        const workspaceUser = await queryRunner.manager.findOne(WorkspaceUser, {
+            where: { workspaceId, userId }
+        })
+        if (!workspaceUser) {
+            throw new Error(`Failed to create or find workspace-user: ${workspaceId}/${userId}`)
+        }
+        return workspaceUser
     }
 }
