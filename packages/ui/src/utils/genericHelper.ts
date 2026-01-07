@@ -927,8 +927,8 @@ export const getConfigExamplesForJS = (configData, bodyType, isMultiple, stopNod
             finalStr += !isMultiple
                 ? ``
                 : stopNodeId
-                ? `formData.append("stopNodeId", "${stopNodeId}")\n`
-                : `formData.append("question", "Hey, how are you?")\n`
+                    ? `formData.append("stopNodeId", "${stopNodeId}")\n`
+                    : `formData.append("question", "Hey, how are you?")\n`
     }
     return finalStr
 }
@@ -950,8 +950,8 @@ export const getConfigExamplesForPython = (configData, bodyType, isMultiple, sto
             finalStr += !isMultiple
                 ? `\n`
                 : stopNodeId
-                ? `\n    "stopNodeId": "${stopNodeId}"\n`
-                : `\n    "question": "Hey, how are you?"\n`
+                    ? `\n    "stopNodeId": "${stopNodeId}"\n`
+                    : `\n    "question": "Hey, how are you?"\n`
     }
     return finalStr
 }
@@ -975,10 +975,10 @@ export const getConfigExamplesForCurl = (configData, bodyType, isMultiple, stopN
                 bodyType === 'json'
                     ? ` }`
                     : !isMultiple
-                    ? ``
-                    : stopNodeId
-                    ? ` \\\n     -F "stopNodeId=${stopNodeId}"`
-                    : ` \\\n     -F "question=Hey, how are you?"`
+                        ? ``
+                        : stopNodeId
+                            ? ` \\\n     -F "stopNodeId=${stopNodeId}"`
+                            : ` \\\n     -F "question=Hey, how are you?"`
         else finalStr += bodyType === 'json' ? `, ` : ` \\`
     }
     return finalStr
@@ -1041,12 +1041,27 @@ export const kFormatter = (num) => {
     return item ? (num / item.value).toFixed(1).replace(regexp, '').concat(item.symbol) : '0'
 }
 
+import { getBasename } from '@/config'
+
 export const redirectWhenUnauthorized = ({ error, redirectTo }) => {
-    if (error === 'unauthorized') {
-        window.location.href = redirectTo
-    } else if (error === 'subscription_canceled') {
-        window.location.href = `${redirectTo}?error=${error}`
+    let targetUrl = redirectTo
+
+    if (error === 'subscription_canceled') {
+        targetUrl = `${redirectTo}?error=${error}`
     }
+
+    // If the URL is relative (starts with /), prepend the basename to ensure we stay within the app/iframe context
+    if (targetUrl && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
+        const basename = getBasename()
+        if (basename) {
+            // Avoid double slashes
+            const cleanBasename = basename.endsWith('/') ? basename.slice(0, -1) : basename
+            targetUrl = `${cleanBasename}${targetUrl}`
+        }
+    }
+
+    console.log('[GenericHelper] Redirecting to:', targetUrl)
+    window.location.href = targetUrl
 }
 
 export const truncateString = (str, maxLength) => {

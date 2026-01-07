@@ -42,8 +42,14 @@ const ResolveLoginPage = () => {
                 store.dispatch(loginSuccess(resolveLogin.data.user))
                 navigate('/chatflows')
             } else if (resolveLogin.data.redirectUrl) {
+                const redirectUrl = resolveLogin.data.redirectUrl
                 // Traditional flow - redirect to login page
-                window.location.href = resolveLogin.data.redirectUrl
+                // If the URL is relative (starts with /), use client-side navigation to respect basename
+                if (redirectUrl.startsWith('/') && !redirectUrl.startsWith('//')) {
+                    navigate(redirectUrl)
+                } else {
+                    window.location.href = redirectUrl
+                }
             }
         }
     }, [resolveLogin.data, navigate])
