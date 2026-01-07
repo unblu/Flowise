@@ -7,7 +7,13 @@ const meta: Meta<typeof Dropdown> = {
     component: Dropdown,
     tags: ['autodocs'],
     parameters: {
-        layout: 'padded'
+        layout: 'padded',
+        docs: {
+            description: {
+                component:
+                    'Autocomplete dropdown component built on MUI Autocomplete. Displays options with labels and descriptions. Supports loading state, free-form input (freeSolo), and clearable selection. Used for model selection, credential picking, and other single-choice configurations.'
+            }
+        }
     },
     argTypes: {
         name: {
@@ -68,6 +74,13 @@ export const Default: Story = {
         name: 'dropdown',
         options: sampleOptions,
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Empty dropdown ready for user selection. Click to open the options list.'
+            }
+        }
     }
 }
 
@@ -76,6 +89,13 @@ export const WithSelection: Story = {
         name: 'dropdown-selected',
         options: sampleOptions,
         value: 'option1'
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Dropdown with a pre-selected value. The value corresponds to the option `name` property.'
+            }
+        }
     }
 }
 
@@ -84,6 +104,13 @@ export const ModelSelector: Story = {
         name: 'model-selector',
         options: modelOptions,
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Real-world example: LLM model selector with model names and descriptions.'
+            }
+        }
     }
 }
 
@@ -93,6 +120,13 @@ export const Loading: Story = {
         options: [],
         loading: true,
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Loading state shown while fetching options from the server (e.g., available credentials or models).'
+            }
+        }
     }
 }
 
@@ -102,6 +136,13 @@ export const Disabled: Story = {
         options: sampleOptions,
         value: 'option1',
         disabled: true
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Disabled dropdown prevents user interaction. Used when selection depends on other configuration.'
+            }
+        }
     }
 }
 
@@ -111,5 +152,12 @@ export const FreeSolo: Story = {
         options: sampleOptions,
         freeSolo: true,
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'FreeSolo mode allows entering custom values not in the options list. Useful for custom model names or endpoints.'
+            }
+        }
     }
 }

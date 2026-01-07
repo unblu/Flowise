@@ -7,7 +7,13 @@ const meta: Meta<typeof AnimateButton> = {
     component: AnimateButton,
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered'
+        layout: 'centered',
+        docs: {
+            description: {
+                component:
+                    'Wrapper component that adds Framer Motion animations to child elements. Supports scale (hover/tap), slide (directional movement), and rotate animations. Enhances user feedback on interactive elements.'
+            }
+        }
     },
     argTypes: {
         type: {
@@ -48,6 +54,13 @@ export const Scale: Story = {
                 Hover & Click Me
             </Button>
         )
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Scale animation - grows slightly on hover (1.05x) and shrinks on click (0.95x). Most common animation type.'
+            }
+        }
     }
 }
 
@@ -61,6 +74,13 @@ export const SlideRight: Story = {
                 Slide Right
             </Button>
         )
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Slide right animation - moves 10px to the right on hover.'
+            }
+        }
     }
 }
 
@@ -74,6 +94,13 @@ export const SlideUp: Story = {
                 Slide Up
             </Button>
         )
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Slide up animation - moves 10px upward on hover.'
+            }
+        }
     }
 }
 
@@ -87,6 +114,13 @@ export const SlideDown: Story = {
                 Slide Down
             </Button>
         )
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Slide down animation - moves 15px downward on hover.'
+            }
+        }
     }
 }
 

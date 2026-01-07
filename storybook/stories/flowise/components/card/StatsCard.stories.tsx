@@ -7,7 +7,13 @@ const meta: Meta<typeof StatsCard> = {
     component: StatsCard,
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered'
+        layout: 'centered',
+        docs: {
+            description: {
+                component:
+                    'Compact card for displaying single statistics. Shows a title label and prominent stat value. Used in dashboards for metrics like total chatflows, messages, users, or success rates.'
+            }
+        }
     },
     decorators: [
         (Story) => (

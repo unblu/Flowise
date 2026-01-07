@@ -7,7 +7,13 @@ const meta: Meta<typeof DocumentStoreCard> = {
     component: DocumentStoreCard,
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered'
+        layout: 'centered',
+        docs: {
+            description: {
+                component:
+                    'Card displaying document store information including name, description, sync status, character/chunk counts, and usage. Shows different status badges (SYNC, SYNCING, UPSERTING, etc.) with color coding. Used in the Document Store listing view.'
+            }
+        }
     },
     decorators: [
         (Story) => (

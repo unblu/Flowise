@@ -7,7 +7,13 @@ const meta: Meta<typeof StarterPromptsCard> = {
     component: StarterPromptsCard,
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered'
+        layout: 'centered',
+        docs: {
+            description: {
+                component:
+                    'Displays clickable prompt chips to help users start a conversation. Shows suggested prompts as horizontal chips that trigger onPromptClick when selected. Used in chat interfaces to guide initial user interactions.'
+            }
+        }
     },
     argTypes: {
         starterPrompts: {

@@ -8,7 +8,13 @@ const meta: Meta<typeof ItemCard> = {
     component: ItemCard,
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered'
+        layout: 'centered',
+        docs: {
+            description: {
+                component:
+                    'Clickable card for displaying chatflows, agents, or templates in a grid. Shows name, description (truncated to 3 lines), optional icon/color badge, and integration images/icons. Used in the marketplace and flow listings.'
+            }
+        }
     },
     decorators: [
         (Story) => (

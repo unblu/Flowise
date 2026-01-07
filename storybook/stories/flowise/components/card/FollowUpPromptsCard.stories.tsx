@@ -7,7 +7,13 @@ const meta: Meta<typeof FollowUpPromptsCard> = {
     component: FollowUpPromptsCard,
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered'
+        layout: 'centered',
+        docs: {
+            description: {
+                component:
+                    'Shows contextual follow-up prompts after AI responses. Similar to StarterPromptsCard but appears after messages to suggest related questions or actions. Helps guide conversation flow and improve user engagement.'
+            }
+        }
     },
     argTypes: {
         followUpPrompts: {

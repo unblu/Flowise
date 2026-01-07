@@ -7,7 +7,13 @@ const meta: Meta<typeof MultiDropdown> = {
     component: MultiDropdown,
     tags: ['autodocs'],
     parameters: {
-        layout: 'padded'
+        layout: 'padded',
+        docs: {
+            description: {
+                component:
+                    'Multi-select dropdown for choosing multiple options. Values are stored as a JSON string array. Built on MUI Autocomplete with chip display for selected items. Common use cases include selecting multiple tools, tags, or categories.'
+            }
+        }
     },
     argTypes: {
         name: {
@@ -60,6 +66,13 @@ export const Default: Story = {
         name: 'multi-dropdown',
         options: tagOptions,
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Empty multi-select ready for selection. Click to open and select multiple options.'
+            }
+        }
     }
 }
 
@@ -68,6 +81,13 @@ export const WithSelections: Story = {
         name: 'multi-dropdown-selected',
         options: tagOptions,
         value: JSON.stringify(['tag1', 'tag2'])
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Multiple items selected, displayed as chips. Values passed as JSON string array.'
+            }
+        }
     }
 }
 
@@ -76,6 +96,13 @@ export const ToolSelector: Story = {
         name: 'tool-selector',
         options: toolOptions,
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Real-world example: Selecting multiple tools for an AI agent to use.'
+            }
+        }
     }
 }
 
@@ -84,6 +111,13 @@ export const AllSelected: Story = {
         name: 'all-selected',
         options: tagOptions,
         value: JSON.stringify(['tag1', 'tag2', 'tag3', 'tag4'])
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'All available options selected. Chips stack horizontally and wrap to multiple lines.'
+            }
+        }
     }
 }
 
@@ -93,5 +127,12 @@ export const Disabled: Story = {
         options: tagOptions,
         value: JSON.stringify(['tag1']),
         disabled: true
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Disabled state shows selected values but prevents modification.'
+            }
+        }
     }
 }

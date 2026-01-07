@@ -7,7 +7,13 @@ const meta: Meta<typeof Input> = {
     component: Input,
     tags: ['autodocs'],
     parameters: {
-        layout: 'padded'
+        layout: 'padded',
+        docs: {
+            description: {
+                component:
+                    'Universal input component for Flowise node configuration. Supports text, password, number, and multiline input types. Renders based on `inputParam` configuration object which defines label, type, placeholder, and validation rules.'
+            }
+        }
     },
     argTypes: {
         inputParam: {
@@ -41,6 +47,13 @@ export const Text: Story = {
             placeholder: 'Enter text...'
         },
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Basic single-line text input for general string values.'
+            }
+        }
     }
 }
 
@@ -53,6 +66,13 @@ export const Password: Story = {
             placeholder: 'Enter password...'
         },
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Password input with masked characters. Used for API keys and secrets in node configuration.'
+            }
+        }
     }
 }
 
@@ -66,6 +86,13 @@ export const Number: Story = {
             step: 1
         },
         value: 0
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Numeric input with step controls. Common for temperature, max tokens, and other numeric parameters.'
+            }
+        }
     }
 }
 
@@ -79,6 +106,13 @@ export const Multiline: Story = {
             rows: 4
         },
         value: ''
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Multi-line textarea for longer text content. The `rows` property controls the visible height.'
+            }
+        }
     }
 }
 
@@ -91,6 +125,13 @@ export const WithValue: Story = {
             placeholder: 'Enter text...'
         },
         value: 'Hello World'
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Input with a pre-filled value, typically from saved node configuration.'
+            }
+        }
     }
 }
 
@@ -104,5 +145,12 @@ export const Disabled: Story = {
         },
         value: 'Disabled value',
         disabled: true
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Disabled state prevents user interaction. Used when input depends on other node connections.'
+            }
+        }
     }
 }

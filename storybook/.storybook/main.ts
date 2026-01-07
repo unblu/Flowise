@@ -7,7 +7,7 @@ const __dirname = dirname(__filename)
 
 const config: StorybookConfig = {
     stories: ['../stories/**/*.stories.@(ts|tsx)'],
-    addons: ['@storybook/addon-themes'],
+    addons: ['@storybook/addon-docs', '@storybook/addon-themes'],
     framework: '@storybook/react-vite',
     viteFinal: async (config) => {
         config.resolve = config.resolve || {}

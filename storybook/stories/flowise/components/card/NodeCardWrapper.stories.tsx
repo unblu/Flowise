@@ -8,7 +8,13 @@ const meta: Meta<typeof NodeCardWrapper> = {
     component: NodeCardWrapper,
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered'
+        layout: 'centered',
+        docs: {
+            description: {
+                component:
+                    'Wrapper card component for React Flow nodes in the canvas editor. Provides consistent styling with background, border radius, and shadow. Used as the outer container for all node types in the visual flow builder.'
+            }
+        }
     },
     argTypes: {
         children: {

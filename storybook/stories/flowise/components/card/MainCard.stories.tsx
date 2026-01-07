@@ -7,7 +7,13 @@ const meta: Meta<typeof MainCard> = {
     component: MainCard,
     tags: ['autodocs'],
     parameters: {
-        layout: 'padded'
+        layout: 'padded',
+        docs: {
+            description: {
+                component:
+                    'Primary card container for Flowise UI sections. Features transparent background, optional title with divider, secondary action slot, and configurable max width. Used as the main wrapper for dashboard sections, settings panels, and content areas.'
+            }
+        }
     },
     argTypes: {
         title: {
@@ -54,6 +60,13 @@ export const Default: Story = {
                 This is the default MainCard with transparent background and content wrapped in CardContent.
             </Typography>
         )
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Basic card without title. Content is automatically wrapped in CardContent.'
+            }
+        }
     }
 }
 
@@ -61,6 +74,13 @@ export const WithTitle: Story = {
     args: {
         title: 'Card Title',
         children: <Typography>Card content goes here. The title is displayed with a divider below.</Typography>
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Card with title header. A divider separates the title from content.'
+            }
+        }
     }
 }
 
@@ -69,6 +89,13 @@ export const WithDarkTitle: Story = {
         title: 'Dark Title',
         darkTitle: true,
         children: <Typography>This card uses the dark title variant with h3 typography.</Typography>
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Dark title variant uses h3 typography for more prominent headings.'
+            }
+        }
     }
 }
 
@@ -77,6 +104,13 @@ export const WithSecondaryAction: Story = {
         title: 'Card with Action',
         secondary: <Button size='small'>Action</Button>,
         children: <Typography>This card has an action button in the header.</Typography>
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Secondary action slot in the header for buttons, menus, or other controls.'
+            }
+        }
     }
 }
 
@@ -85,6 +119,13 @@ export const SmallWidth: Story = {
         title: 'Small Card',
         maxWidth: 'sm',
         children: <Typography>This card has a maximum width of 800px.</Typography>
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Small width constraint (800px max) for narrow content areas.'
+            }
+        }
     }
 }
 
@@ -93,6 +134,13 @@ export const MediumWidth: Story = {
         title: 'Medium Card',
         maxWidth: 'md',
         children: <Typography>This card has a maximum width of 960px.</Typography>
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Medium width constraint (960px max) for standard content.'
+            }
+        }
     }
 }
 
@@ -101,6 +149,13 @@ export const WithHoverShadow: Story = {
         title: 'Hover Shadow',
         boxShadow: true,
         children: <Typography>Hover over this card to see the shadow effect.</Typography>
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Hover shadow effect adds depth and interactivity feedback.'
+            }
+        }
     }
 }
 
@@ -113,5 +168,12 @@ export const WithoutContentWrapper: Story = {
                 <Typography>This content is not wrapped in CardContent, allowing custom padding.</Typography>
             </div>
         )
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Disable automatic CardContent wrapper for custom layouts like tables or grids.'
+            }
+        }
     }
 }
