@@ -1,0 +1,10 @@
+{
+    "extends": "../packages/ui/tsconfig.json",
+    "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+            "@/*": ["../packages/ui/src/*"]
+        }
+    },
+    "include": [".storybook/**/*", "stories/**/*"]
+}

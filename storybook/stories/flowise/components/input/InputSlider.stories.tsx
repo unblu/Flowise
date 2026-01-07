@@ -1,0 +1,61 @@
+import type { Meta, StoryObj } from '@storybook/react'
+import { InputSlider } from '@/ui-component/slider/InputSlider'
+import { fn } from 'storybook/test'
+
+const meta: Meta<typeof InputSlider> = {
+    title: 'Flowise/Components/Input/InputSlider',
+    component: InputSlider,
+    tags: ['autodocs'],
+    parameters: {
+        layout: 'padded'
+    },
+    argTypes: {
+        value: {
+            description: 'Current slider value (0-5000 for slider, 0-10000 for input)',
+            control: { type: 'number', min: 0, max: 10000, step: 10 }
+        }
+    },
+    args: {
+        onChange: fn()
+    }
+}
+
+export default meta
+type Story = StoryObj<typeof InputSlider>
+
+export const Default: Story = {
+    args: {
+        value: 0
+    }
+}
+
+export const MidRange: Story = {
+    args: {
+        value: 2500
+    }
+}
+
+export const MaxSlider: Story = {
+    args: {
+        value: 5000
+    }
+}
+
+export const AboveSliderMax: Story = {
+    args: {
+        value: 7500
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'Value above slider max (5000) can be entered via the input field (max 10000)'
+            }
+        }
+    }
+}
+
+export const MaxValue: Story = {
+    args: {
+        value: 10000
+    }
+}
