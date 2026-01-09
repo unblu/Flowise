@@ -1,7 +1,11 @@
 import { CompiledStateGraph } from '@langchain/langgraph'
 import { clearCheckpointerCache } from '../checkpointer'
 import { SubgraphMetadata } from './types'
+import { ThreadIdOptions } from '../state/statePersistence'
 import logger from '../../../utils/logger'
+
+// Re-export ThreadIdOptions for convenience
+export type { ThreadIdOptions } from '../state/statePersistence'
 
 /**
  * Global threadId cache - maps chatId to threadId for interrupted executions
@@ -123,4 +127,49 @@ export function getCachedSubgraphMetadata(chatflowId: string): SubgraphMetadata[
 export function cacheSubgraphMetadata(chatflowId: string, metadata: SubgraphMetadata[]): void {
     subgraphMetadataCache.set(chatflowId, metadata)
     logger.debug(`[GraphCache] Cached subgraph metadata for ${chatflowId} (${metadata.length} subgraphs)`)
+}
+
+// =============================================================================
+// Thread ID Resolution
+// =============================================================================
+
+/**
+ * Resolve the threadId based on execution context
+ *
+ * Thread ID resolution strategy:
+ * 1. For resume (humanInput): use cached threadId from interrupted execution
+ * 2. For persistent state (startPersistState=true): use sessionId as stable threadId
+ * 3. Default: generate unique threadId per execution
+ *
+ * @param options - Thread ID resolution options
+ * @returns The resolved threadId
+ */
+export function resolveThreadId(options: ThreadIdOptions): string {
+    const { chatId, executionId, humanInput, providedThreadId, sessionId, startPersistState } = options
+
+    if (humanInput) {
+        // Resume: Look up the threadId from the interrupted execution
+        const cachedThreadId = getCachedThreadId(chatId)
+        if (cachedThreadId) {
+            removeCachedThreadId(chatId)
+            logger.debug(`[GraphCache] Resolved threadId from cache for resume: ${cachedThreadId}`)
+            return cachedThreadId
+        }
+        // Fallback for resume without cached threadId
+        logger.debug(`[GraphCache] No cached threadId for resume, using fallback: ${providedThreadId || chatId}`)
+        return providedThreadId || chatId
+    }
+
+    // Persistent state: use sessionId as stable threadId
+    // This ensures the same checkpoint is used across multiple executions with the same sessionId
+    if (startPersistState && sessionId) {
+        const persistentThreadId = `persist:${sessionId}`
+        logger.debug(`[GraphCache] Using persistent threadId: ${persistentThreadId}`)
+        return persistentThreadId
+    }
+
+    // Default: unique threadId per execution (no state persistence between executions)
+    const uniqueThreadId = `${chatId}-${executionId}`
+    logger.debug(`[GraphCache] Using unique threadId: ${uniqueThreadId}`)
+    return uniqueThreadId
 }

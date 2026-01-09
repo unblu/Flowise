@@ -24,6 +24,18 @@ export {
 } from './state/annotation'
 
 // =============================================================================
+// State Persistence
+// =============================================================================
+export {
+    getStartNodeConfig,
+    parseStartStateOverride,
+    loadPreviousStateFromCheckpoint,
+    buildInitialState,
+    type StartNodeConfig,
+    type ThreadIdOptions
+} from './state/statePersistence'
+
+// =============================================================================
 // Graph Building
 // =============================================================================
 export { NativeLangGraphBuilder } from './graph/nativeBuilder'
@@ -44,7 +56,8 @@ export {
     getCachedGraph,
     cacheGraph,
     hasGraphCached,
-    clearGraphCache
+    clearGraphCache,
+    resolveThreadId
 } from './execution/graphCache'
 export { checkForInterrupt, handleInterrupt, handleSuccess, buildHumanInputAction } from './execution/interruptHandler'
 

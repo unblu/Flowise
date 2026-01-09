@@ -30,10 +30,10 @@ export function nodeFactoryTest() {
                 }) as IReactFlowNode
 
             describe('Start node handling', () => {
-                it('should return __userInput for startAgentflow node', () => {
+                it('should return object with question and state for startAgentflow node', () => {
                     const state = {
                         messages: [],
-                        state: {},
+                        state: { existingKey: 'existingValue' },
                         output: null,
                         __userInput: 'Another user question',
                         __humanInput: null,
@@ -43,10 +43,14 @@ export function nodeFactoryTest() {
                     const node = createMockNode('startAgentflow')
                     const input = buildNodeInput(state, node)
 
-                    expect(input).toBe('Another user question')
+                    expect(input).toEqual({
+                        question: 'Another user question',
+                        __userInput: 'Another user question',
+                        state: { existingKey: 'existingValue' }
+                    })
                 })
 
-                it('should return empty string if __userInput is undefined', () => {
+                it('should return empty question and empty state if __userInput is undefined', () => {
                     const state = {
                         messages: [],
                         state: {},
@@ -59,7 +63,29 @@ export function nodeFactoryTest() {
                     const node = createMockNode('startAgentflow')
                     const input = buildNodeInput(state, node)
 
-                    expect(input).toBe('')
+                    expect(input).toEqual({
+                        question: '',
+                        __userInput: '',
+                        state: {}
+                    })
+                })
+
+                it('should pass state with overrideConfig.startState values for merging', () => {
+                    const state = {
+                        messages: [],
+                        state: { test: '2', otherKey: 'value' },
+                        output: null,
+                        __userInput: 'Hello',
+                        __humanInput: null,
+                        __loopCounters: {}
+                    } as AgentStateType
+
+                    const node = createMockNode('startAgentflow')
+                    const input = buildNodeInput(state, node)
+
+                    // The state should be passed to the Start node so it can merge with its config
+                    expect(input.state).toEqual({ test: '2', otherKey: 'value' })
+                    expect(input.question).toBe('Hello')
                 })
             })
 
@@ -216,7 +242,7 @@ export function nodeFactoryTest() {
             })
 
             describe('UnbluBotStart node handling', () => {
-                it('should return __userInput for unbluBotStartAgentflow node', () => {
+                it('should return object with question and state for unbluBotStartAgentflow node', () => {
                     const state = {
                         messages: [],
                         state: { conversation_state: 'active' },
@@ -229,7 +255,11 @@ export function nodeFactoryTest() {
                     const node = createMockNode('unbluBotStartAgentflow')
                     const input = buildNodeInput(state, node)
 
-                    expect(input).toBe('Unblu user message')
+                    expect(input).toEqual({
+                        question: 'Unblu user message',
+                        __userInput: 'Unblu user message',
+                        state: { conversation_state: 'active' }
+                    })
                 })
             })
         })

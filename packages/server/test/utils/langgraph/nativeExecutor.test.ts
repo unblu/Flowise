@@ -26,10 +26,43 @@ vi.mock('../../../src/utils/langgraph/checkpointer', () => ({
     getCheckpointer: vi.fn().mockResolvedValue({})
 }))
 
-// Mock the graphCache
+// Mock the graphCache - use a real Map for thread caching to support graphCache.test.ts
+// but mock the graph caching functions for nativeExecutor tests
+const mockThreadCache = new Map<string, string>()
+
 vi.mock('../../../src/utils/langgraph/execution/graphCache', () => ({
-    getCachedThreadId: vi.fn(),
-    removeCachedThreadId: vi.fn(),
+    // Real implementations for thread caching (shared with graphCache.test.ts)
+    getCachedThreadId: vi.fn().mockImplementation((chatId: string) => mockThreadCache.get(chatId)),
+    cacheThreadId: vi.fn().mockImplementation((chatId: string, threadId: string) => {
+        mockThreadCache.set(chatId, threadId)
+    }),
+    removeCachedThreadId: vi.fn().mockImplementation((chatId: string) => {
+        mockThreadCache.delete(chatId)
+    }),
+    // Real implementation for resolveThreadId
+    resolveThreadId: vi.fn().mockImplementation((options: {
+        chatId: string
+        executionId: string
+        humanInput?: any
+        providedThreadId?: string
+        sessionId?: string
+        startPersistState?: boolean
+    }) => {
+        const { chatId, executionId, humanInput, providedThreadId, sessionId, startPersistState } = options
+        if (humanInput) {
+            const cachedThreadId = mockThreadCache.get(chatId)
+            if (cachedThreadId) {
+                mockThreadCache.delete(chatId)
+                return cachedThreadId
+            }
+            return providedThreadId || chatId
+        }
+        if (startPersistState && sessionId) {
+            return `persist:${sessionId}`
+        }
+        return `${chatId}-${executionId}`
+    }),
+    // Mocked implementations for graph caching (used by nativeExecutor tests)
     getCachedGraph: vi.fn(),
     cacheGraph: vi.fn(),
     hasGraphCached: vi.fn().mockReturnValue(false),

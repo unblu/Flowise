@@ -10,19 +10,24 @@ import { NativeLangGraphBuilder } from './nativeBuilder'
 import { NativeGraphBuildContext, AgentStateType } from '../state/annotation'
 import { ExecuteNativeFlowOptions, NativeFlowExecutionResult } from '../execution/types'
 import {
-    getCachedThreadId,
-    removeCachedThreadId,
     getCachedGraph,
     cacheGraph,
     hasGraphCached,
     clearGraphCache,
     getCachedSubgraphMetadata,
-    cacheSubgraphMetadata
+    cacheSubgraphMetadata,
+    resolveThreadId
 } from '../execution/graphCache'
 import { SubgraphMetadata } from '../execution/types'
 import { NodeStatusStreamer, buildNodeMetadataMap } from '../streaming/nodeStatusStreamer'
 import { checkForInterrupt, handleInterrupt, handleSuccess } from '../execution/interruptHandler'
 import { getCheckpointer } from '../checkpointer'
+import {
+    getStartNodeConfig,
+    loadPreviousStateFromCheckpoint,
+    buildInitialState,
+    StartNodeConfig
+} from '../state/statePersistence'
 
 // Re-export types for convenience
 export { ExecuteNativeFlowOptions, NativeFlowExecutionResult } from '../execution/types'
@@ -48,15 +53,28 @@ export class NativeLangGraphExecutor {
      */
     async execute(context: NativeGraphBuildContext, options: ExecuteNativeFlowOptions): Promise<NativeFlowExecutionResult> {
         const { question, chatId, sessionId, sseStreamer, streaming, humanInput } = options
-        const { chatflowId } = context
+        const { chatflowId, overrideConfig } = context
 
         const executionId = uuidv4()
         const actualChatId = chatId || uuidv4()
         // Use chatId as sessionId fallback to ensure chat history is found on subsequent executions
         const actualSessionId = sessionId || actualChatId
 
-        // Determine threadId based on whether this is a resume or new execution
-        const actualThreadId = this.resolveThreadId(actualChatId, executionId, humanInput, options.threadId)
+        // Extract start node configuration (startPersistState flag)
+        const startConfig = getStartNodeConfig(context.flowData)
+
+        // Determine threadId based on execution context
+        // - For resume: use cached threadId
+        // - For persistent state: use sessionId as stable threadId
+        // - Otherwise: unique threadId per execution
+        const actualThreadId = resolveThreadId({
+            chatId: actualChatId,
+            executionId,
+            humanInput,
+            providedThreadId: options.threadId,
+            sessionId: actualSessionId,
+            startPersistState: startConfig.startPersistState
+        })
 
         // Create log context for correlation
         const logCtx: LogContext = { threadId: actualThreadId, chatflowId }
@@ -110,7 +128,18 @@ export class NativeLangGraphExecutor {
             // Execute the graph
             const executionResult = humanInput
                 ? await this.executeResume(compiledGraph, config, humanInput, streaming, streamer, runtimeOptions, terminalNodeIds, logCtx)
-                : await this.executeInitial(compiledGraph, config, question, streaming, streamer, runtimeOptions, terminalNodeIds, logCtx)
+                : await this.executeInitial(
+                      compiledGraph,
+                      config,
+                      question,
+                      streaming,
+                      streamer,
+                      runtimeOptions,
+                      terminalNodeIds,
+                      logCtx,
+                      overrideConfig,
+                      startConfig
+                  )
 
             const { state: finalState, interruptData, nodeTimings } = executionResult
 
@@ -165,25 +194,6 @@ export class NativeLangGraphExecutor {
     }
 
     /**
-     * Resolve the threadId for this execution
-     */
-    private resolveThreadId(chatId: string, executionId: string, humanInput: any, providedThreadId?: string): string {
-        if (humanInput) {
-            // Resume: Look up the threadId from the interrupted execution
-            const cachedThreadId = getCachedThreadId(chatId)
-            if (cachedThreadId) {
-                removeCachedThreadId(chatId)
-                return cachedThreadId
-            }
-            // Fallback
-            return providedThreadId || chatId
-        }
-
-        // New execution: generate unique threadId
-        return `${chatId}-${executionId}`
-    }
-
-    /**
      * Compute terminal node IDs from flow data
      * Terminal nodes are nodes that have no outgoing edges
      */
@@ -209,12 +219,30 @@ export class NativeLangGraphExecutor {
         streamer?: NodeStatusStreamer,
         runtimeOptions?: Record<string, any>,
         terminalNodeIds?: Set<string>,
-        logCtx?: LogContext
+        logCtx?: LogContext,
+        overrideConfig?: Record<string, any>,
+        startConfig?: StartNodeConfig
     ): Promise<{ state: any; interruptData?: any; nodeTimings?: Array<{ nodeId: string; nodeType: string; durationMs: number }> }> {
+        // Load previous state from checkpoint if startPersistState is enabled
+        let previousState: Record<string, any> = {}
+        if (startConfig?.startPersistState) {
+            previousState = await loadPreviousStateFromCheckpoint(compiledGraph, config)
+            if (Object.keys(previousState).length > 0) {
+                logger.debug(`[LangGraph] Loaded previous state: ${JSON.stringify(previousState)}`)
+            }
+        }
+
+        // Build initial state by merging previous state with overrideConfig.startState
+        // Merge order: previousState → overrideConfig.startState (override wins on conflicts)
+        const mergedState = buildInitialState(previousState, overrideConfig)
+        if (Object.keys(mergedState).length > 0) {
+            logger.debug(`[LangGraph] Merged initial state: ${JSON.stringify(mergedState)}`)
+        }
+
         // IMPORTANT: Do NOT include __runtimeOptions in state - it contains non-serializable objects
         const initialState: Partial<AgentStateType> = {
             messages: [],
-            state: {},
+            state: mergedState,
             __userInput: question
         } as any
 
