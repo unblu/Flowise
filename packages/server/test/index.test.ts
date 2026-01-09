@@ -37,6 +37,8 @@ import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
 import { nativeBuilderTest } from './utils/langgraph/nativeBuilder.test'
 import { nativeExecutorTest } from './utils/langgraph/nativeExecutor.test'
 import { nodeStatusStreamerTest } from './utils/langgraph/nodeStatusStreamer.test'
+import { statePersistenceTest } from './utils/langgraph/statePersistence.test'
+import { graphCacheTest } from './utils/langgraph/graphCache.test'
 import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test'
 import { proxyAssetRewriteMiddlewareTest, proxyApiRewriteMiddlewareTest } from './middlewares/proxyAssetRewrite.middleware.test'
 import { unbluUserProvisioningServiceTest } from './unblu/services/unblu-user-provisioning.service.test'
@@ -188,4 +190,6 @@ describe('LangGraph Test', () => {
     nativeBuilderTest()
     nativeExecutorTest()
     nodeStatusStreamerTest()
+    statePersistenceTest()
+    graphCacheTest()
 })
