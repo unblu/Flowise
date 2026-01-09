@@ -240,21 +240,22 @@ const getChatflowByApiKey = async (apiKeyId: string, keyonly?: unknown): Promise
 }
 
 const getChatflowById = async (chatflowId: string): Promise<any> => {
+    const appServer = getRunningExpressApp()
+    let dbResponse
     try {
-        const appServer = getRunningExpressApp()
-        const dbResponse = await appServer.AppDataSource.getRepository(ChatFlow).findOneBy({
+        dbResponse = await appServer.AppDataSource.getRepository(ChatFlow).findOneBy({
             id: chatflowId
         })
-        if (!dbResponse) {
-            throw new InternalFlowiseError(StatusCodes.NOT_FOUND, `Chatflow ${chatflowId} not found in the database!`)
-        }
-        return dbResponse
     } catch (error) {
         throw new InternalFlowiseError(
             StatusCodes.INTERNAL_SERVER_ERROR,
             `Error: chatflowsService.getChatflowById - ${getErrorMessage(error)}`
         )
     }
+    if (!dbResponse) {
+        throw new InternalFlowiseError(StatusCodes.NOT_FOUND, `Chatflow ${chatflowId} not found in the database!`)
+    }
+    return dbResponse
 }
 
 const saveChatflow = async (
