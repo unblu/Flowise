@@ -25,6 +25,7 @@ import { apiKeyServiceTest } from './services/apikey.service.test'
 import { credentialsServiceTest } from './services/credentials.service.test'
 import { agentflowServiceTest } from './services/agentflow.service.test'
 import { agentflowHumanInputTest } from './services/agentflow-human-input.service.test'
+import { subworkflowIntegrationTest } from './services/subworkflow-integration.service.test'
 import { documentStoreServiceTest } from './services/documentstore.service.test'
 import { variablesServiceTest } from './services/variables.service.test'
 import { unbluBotStartServiceTest } from './services/unblu-bot-start.service.test'
@@ -39,6 +40,7 @@ import { nativeExecutorTest } from './utils/langgraph/nativeExecutor.test'
 import { nodeStatusStreamerTest } from './utils/langgraph/nodeStatusStreamer.test'
 import { statePersistenceTest } from './utils/langgraph/statePersistence.test'
 import { graphCacheTest } from './utils/langgraph/graphCache.test'
+import { subgraphInterruptTest } from './utils/langgraph/subgraphInterrupt.test'
 import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test'
 import { proxyAssetRewriteMiddlewareTest, proxyApiRewriteMiddlewareTest } from './middlewares/proxyAssetRewrite.middleware.test'
 import { unbluUserProvisioningServiceTest } from './unblu/services/unblu-user-provisioning.service.test'
@@ -160,6 +162,7 @@ describe('Services Test', () => {
     credentialsServiceTest()
     agentflowServiceTest()
     agentflowHumanInputTest()
+    subworkflowIntegrationTest()
     documentStoreServiceTest()
     variablesServiceTest()
     unbluUserProvisioningServiceTest()
@@ -192,4 +195,5 @@ describe('LangGraph Test', () => {
     nodeStatusStreamerTest()
     statePersistenceTest()
     graphCacheTest()
+    subgraphInterruptTest()
 })

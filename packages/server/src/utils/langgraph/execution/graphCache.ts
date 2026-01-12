@@ -37,6 +37,15 @@ const compiledGraphCache: Map<string, CompiledStateGraph<any, any, any, any, any
  */
 const subgraphMetadataCache: Map<string, SubgraphMetadata[]> = new Map()
 
+/**
+ * Subflow dependency cache - tracks which parent flows use which subflows
+ * Key: subflowId, Value: Set of parentFlowIds that depend on it
+ *
+ * When a subflow is updated, all parent flows that use it must have their
+ * compiled graph cache invalidated so they pick up the changes.
+ */
+const subflowDependencyCache: Map<string, Set<string>> = new Map()
+
 // =============================================================================
 // Thread ID Cache (for interrupt/resume)
 // =============================================================================
@@ -91,6 +100,8 @@ export function hasGraphCached(chatflowId: string): boolean {
 
 /**
  * Clear the compiled graph cache and optionally the checkpointer cache
+ * Note: For cache invalidation when a chatflow is updated, use clearGraphCacheWithDependents()
+ * to also invalidate parent flows that depend on the updated flow.
  */
 export function clearGraphCache(chatflowId?: string, includeCheckpointer: boolean = false): void {
     if (chatflowId) {
@@ -103,7 +114,8 @@ export function clearGraphCache(chatflowId?: string, includeCheckpointer: boolea
     } else {
         compiledGraphCache.clear()
         subgraphMetadataCache.clear()
-        logger.debug(`[GraphCache] Cleared all graph caches`)
+        subflowDependencyCache.clear()
+        logger.debug(`[GraphCache] Cleared all graph caches and dependencies`)
         if (includeCheckpointer) {
             clearCheckpointerCache()
         }
@@ -122,11 +134,107 @@ export function getCachedSubgraphMetadata(chatflowId: string): SubgraphMetadata[
 }
 
 /**
- * Cache subgraph metadata for a flow
+ * Cache subgraph metadata for a flow and register dependencies
  */
 export function cacheSubgraphMetadata(chatflowId: string, metadata: SubgraphMetadata[]): void {
     subgraphMetadataCache.set(chatflowId, metadata)
+    // Also register dependencies so we can invalidate parent when subflow changes
+    registerSubflowDependencies(chatflowId, metadata)
     logger.debug(`[GraphCache] Cached subgraph metadata for ${chatflowId} (${metadata.length} subgraphs)`)
+}
+
+// =============================================================================
+// Subflow Dependency Tracking
+// =============================================================================
+
+/**
+ * Register dependencies between a parent flow and its subflows
+ * This allows us to invalidate the parent cache when a subflow changes
+ *
+ * @param parentFlowId - The ID of the parent flow
+ * @param subgraphMetadata - Metadata about all subgraphs in the parent flow
+ */
+export function registerSubflowDependencies(parentFlowId: string, subgraphMetadata: SubgraphMetadata[]): void {
+    if (!subgraphMetadata?.length) {
+        return
+    }
+
+    for (const metadata of subgraphMetadata) {
+        const subflowId = metadata.subgraphFlowId
+        if (!subflowId) continue
+
+        // Get or create the set of parents for this subflow
+        const parents = subflowDependencyCache.get(subflowId) ?? new Set<string>()
+        if (!subflowDependencyCache.has(subflowId)) {
+            subflowDependencyCache.set(subflowId, parents)
+        }
+        parents.add(parentFlowId)
+
+        logger.debug(`[GraphCache] Registered dependency: ${parentFlowId} depends on subflow ${subflowId}`)
+    }
+}
+
+/**
+ * Get all parent flow IDs that depend on a given subflow
+ *
+ * @param subflowId - The ID of the subflow
+ * @returns Set of parent flow IDs, or empty set if none
+ */
+export function getParentFlowIds(subflowId: string): Set<string> {
+    return subflowDependencyCache.get(subflowId) || new Set()
+}
+
+/**
+ * Clear the graph cache for a flow AND all parent flows that depend on it
+ * This should be called when a chatflow is updated to ensure all dependent
+ * parent flows get recompiled with the new subflow version.
+ *
+ * @param chatflowId - The ID of the flow that was updated
+ * @param includeCheckpointer - Whether to also clear the checkpointer cache
+ */
+export function clearGraphCacheWithDependents(chatflowId: string, includeCheckpointer: boolean = false): void {
+    const parentFlowIds = getParentFlowIds(chatflowId)
+
+    logger.info(`[GraphCache] Clearing cache for ${chatflowId}, parents: [${[...parentFlowIds].join(', ')}]`)
+
+    // Clear this flow's cache
+    clearGraphCache(chatflowId, includeCheckpointer)
+
+    // Clear parent flow caches (they embed this subflow)
+    for (const parentId of parentFlowIds) {
+        logger.info(`[GraphCache] Clearing parent ${parentId}`)
+        clearGraphCache(parentId, includeCheckpointer)
+    }
+
+    // Remove dependency entry
+    subflowDependencyCache.delete(chatflowId)
+}
+
+/**
+ * Remove a parent flow from all dependency sets
+ * Called when a parent flow is deleted
+ *
+ * @param parentFlowId - The ID of the parent flow to remove
+ */
+export function removeParentFromDependencies(parentFlowId: string): void {
+    // Remove this parent from all subflow dependency sets
+    for (const [subflowId, parents] of subflowDependencyCache) {
+        parents.delete(parentFlowId)
+        // Clean up empty sets
+        if (parents.size === 0) {
+            subflowDependencyCache.delete(subflowId)
+        }
+    }
+    logger.debug(`[GraphCache] Removed parent ${parentFlowId} from all dependency sets`)
+}
+
+/**
+ * Clear all dependency tracking data
+ * Called when clearing all caches
+ */
+export function clearAllDependencies(): void {
+    subflowDependencyCache.clear()
+    logger.debug(`[GraphCache] Cleared all dependency tracking data`)
 }
 
 // =============================================================================

@@ -57,6 +57,10 @@ export {
     cacheGraph,
     hasGraphCached,
     clearGraphCache,
+    clearGraphCacheWithDependents,
+    registerSubflowDependencies,
+    getParentFlowIds,
+    removeParentFromDependencies,
     resolveThreadId
 } from './execution/graphCache'
 export { checkForInterrupt, handleInterrupt, handleSuccess, buildHumanInputAction } from './execution/interruptHandler'
