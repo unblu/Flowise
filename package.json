@@ -31,6 +31,7 @@
         "e2e:ui": "pnpm --filter flowise-e2e test:ui",
         "e2e:headed": "pnpm --filter flowise-e2e test:headed",
         "e2e:debug": "pnpm --filter flowise-e2e test:debug",
+        "e2e:api": "pnpm --filter e2e-api test",
         "clean": "pnpm --filter \"./packages/**\" clean",
         "nuke": "pnpm --filter \"./packages/**\" nuke && rimraf node_modules .turbo",
         "format": "prettier --write \"**/*.{ts,tsx,md,json,js,jsx}\"",

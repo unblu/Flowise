@@ -1,0 +1,122 @@
+import http from 'http'
+import {
+    POSTGRES_HOST,
+    POSTGRES_PORT,
+    POSTGRES_DATABASE,
+    POSTGRES_USERNAME,
+    POSTGRES_PASSWORD,
+    SERVER_PORT
+} from './config'
+
+let serverInstance: http.Server | null = null
+let appInstance: any = null
+
+/**
+ * Configures environment variables for the Flowise server.
+ * CRITICAL: Must be called BEFORE importing the server module,
+ * because TypeORM's DataSource reads env vars at module load time.
+ */
+function configureEnvironment(): void {
+    // Database configuration
+    process.env.DATABASE_TYPE = 'postgres'
+    process.env.DATABASE_HOST = POSTGRES_HOST
+    process.env.DATABASE_PORT = String(POSTGRES_PORT)
+    process.env.DATABASE_NAME = POSTGRES_DATABASE
+    process.env.DATABASE_USER = POSTGRES_USERNAME
+    process.env.DATABASE_PASSWORD = POSTGRES_PASSWORD
+
+    // Server configuration
+    process.env.PORT = String(SERVER_PORT)
+
+    // Test-specific settings
+    process.env.FLOWISE_SECRETKEY_OVERWRITE = 'e2e-test-encryption-key-min-32-chars'
+    process.env.LOG_LEVEL = 'error' // Reduce log noise during tests
+    process.env.DEBUG = 'false'
+
+    // Disable telemetry in tests
+    process.env.DISABLE_FLOWISE_TELEMETRY = 'true'
+}
+
+/**
+ * Starts the Flowise server programmatically.
+ * Uses dynamic import to ensure environment is configured first.
+ */
+export async function startTestServer(): Promise<void> {
+    if (serverInstance) {
+        console.log('Test server already running, reusing...')
+        return
+    }
+
+    // Configure environment BEFORE importing
+    configureEnvironment()
+
+    console.log(`Starting Flowise server on port ${SERVER_PORT}...`)
+
+    // Dynamic import ensures env vars are set before DataSource initialization
+    // Use relative path to avoid workspace symlink resolution issues with Playwright
+    const serverModule = await import('../../../packages/server/dist/index')
+    const { App, setInstance } = serverModule
+
+    appInstance = new App()
+
+    // Register the instance so getRunningExpressApp() works
+    setInstance(appInstance)
+
+    await appInstance.initDatabase()
+    await appInstance.config()
+
+    return new Promise((resolve, reject) => {
+        serverInstance = http.createServer(appInstance.app)
+
+        serverInstance.on('error', (err: NodeJS.ErrnoException) => {
+            if (err.code === 'EADDRINUSE') {
+                console.error(`Port ${SERVER_PORT} is already in use`)
+            }
+            reject(err)
+        })
+
+        serverInstance.listen(SERVER_PORT, () => {
+            console.log(`Flowise server started on port ${SERVER_PORT}`)
+            resolve()
+        })
+    })
+}
+
+/**
+ * Stops the Flowise test server.
+ */
+export async function stopTestServer(): Promise<void> {
+    if (appInstance) {
+        try {
+            await appInstance.stopApp()
+        } catch (e) {
+            console.warn('Error stopping app:', e)
+        }
+    }
+
+    if (serverInstance) {
+        return new Promise((resolve) => {
+            serverInstance!.close(() => {
+                console.log('Flowise server stopped')
+                serverInstance = null
+                appInstance = null
+                resolve()
+            })
+        })
+    }
+}
+
+/**
+ * Returns the running App instance.
+ * Useful for accessing DataSource for database operations.
+ */
+export function getAppInstance(): any {
+    return appInstance
+}
+
+/**
+ * Returns the DataSource from the running server.
+ */
+export function getDataSource(): any {
+    return appInstance?.AppDataSource ?? null
+}
