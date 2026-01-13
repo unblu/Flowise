@@ -117,10 +117,11 @@ export async function buildSubgraphForExecuteFlow(
         nodeMetadataMap
     }
 
-    // Compile the subgraph WITHOUT a checkpointer
-    // The parent graph's checkpointer will automatically propagate to this subgraph
-    // This allows LangGraph to properly handle interrupts and state persistence
-    const compiledSubgraph = subgraphResult.compiledGraph.compile()
+    // Compile the subgraph with checkpointer: true
+    // This tells LangGraph to inherit the parent graph's checkpointer
+    // Required for proper interrupt/resume behavior in subgraphs
+    // See: https://github.com/langchain-ai/langgraph/issues/4796
+    const compiledSubgraph = subgraphResult.compiledGraph.compile({ checkpointer: true })
 
     logger.info(`[LangGraph] Subgraph for ExecuteFlow node ${node.id} built and compiled successfully`)
 

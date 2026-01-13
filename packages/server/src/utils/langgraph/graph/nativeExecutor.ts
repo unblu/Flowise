@@ -160,8 +160,9 @@ export class NativeLangGraphExecutor {
                 }
             } else if (!streaming) {
                 // For non-streaming mode, we need to use getState() to check for interrupts
+                // Use subgraphs: true to also check for interrupts in subgraphs
                 try {
-                    const graphState = await compiledGraph.getState(config)
+                    const graphState = await compiledGraph.getState(config, { subgraphs: true })
                     const interruptCheck = checkForInterrupt(graphState)
                     isInterrupted = interruptCheck.isInterrupted
                     interruptPayload = interruptCheck.interruptPayload
@@ -407,38 +408,33 @@ export class NativeLangGraphExecutor {
 
                 for (const [nodeId, nodeResult] of Object.entries(chunk)) {
                     // Stop previous node timer and start new one
-                    if (currentNodeTimer) {
-                        const duration = currentNodeTimer.stop()
-                        // Update the last timing entry
-                        if (nodeTimings.length > 0) {
-                            nodeTimings[nodeTimings.length - 1].durationMs = duration
-                        }
+                    if (currentNodeTimer && nodeTimings.length > 0) {
+                        nodeTimings[nodeTimings.length - 1].durationMs = currentNodeTimer.stop()
                     }
                     currentNodeTimer = lgTimer.start(nodeId)
 
                     nodeCount++
                     const result = nodeResult as any
+                    const nodeType = result.__nodeType || 'unknown'
+                    const nodeName = result.__nodeName || nodeId
+                    const subgraphNamespace = isSubgraphEvent ? namespace : undefined
 
-                    // Log node start (pass namespace info in result for debugging)
+                    // Log node start
                     lgLog.exec.nodeStart(
                         nodeId,
-                        result.__nodeType || 'unknown',
-                        result.__nodeName || nodeId,
-                        { ...result, __subgraphNamespace: isSubgraphEvent ? namespace : undefined },
+                        nodeType,
+                        nodeName,
+                        { ...result, __subgraphNamespace: subgraphNamespace },
                         nodeCount,
                         undefined,
                         logCtx
                     )
 
                     // Add timing entry (duration will be updated when next node starts or stream ends)
-                    nodeTimings.push({
-                        nodeId,
-                        nodeType: result.__nodeType || 'unknown',
-                        durationMs: 0
-                    })
+                    nodeTimings.push({ nodeId, nodeType, durationMs: 0 })
 
                     // Pass namespace to streamer so it can properly identify subgraph nodes
-                    streamer.streamNodeStatus(nodeId, 'FINISHED', result, undefined, isSubgraphEvent ? namespace : undefined)
+                    streamer.streamNodeStatus(nodeId, 'FINISHED', result, undefined, subgraphNamespace)
 
                     // Merge state - only merge from non-subgraph nodes to avoid duplicates
                     // Subgraph state is already merged into the parent's state by LangGraph
@@ -449,36 +445,19 @@ export class NativeLangGraphExecutor {
                             state: { ...finalState.state, ...(result.state || {}) },
                             output: result.output !== undefined ? result.output : finalState.output
                         }
-
-                        // Log state change
                         lgLog.state.change(nodeId, finalState, result, logCtx)
                     }
 
                     // Stream output token for terminal nodes (parent graph only)
                     if (!isSubgraphEvent && result.output && terminalNodeIds.has(nodeId)) {
-                        let outputContent: string | undefined
-                        if (typeof result.output === 'string') {
-                            outputContent = result.output
-                        } else if (typeof result.output === 'object' && result.output.content) {
-                            outputContent = typeof result.output.content === 'string'
-                                ? result.output.content
-                                : JSON.stringify(result.output.content)
-                        }
-
+                        const outputContent = extractOutputContent(result.output)
                         if (outputContent) {
                             streamer.streamCustomEvent('token', outputContent)
                         }
                     }
 
                     // Log node complete
-                    lgLog.exec.nodeComplete(
-                        nodeId,
-                        result.__nodeType || 'unknown',
-                        result.__nodeName || nodeId,
-                        0, // Duration will be calculated later
-                        result,
-                        logCtx
-                    )
+                    lgLog.exec.nodeComplete(nodeId, nodeType, nodeName, 0, result, logCtx)
                 }
             }
 
@@ -515,19 +494,21 @@ export class NativeLangGraphExecutor {
     ): Promise<{ compiledGraph: any; subgraphMetadata: SubgraphMetadata[] }> {
         const cacheKey = context.chatflowId
 
-        if (hasGraphCached(cacheKey)) {
-            return {
-                compiledGraph: getCachedGraph(cacheKey)!,
-                subgraphMetadata: getCachedSubgraphMetadata(cacheKey) || []
-            }
-        }
+        // TODO: Cache disabled until dependency tracking works reliably for subflows
+        // When re-enabling, ensure subflow changes invalidate parent caches correctly
+        // if (hasGraphCached(cacheKey)) {
+        //     return {
+        //         compiledGraph: getCachedGraph(cacheKey)!,
+        //         subgraphMetadata: getCachedSubgraphMetadata(cacheKey) || []
+        //     }
+        // }
 
         try {
             const buildResult = await this.graphBuilder.buildGraph(context)
             const checkpointer = await getCheckpointer(cacheKey)
             const compiledGraph = buildResult.compiledGraph.compile({ checkpointer })
 
-            // Cache both the compiled graph and subgraph metadata
+            // Keep caching for dependency tracking (even if we don't use cached graphs)
             cacheGraph(cacheKey, compiledGraph)
             cacheSubgraphMetadata(cacheKey, buildResult.subgraphMetadata)
 
@@ -547,4 +528,17 @@ export class NativeLangGraphExecutor {
     clearCache(chatflowId?: string, includeCheckpointer: boolean = false): void {
         clearGraphCache(chatflowId, includeCheckpointer)
     }
+}
+
+/**
+ * Extract output content as a string from various output formats
+ */
+function extractOutputContent(output: any): string | undefined {
+    if (typeof output === 'string') {
+        return output
+    }
+    if (typeof output === 'object' && output.content) {
+        return typeof output.content === 'string' ? output.content : JSON.stringify(output.content)
+    }
+    return undefined
 }

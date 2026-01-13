@@ -25,6 +25,7 @@ export default defineConfig({
         exclude: ['node_modules', 'dist'],
         testTimeout: 360000, // 6 minutes (like Jest)
         hookTimeout: 360000,
+        pool: 'forks', // Use forks instead of threads to avoid channel closed errors
         setupFiles: ['./test/setup/vitestSetup.ts'],
         coverage: {
             provider: 'v8',
