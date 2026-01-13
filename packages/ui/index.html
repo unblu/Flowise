@@ -1,123 +1,93 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <!-- Dynamic base tag for proxy deployments - must be first in head -->
-        <script>
-            (function() {
-                // Find the base path by looking at the current script or document location
-                // This handles proxy deployments where the app is served from a sub-path
-                var scripts = document.getElementsByTagName('script');
-                var currentScript = scripts[scripts.length - 1];
-                var basePath = '';
 
-                // Method 1: Try to determine base from document URL by finding known app paths
-                var pathname = window.location.pathname;
-                var knownAppPaths = ['/v2/', '/canvas/', '/agentcanvas/', '/chatflows/', '/agentflows/'];
-
-                for (var i = 0; i < knownAppPaths.length; i++) {
-                    var idx = pathname.indexOf(knownAppPaths[i]);
-                    if (idx > 0) {
-                        basePath = pathname.substring(0, idx + 1);
-                        break;
-                    }
+<head>
+    <script>
+        (function () {
+            var pathname = window.location.pathname;
+            var basePath = '';
+            // Method 1: Try to determine base from document URL by finding known app paths
+            var knownAppPaths = ['/v2/', '/canvas/', '/agentcanvas/', '/chatflows/', '/agentflows/', '/marketplaces/', '/apikey/', '/tools/', '/assistants/', '/credentials/', '/variables/'];
+            for (var i = 0; i < knownAppPaths.length; i++) {
+                var idx = pathname.indexOf(knownAppPaths[i]);
+                if (idx > 0) {
+                    basePath = pathname.substring(0, idx + 1);
+                    break;
                 }
-
-                // Method 2: If no known path found, check if we're at a deep path with UUID
-                if (!basePath) {
-                    // Match patterns like /app/aria-ui/v2/agentcanvas/123-456-789
-                    var match = pathname.match(/^(.*?\/)[a-z0-9-]+\/[a-f0-9-]{36}/i);
-                    if (match) {
-                        basePath = match[1];
-                    }
-                }
-
-                // Method 3: Fall back to current directory if at root-like path
-                if (!basePath && pathname !== '/' && pathname !== '/index.html') {
-                    // Remove trailing segments that look like routes
-                    var segments = pathname.split('/').filter(Boolean);
-                    if (segments.length > 0) {
-                        // Keep only the first segment(s) that don't look like routes
-                        var routePatterns = /^(v2|canvas|agentcanvas|chatflows|agentflows|marketplaces|credentials|tools|apikey|variables|document-stores|assistants|executions|account|users|roles|workspaces|logs|files|datasets|evaluations|evaluators)$/i;
-                        for (var j = 0; j < segments.length; j++) {
-                            if (routePatterns.test(segments[j])) {
-                                basePath = '/' + segments.slice(0, j).join('/') + '/';
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                // Only add base tag if we found a non-root base path
-                if (basePath && basePath !== '/' && basePath !== './') {
-                    var base = document.createElement('base');
-                    base.href = basePath;
-                    document.head.insertBefore(base, document.head.firstChild);
-                    console.debug('[Base Path] Set base href to:', basePath);
-                }
-            })();
-        </script>
-        <title>Flowise - Build AI Agents, Visually</title>
-        <link rel="icon" href="favicon.ico" />
-        <!-- Meta Tags-->
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#2296f3" />
-        <meta name="title" content="Flowise - Build AI Agents, Visually" />
-        <meta
-            name="description"
-            content="Open source generative AI development platform for building AI agents, LLM orchestration, and more"
-        />
-        <link rel="manifest" href="manifest.json" />
-        <link rel="apple-touch-icon" href="logo192.png" />
-        <meta name="keywords" content="react, material-ui, workflow automation, llm, artificial-intelligence" />
-        <meta name="author" content="FlowiseAI" />
-        <!-- Open Graph / Facebook -->
-        <meta property="og:locale" content="en_US" />
-        <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://flowiseai.com/" />
-        <meta property="og:site_name" content="flowiseai.com" />
-        <meta property="og:title" content="Flowise - Build AI Agents, Visually" />
-        <meta
-            property="og:description"
-            content="Open source generative AI development platform for building AI agents, LLM orchestration, and more"
-        />
-        <!-- Twitter -->
-        <meta property="twitter:card" content="summary_large_image" />
-        <meta property="twitter:url" content="https://twitter.com/FlowiseAI" />
-        <meta property="twitter:title" content="Flowise - Build AI Agents, Visually" />
-        <meta
-            property="twitter:description"
-            content="Open source generative AI development platform for building AI agents, LLM orchestration, and more"
-        />
-        <meta name="twitter:creator" content="@FlowiseAI" />
-
-        <link rel="preconnect" href="https://fonts.gstatic.com" />
-        <link
-            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap"
-            rel="stylesheet"
-        />
-        <script>
-            ;(function (w, r) {
-                w._rwq = r
-                w[r] =
-                    w[r] ||
-                    function () {
-                        ;(w[r].q = w[r].q || []).push(arguments)
-                    }
-            })(window, 'rewardful')
-        </script>
-        <script async src="https://r.wdfl.co/rw.js" data-rewardful="9a3a26"></script>
-    </head>
-
-    <body>
-        <noscript>You need to enable JavaScript to run this app.</noscript>
-        <div id="root"></div>
-        <div id="portal"></div>
-        <script type="module" src="src/index.tsx"></script>
-        <script>
-            if (global === undefined) {
-                var global = window
             }
-        </script>
-    </body>
+
+            // Method 2: If no known path found, check if we're at a deep path with UUID
+            if (!basePath) {
+                var match = pathname.match(/^(.*?\/)[a-z0-9-]+\/[a-f0-9-]{36}/i);
+                if (match) {
+                    basePath = match[1];
+                }
+            }
+
+            if (basePath) {
+                var base = document.createElement('base');
+                base.href = basePath;
+                document.head.appendChild(base);
+                console.log('[DynamicBase] Set base to:', basePath);
+            }
+        })();
+    </script>
+    <title>Flowise - Build AI Agents, Visually</title>
+    <link rel="icon" href="favicon.ico" />
+    <!-- Meta Tags-->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2296f3" />
+    <meta name="title" content="Flowise - Build AI Agents, Visually" />
+    <meta name="description"
+        content="Open source generative AI development platform for building AI agents, LLM orchestration, and more" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="logo192.png" />
+    <meta name="keywords" content="react, material-ui, workflow automation, llm, artificial-intelligence" />
+    <meta name="author" content="FlowiseAI" />
+    <!-- Open Graph / Facebook -->
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://flowiseai.com/" />
+    <meta property="og:site_name" content="flowiseai.com" />
+    <meta property="og:title" content="Flowise - Build AI Agents, Visually" />
+    <meta property="og:description"
+        content="Open source generative AI development platform for building AI agents, LLM orchestration, and more" />
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://twitter.com/FlowiseAI" />
+    <meta property="twitter:title" content="Flowise - Build AI Agents, Visually" />
+    <meta property="twitter:description"
+        content="Open source generative AI development platform for building AI agents, LLM orchestration, and more" />
+    <meta name="twitter:creator" content="@FlowiseAI" />
+
+    <link rel="preconnect" href="https://fonts.gstatic.com" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap"
+        rel="stylesheet" />
+    <script>
+        ; (function (w, r) {
+            w._rwq = r
+            w[r] =
+                w[r] ||
+                function () {
+                    ; (w[r].q = w[r].q || []).push(arguments)
+                }
+        })(window, 'rewardful')
+    </script>
+    <script async src="https://r.wdfl.co/rw.js" data-rewardful="9a3a26"></script>
+</head>
+
+<body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+    <div id="portal"></div>
+    <script type="module" src="src/bootstrap.ts"></script>
+    <script>
+        if (global === undefined) {
+            var global = window
+        }
+    </script>
+</body>
+
 </html>
