@@ -6,6 +6,7 @@ import {
     POSTGRES_USERNAME,
     POSTGRES_PASSWORD
 } from './config'
+import { logger } from './logger'
 
 let container: StartedPostgreSqlContainer | null = null
 
@@ -36,11 +37,11 @@ export function getPostgresConfig(): PostgresConnectionConfig {
  */
 export async function startPostgresContainer(): Promise<PostgresConnectionConfig> {
     if (container) {
-        console.log('PostgreSQL container already running, reusing...')
+        logger.info('PostgreSQL container already running, reusing...')
         return getPostgresConfig()
     }
 
-    console.log(`Starting PostgreSQL container on port ${POSTGRES_PORT}...`)
+    logger.info(`Starting PostgreSQL container on port ${POSTGRES_PORT}...`)
     container = await new PostgreSqlContainer('postgres:15-alpine')
         .withDatabase(POSTGRES_DATABASE)
         .withUsername(POSTGRES_USERNAME)
@@ -48,7 +49,7 @@ export async function startPostgresContainer(): Promise<PostgresConnectionConfig
         .withExposedPorts({ container: 5432, host: POSTGRES_PORT })
         .start()
 
-    console.log(`PostgreSQL container started at ${POSTGRES_HOST}:${POSTGRES_PORT}`)
+    logger.info(`PostgreSQL container started at ${POSTGRES_HOST}:${POSTGRES_PORT}`)
     return getPostgresConfig()
 }
 
@@ -57,10 +58,10 @@ export async function startPostgresContainer(): Promise<PostgresConnectionConfig
  */
 export async function stopPostgresContainer(): Promise<void> {
     if (container) {
-        console.log('Stopping PostgreSQL container...')
+        logger.info('Stopping PostgreSQL container...')
         await container.stop()
         container = null
-        console.log('PostgreSQL container stopped')
+        logger.info('PostgreSQL container stopped')
     }
 }
 

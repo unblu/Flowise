@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD } from 'e2e-infrastructure'
 
 /**
  * Basic smoke test to verify the application loads
@@ -14,21 +15,28 @@ test.describe('Flowise Application', () => {
     // If we're on organization-setup, create organization
     if (currentUrl.includes('organization-setup')) {
       await page.fill('input[placeholder="John Doe"]', 'Test Admin')
-      await page.fill('input[placeholder="user@company.com"]', 'admin@test.com')
+      await page.fill('input[placeholder="user@company.com"]', TEST_ADMIN_EMAIL)
 
       const passwordInputs = await page.locator('input[type="password"]').all()
-      await passwordInputs[0].fill('TestPass123!')
-      await passwordInputs[1].fill('TestPass123!')
+      await passwordInputs[0].fill(TEST_ADMIN_PASSWORD)
+      await passwordInputs[1].fill(TEST_ADMIN_PASSWORD)
 
       await page.click('button:has-text("Sign Up")')
       await page.waitForURL(/^(?!.*organization-setup).*$/, { timeout: 10000 })
     }
     // If we're on signin, login
     else if (currentUrl.includes('signin')) {
-      await page.fill('input[placeholder="user@company.com"]', 'admin@test.com')
-      await page.fill('input[type="password"]', 'TestPass123!')
+      // Wait for login form to be fully loaded (Webkit needs this)
+      const emailInput = page.locator('input[placeholder="user@company.com"]')
+      await emailInput.waitFor({ state: 'visible' })
+      await emailInput.fill(TEST_ADMIN_EMAIL)
+
+      const passwordInput = page.locator('input[type="password"]')
+      await passwordInput.fill(TEST_ADMIN_PASSWORD)
+
       await page.click('button:has-text("Login")')
-      await page.waitForLoadState('networkidle')
+      // Wait for navigation away from signin page
+      await page.waitForURL(/^(?!.*signin).*$/, { timeout: 10000 })
     }
   })
 

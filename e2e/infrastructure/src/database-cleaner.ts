@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm'
+import { logger } from './logger'
 
 // Tables to preserve (system defaults)
 const PRESERVED_TABLES = ['role', 'migrations']
@@ -9,7 +10,7 @@ const PRESERVED_TABLES = ['role', 'migrations']
  */
 export async function cleanDatabase(dataSource: DataSource): Promise<void> {
     if (!dataSource.isInitialized) {
-        console.warn('DataSource not initialized, skipping database cleanup')
+        logger.warn('DataSource not initialized, skipping database cleanup')
         return
     }
 
@@ -36,7 +37,7 @@ export async function cleanDatabase(dataSource: DataSource): Promise<void> {
         const truncateQuery = `TRUNCATE TABLE ${tableNames.map((t: string) => `"${t}"`).join(', ')} CASCADE`
         await queryRunner.query(truncateQuery)
 
-        console.log(`Database cleaned (${tableNames.length} tables truncated)`)
+        logger.info(`Database cleaned (${tableNames.length} tables truncated)`)
     } finally {
         await queryRunner.release()
     }

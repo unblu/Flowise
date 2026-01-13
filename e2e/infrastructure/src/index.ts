@@ -40,3 +40,6 @@ export {
     TEST_IDS,
     type TestData
 } from './test-data'
+
+// Logger
+export { logger } from './logger'

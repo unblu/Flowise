@@ -4,6 +4,7 @@ import {
     TEST_ADMIN_EMAIL,
     TEST_ADMIN_PASSWORD
 } from './config'
+import { logger } from './logger'
 
 // Fixed UUIDs for test data - makes debugging easier
 // UUID format: xxxxxxxx-xxxx-Mxxx-Nxxx-xxxxxxxxxxxx
@@ -30,7 +31,7 @@ export interface TestData {
  * Must be called AFTER the server is started (so entities are available).
  */
 export async function setupTestData(dataSource: DataSource): Promise<TestData> {
-    console.log('Setting up test data...')
+    logger.info('Setting up test data...')
 
     // Dynamic imports using relative paths to packages/server/dist
     // This avoids workspace symlink resolution issues with Playwright
@@ -123,7 +124,7 @@ export async function setupTestData(dataSource: DataSource): Promise<TestData> {
     workspaceUser.updatedDate = new Date()
     await dataSource.getRepository(WorkspaceUser).save(workspaceUser)
 
-    console.log(`Test data created: User ${TEST_ADMIN_EMAIL} / ${TEST_ADMIN_PASSWORD}`)
+    logger.info(`Test data created: User ${TEST_ADMIN_EMAIL} / ${TEST_ADMIN_PASSWORD}`)
 
     return {
         userId: user.id,

@@ -7,6 +7,7 @@ import {
     POSTGRES_PASSWORD,
     SERVER_PORT
 } from './config'
+import { logger } from './logger'
 
 let serverInstance: http.Server | null = null
 let appInstance: any = null
@@ -43,14 +44,14 @@ function configureEnvironment(): void {
  */
 export async function startTestServer(): Promise<void> {
     if (serverInstance) {
-        console.log(`Test server already running on port ${SERVER_PORT}, reusing...`)
+        logger.info(`Test server already running on port ${SERVER_PORT}, reusing...`)
         return
     }
 
     // Configure environment BEFORE importing
     configureEnvironment()
 
-    console.log(`Starting Flowise server on port ${SERVER_PORT}...`)
+    logger.info(`Starting Flowise server on port ${SERVER_PORT}...`)
 
     // Dynamic import ensures env vars are set before DataSource initialization
     // Use relative path to avoid workspace symlink resolution issues with Playwright
@@ -70,13 +71,13 @@ export async function startTestServer(): Promise<void> {
 
         serverInstance.on('error', (err: NodeJS.ErrnoException) => {
             if (err.code === 'EADDRINUSE') {
-                console.error(`Port ${SERVER_PORT} is already in use`)
+                logger.error(`Port ${SERVER_PORT} is already in use`)
             }
             reject(err)
         })
 
         serverInstance.listen(SERVER_PORT, () => {
-            console.log(`Flowise server started on port ${SERVER_PORT}`)
+            logger.info(`Flowise server started on port ${SERVER_PORT}`)
             resolve()
         })
     })
@@ -90,14 +91,14 @@ export async function stopTestServer(): Promise<void> {
         try {
             await appInstance.stopApp()
         } catch (e) {
-            console.warn('Error stopping app:', e)
+            logger.warn({ err: e }, 'Error stopping app')
         }
     }
 
     if (serverInstance) {
         return new Promise((resolve) => {
             serverInstance!.close(() => {
-                console.log('Flowise server stopped')
+                logger.info('Flowise server stopped')
                 serverInstance = null
                 appInstance = null
                 resolve()
