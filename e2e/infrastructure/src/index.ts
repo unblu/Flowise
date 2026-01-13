@@ -5,8 +5,8 @@ export {
     POSTGRES_DATABASE,
     POSTGRES_USERNAME,
     POSTGRES_PASSWORD,
-    SERVER_PORT,
     SERVER_HOST,
+    SERVER_PORT,
     SERVER_BASE_URL,
     UI_PORT,
     UI_BASE_URL,
@@ -19,7 +19,6 @@ export {
 export {
     startPostgresContainer,
     stopPostgresContainer,
-    getPostgresConfig,
     getContainer,
     type PostgresConnectionConfig
 } from './postgres-container'

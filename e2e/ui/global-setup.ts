@@ -3,7 +3,8 @@ import {
     startPostgresContainer,
     startTestServer,
     setupTestData,
-    getDataSource
+    getDataSource,
+    SERVER_BASE_URL
 } from 'e2e-infrastructure'
 
 /**
@@ -12,6 +13,8 @@ import {
  * 1. Starts PostgreSQL container via Testcontainers
  * 2. Starts Flowise server with PostgreSQL connection
  * 3. Creates test data (organization, user, workspace)
+ *
+ * Note: UI tests use default ports (Server 3000, PostgreSQL 5433).
  */
 async function globalSetup(config: FullConfig) {
     console.log('\n🚀 Starting E2E test infrastructure...\n')
@@ -31,7 +34,7 @@ async function globalSetup(config: FullConfig) {
             throw new Error('DataSource not available after server start')
         }
 
-        console.log('\n✅ E2E infrastructure ready!\n')
+        console.log(`\n✅ E2E infrastructure ready! Server at ${SERVER_BASE_URL}\n`)
     } catch (error) {
         console.error('\n❌ Failed to setup E2E infrastructure:', error)
         throw error

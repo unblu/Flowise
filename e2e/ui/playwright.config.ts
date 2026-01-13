@@ -29,7 +29,6 @@ export default defineConfig({
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
-    ['html', { outputFolder: 'playwright-report' }],
     ['list'],
     ...(process.env.CI ? [['github']] : [])
   ],
@@ -65,9 +64,9 @@ export default defineConfig({
     },
   ],
 
-  /* Start Frontend UI dev server */
+  /* Start Frontend UI dev server with API proxy pointing to E2E backend (port 3002) */
   webServer: {
-    command: 'pnpm --filter flowise-ui dev',
+    command: 'VITE_API_PORT=3002 pnpm --filter flowise-ui dev',
     url: UI_BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,

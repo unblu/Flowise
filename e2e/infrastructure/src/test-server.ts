@@ -43,7 +43,7 @@ function configureEnvironment(): void {
  */
 export async function startTestServer(): Promise<void> {
     if (serverInstance) {
-        console.log('Test server already running, reusing...')
+        console.log(`Test server already running on port ${SERVER_PORT}, reusing...`)
         return
     }
 

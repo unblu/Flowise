@@ -6,7 +6,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "test": "jest"
+    "test": "E2E_TEST_SUITE=api jest"
   },
   "dependencies": {
     "e2e-infrastructure": "workspace:*"

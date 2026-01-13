@@ -12,6 +12,9 @@ import {
  * 1. Starts PostgreSQL container via Testcontainers
  * 2. Starts Flowise server with PostgreSQL connection
  * 3. Creates test data (organization, user, workspace)
+ *
+ * Note: E2E_TEST_SUITE=api is set in package.json test script
+ * to ensure API-specific ports (Server 3001, PostgreSQL 5434).
  */
 export default async function globalSetup() {
     console.log('\n🚀 Starting E2E API test infrastructure...\n')
@@ -30,9 +33,6 @@ export default async function globalSetup() {
         } else {
             throw new Error('DataSource not available after server start')
         }
-
-        // Store server URL for tests
-        ;(globalThis as any).__SERVER_BASE_URL__ = SERVER_BASE_URL
 
         console.log(`\n✅ E2E API infrastructure ready at ${SERVER_BASE_URL}\n`)
     } catch (error) {

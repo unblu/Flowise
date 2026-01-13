@@ -1,13 +1,13 @@
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql'
+import {
+    POSTGRES_HOST,
+    POSTGRES_PORT,
+    POSTGRES_DATABASE,
+    POSTGRES_USERNAME,
+    POSTGRES_PASSWORD
+} from './config'
 
 let container: StartedPostgreSqlContainer | null = null
-
-// Fixed ports for E2E tests - no dynamic state sharing needed
-export const POSTGRES_PORT = 5433
-export const POSTGRES_HOST = 'localhost'
-export const POSTGRES_DATABASE = 'flowise_test'
-export const POSTGRES_USERNAME = 'flowise'
-export const POSTGRES_PASSWORD = 'flowise_test_password'
 
 export interface PostgresConnectionConfig {
     host: string
@@ -18,8 +18,7 @@ export interface PostgresConnectionConfig {
 }
 
 /**
- * Returns the fixed PostgreSQL connection config.
- * No need to wait for container - ports are predetermined.
+ * Returns the PostgreSQL connection config.
  */
 export function getPostgresConfig(): PostgresConnectionConfig {
     return {
@@ -33,7 +32,7 @@ export function getPostgresConfig(): PostgresConnectionConfig {
 
 /**
  * Starts a PostgreSQL container for E2E tests.
- * Uses a fixed host port (5433) so tests know the connection details in advance.
+ * Uses fixed port per test suite (configured via E2E_TEST_SUITE env var).
  */
 export async function startPostgresContainer(): Promise<PostgresConnectionConfig> {
     if (container) {
