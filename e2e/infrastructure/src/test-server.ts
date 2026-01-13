@@ -88,23 +88,23 @@ export async function startTestServer(): Promise<void> {
  */
 export async function stopTestServer(): Promise<void> {
     if (appInstance) {
-        try {
-            await appInstance.stopApp()
-        } catch (e) {
-            logger.warn({ err: e }, 'Error stopping app')
-        }
-    }
-
-    if (serverInstance) {
-        return new Promise((resolve) => {
-            serverInstance!.close(() => {
-                logger.info('Flowise server stopped')
-                serverInstance = null
-                appInstance = null
-                resolve()
-            })
+        await appInstance.stopApp().catch((err: unknown) => {
+            logger.warn({ err }, 'Error stopping app')
         })
     }
+
+    if (!serverInstance) {
+        return
+    }
+
+    return new Promise((resolve) => {
+        serverInstance!.close(() => {
+            logger.info('Flowise server stopped')
+            serverInstance = null
+            appInstance = null
+            resolve()
+        })
+    })
 }
 
 /**

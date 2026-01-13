@@ -49,8 +49,9 @@ export async function startPostgresContainer(): Promise<PostgresConnectionConfig
         .withExposedPorts({ container: 5432, host: POSTGRES_PORT })
         .start()
 
-    logger.info(`PostgreSQL container started at ${POSTGRES_HOST}:${POSTGRES_PORT}`)
-    return getPostgresConfig()
+    const config = getPostgresConfig()
+    logger.info(`PostgreSQL container started at ${config.host}:${config.port}`)
+    return config
 }
 
 /**

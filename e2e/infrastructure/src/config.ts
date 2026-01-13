@@ -1,22 +1,17 @@
 /**
  * Configuration for E2E tests.
  * Each test suite uses fixed ports to avoid conflicts when running in parallel.
- *
- * Set E2E_TEST_SUITE environment variable:
- * - 'ui' (default): Server 3000, PostgreSQL 5433
- * - 'api': Server 3001, PostgreSQL 5434
  */
 
-// Determine which test suite is running
-const testSuite = process.env.E2E_TEST_SUITE || 'ui'
-
-// Fixed ports per test suite (avoiding 3000 which is used by other integration tests)
-const PORTS = {
+// Fixed ports per test suite
+const SUITE_PORTS = {
     ui: { server: 3002, postgres: 5435 },
     api: { server: 3001, postgres: 5434 }
 } as const
 
-const suiteConfig = PORTS[testSuite as keyof typeof PORTS] || PORTS.ui
+type TestSuite = keyof typeof SUITE_PORTS
+const testSuite = (process.env.E2E_TEST_SUITE || 'ui') as TestSuite
+const suiteConfig = SUITE_PORTS[testSuite] ?? SUITE_PORTS.ui
 
 // PostgreSQL Configuration
 export const POSTGRES_HOST = 'localhost'

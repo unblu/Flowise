@@ -25,7 +25,7 @@ export async function cleanDatabase(dataSource: DataSource): Promise<void> {
             WHERE schemaname = 'public'
         `)
 
-        const tableNames = tables
+        const tableNames: string[] = tables
             .map((t: { tablename: string }) => t.tablename)
             .filter((name: string) => !PRESERVED_TABLES.includes(name))
 
@@ -34,7 +34,7 @@ export async function cleanDatabase(dataSource: DataSource): Promise<void> {
         }
 
         // Truncate all tables in one statement (PostgreSQL handles FK order with CASCADE)
-        const truncateQuery = `TRUNCATE TABLE ${tableNames.map((t: string) => `"${t}"`).join(', ')} CASCADE`
+        const truncateQuery = `TRUNCATE TABLE ${tableNames.map((name) => `"${name}"`).join(', ')} CASCADE`
         await queryRunner.query(truncateQuery)
 
         logger.info(`Database cleaned (${tableNames.length} tables truncated)`)
