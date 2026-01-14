@@ -18,12 +18,88 @@ export function getStateFromInput(input: any): ICommonObject {
 
 /**
  * Helper to extract messages from LangGraph input
+ * Normalizes deserialized LangChain messages to simple {role, content} format
+ * to prevent issues with LangChain OpenAI's message conversion
  */
 export function getMessagesFromInput(input: any): BaseMessageLike[] {
     if (typeof input === 'object' && input?.messages) {
-        return input.messages
+        return normalizeMessages(input.messages)
     }
     return []
+}
+
+/**
+ * Normalize messages to ensure they have valid {role, content} format
+ * Handles:
+ * - LangChain serialized format: { lc: 1, type: "constructor", id: [...], kwargs: { content: "..." } }
+ * - Simple format: { role: "assistant", content: "..." }
+ * - BaseMessage instances: Have .content directly
+ */
+function normalizeMessages(messages: any[]): BaseMessageLike[] {
+    if (!Array.isArray(messages)) return []
+
+    return messages
+        .map((msg: any) => {
+            if (!msg || typeof msg !== 'object') return null
+
+            // Case 1: LangChain serialized format (from checkpoint deserialization)
+            // Format: { lc: 1, type: "constructor", id: ["langchain_core", "messages", "AIMessage"], kwargs: { content: "..." } }
+            if (msg.lc !== undefined && msg.kwargs?.content !== undefined) {
+                const messageType = msg.id?.[2] || 'HumanMessage'
+                const role = messageType.includes('AI') || messageType.includes('Assistant')
+                    ? 'assistant'
+                    : messageType.includes('System')
+                        ? 'system'
+                        : 'user'
+
+                return {
+                    role,
+                    content: msg.kwargs.content,
+                    ...(msg.kwargs.name && { name: msg.kwargs.name })
+                }
+            }
+
+            // Case 2: Already has role and content (simple format or BaseMessage-like)
+            if (msg.content !== undefined) {
+                // Determine role from various sources
+                let role = msg.role
+                if (!role) {
+                    // Try to get role from LangChain message type
+                    const msgType = msg._getType?.() || msg.type || ''
+                    if (msgType === 'ai' || msgType === 'assistant') {
+                        role = 'assistant'
+                    } else if (msgType === 'system') {
+                        role = 'system'
+                    } else {
+                        role = 'user'
+                    }
+                }
+
+                // Normalize role names
+                if (role === 'ai' || role === 'apiMessage') {
+                    role = 'assistant'
+                } else if (role === 'human') {
+                    role = 'user'
+                }
+
+                return {
+                    role,
+                    content: msg.content,
+                    ...(msg.name && { name: msg.name })
+                }
+            }
+
+            // Case 3: Unknown format - skip
+            return null
+        })
+        .filter((msg): msg is BaseMessageLike => {
+            // Filter out null/invalid messages
+            if (!msg) return false
+            // Ensure content is valid (string or array)
+            const content = (msg as any).content
+            if (content === undefined || content === null) return false
+            return true
+        })
 }
 
 /**
