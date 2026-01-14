@@ -1,19 +1,19 @@
 import { defineConfig, devices } from '@playwright/test'
+import { UI_BASE_URL } from 'e2e-infrastructure'
 
 /**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// require('dotenv').config();
-
-/**
- * See https://playwright.dev/docs/test-configuration.
+ * Playwright E2E Test Configuration
+ *
+ * Backend (Flowise Server + PostgreSQL via Testcontainers) is started
+ * programmatically in global-setup.ts. Only the Frontend UI dev server
+ * is started via webServer config.
  */
 export default defineConfig({
   testDir: './tests',
 
-  /* Global setup - runs once before all tests */
+  /* Global setup/teardown - starts PostgreSQL + Flowise Server */
   globalSetup: require.resolve('./global-setup.ts'),
+  globalTeardown: require.resolve('./global-teardown.ts'),
 
   /* Run tests in files in parallel */
   fullyParallel: true,
@@ -29,17 +29,16 @@ export default defineConfig({
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
-    ['html', { outputFolder: 'playwright-report' }],
     ['list'],
     ...(process.env.CI ? [['github']] : [])
   ],
 
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+  /* Shared settings for all the projects below. */
   use: {
-    /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: process.env.BASE_URL || 'http://localhost:8080',
+    /* Base URL for UI tests */
+    baseURL: process.env.BASE_URL || UI_BASE_URL,
 
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
+    /* Collect trace when retrying the failed test. */
     trace: 'on-first-retry',
 
     /* Take screenshots on failure */
@@ -55,51 +54,23 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
-
     {
       name: 'firefox',
       use: { ...devices['Desktop Firefox'] },
     },
-
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
     },
-
-    /* Test against mobile viewports. */
-    // {
-    //   name: 'Mobile Chrome',
-    //   use: { ...devices['Pixel 5'] },
-    // },
-    // {
-    //   name: 'Mobile Safari',
-    //   use: { ...devices['iPhone 12'] },
-    // },
   ],
 
-  /* Run your local dev server before starting the tests */
-  webServer: [
-    // Start Backend Server with in-memory database for tests
-    {
-      command: 'cd ../packages/server && pnpm dev',
-      url: 'http://localhost:3000',
-      reuseExistingServer: false,
-      timeout: 120 * 1000,
-      stdout: 'pipe',
-      stderr: 'pipe',
-      env: {
-        DATABASE_PATH: ':memory:',
-        DATABASE_TYPE: 'sqlite',
-      },
-    },
-    // Start Frontend UI
-    {
-      command: 'cd ../packages/ui && pnpm dev',
-      url: 'http://localhost:8080',
-      reuseExistingServer: false,
-      timeout: 120 * 1000,
-      stdout: 'ignore',
-      stderr: 'ignore',
-    },
-  ],
+  /* Start Frontend UI dev server with API proxy pointing to E2E backend (port 3002) */
+  webServer: {
+    command: 'VITE_API_PORT=3002 pnpm --filter flowise-ui dev',
+    url: UI_BASE_URL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120 * 1000,
+    stdout: 'ignore',
+    stderr: 'pipe',
+  },
 })
