@@ -45,6 +45,7 @@ import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test
 import { proxyAssetRewriteMiddlewareTest, proxyApiRewriteMiddlewareTest } from './middlewares/proxyAssetRewrite.middleware.test'
 import { unbluUserProvisioningServiceTest } from './unblu/services/unblu-user-provisioning.service.test'
 import { unbluJwtApiTest } from './api/unblu-jwt-api.test'
+import { i18nTest } from './utils/i18n.test'
 import { createTestFixtures, cleanupTestFixtures } from './fixtures'
 
 // ⏱️ Test timeout is configured in vitest.config.ts (360000ms = 6 minutes)
@@ -174,6 +175,7 @@ describe('Utils Test', () => {
     utilsTest()
     flowDataFilterTest()
     buildChatflowTest()
+    i18nTest()
 })
 
 describe('Middlewares Test', () => {
@@ -196,4 +198,5 @@ describe('LangGraph Test', () => {
     statePersistenceTest()
     graphCacheTest()
     subgraphInterruptTest()
+    i18nTest()
 })

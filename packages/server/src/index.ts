@@ -42,6 +42,7 @@ import { Organization } from './unblu/database/entities/organization.entity'
 import { GeneralRole, Role } from './unblu/database/entities/role.entity'
 import { migrateApiKeysFromJsonToDb } from './utils/apiKey'
 import { ExpressAdapter } from '@bull-board/express'
+import { initI18n } from './i18n'
 
 declare global {
     namespace Express {
@@ -403,6 +404,15 @@ export async function start(): Promise<void> {
     const host = process.env.HOST
     const port = parseInt(process.env.PORT || '', 10) || 3000
     const server = http.createServer(serverApp.app)
+
+    // Initialize i18n
+    try {
+        await initI18n()
+        logger.info('🌐 [server]: i18n initialized successfully')
+    } catch (error) {
+        logger.error('❌ [server]: Failed to initialize i18n:', error)
+        throw error
+    }
 
     await serverApp.initDatabase()
     await serverApp.config()

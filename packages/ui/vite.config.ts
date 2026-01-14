@@ -47,7 +47,11 @@ export default defineConfig(async ({ mode }) => {
             open: true,
             proxy,
             port: process.env.VITE_PORT ?? 8080,
-            host: process.env.VITE_HOST
+            host: process.env.VITE_HOST,
+            // Allow imports from root i18n directory for shared translations
+            fs: {
+                allow: ['..', '../../i18n']
+            }
         },
         test: {
             globals: true,
