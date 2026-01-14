@@ -6,6 +6,7 @@ import { promises } from 'fs'
 import { ICommonObject } from 'flowise-components'
 import logger from './utils/logger'
 import { appConfig } from './AppConfig'
+import { convertIconToBase64 } from './utils/iconUtils'
 
 export class NodesPool {
     componentNodes: IComponentNodes = {}
@@ -118,6 +119,11 @@ export class NodesPool {
                             if (!newCredInstance.icon) {
                                 newCredInstance.icon = ''
                             }
+                        }
+
+                        // Convert icon path to Base64 data URL
+                        if (newCredInstance.icon) {
+                            newCredInstance.icon = await convertIconToBase64(newCredInstance.icon)
                         }
 
                         this.componentCredentials[newCredInstance.name] = newCredInstance

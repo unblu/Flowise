@@ -690,9 +690,14 @@ export async function createNodeFunction(
 export function buildNodeInput(state: AgentStateType, node: IReactFlowNode): any {
     const nodeName = node.data.name
 
-    // For Start node, we need the initial user input
+    // For Start node, pass the user input along with the current state
+    // This allows the Start node to merge overrideConfig.startState values
     if (nodeName === 'startAgentflow' || nodeName === 'unbluBotStartAgentflow') {
-        return (state as any).__userInput || ''
+        return {
+            question: (state as any).__userInput || '',
+            __userInput: (state as any).__userInput || '',
+            state: state.state || {}
+        }
     }
 
     // For other nodes, pass the full state

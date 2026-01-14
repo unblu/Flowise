@@ -415,3 +415,11 @@ export async function start(): Promise<void> {
 export function getInstance(): App | undefined {
     return serverApp
 }
+
+/**
+ * Sets the server app instance (for testing purposes).
+ * This allows external code to set the singleton when starting the server programmatically.
+ */
+export function setInstance(app: App): void {
+    serverApp = app
+}

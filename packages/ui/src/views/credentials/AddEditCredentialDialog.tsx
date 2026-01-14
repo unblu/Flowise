@@ -386,12 +386,7 @@ const AddEditCredentialDialog = ({ show, dialogProps, onCancel, onConfirm, setEr
                                     objectFit: 'contain'
                                 }}
                                 alt={componentCredential.name}
-                                src={`${getBaseURL()}/api/v1/components-credentials-icon/${componentCredential.name}`}
-                                onError={(e) => {
-                                    e.target.onerror = null
-                                    e.target.style.padding = '5px'
-                                    e.target.src = keySVG
-                                }}
+                                src={componentCredential.icon || keySVG}
                             />
                         </div>
                         {componentCredential.label}

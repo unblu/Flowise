@@ -195,9 +195,11 @@ class Start_Agentflow implements INode {
             flowState[state.key] = state.value
         }
 
-        // Merge with persisted state if enabled (from LangGraph state input)
+        // Merge with input state from LangGraph (includes overrideConfig.startState and persisted state)
+        // This allows API-driven state overrides via overrideConfig.startState
+        // Merge order: UI config → inputState (inputState wins on conflicts)
         const inputState = typeof input === 'object' && input?.state ? input.state : {}
-        if (startPersistState === true && inputState && Object.keys(inputState).length) {
+        if (inputState && Object.keys(inputState).length) {
             for (const key in inputState) {
                 flowState[key] = inputState[key]
             }

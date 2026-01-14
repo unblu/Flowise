@@ -154,7 +154,7 @@ export function chatflowsRouteTest() {
 
             it('should return 404 for non-existent chatflow', async () => {
                 const request = await authenticatedRequest()
-                await request.get(`${route}/non-existent-id`).expect(StatusCodes.INTERNAL_SERVER_ERROR)
+                await request.get(`${route}/non-existent-id`).expect(StatusCodes.NOT_FOUND)
             })
         })
 
@@ -186,7 +186,7 @@ export function chatflowsRouteTest() {
                         name: 'Test',
                         workspaceId: workspaceId
                     })
-                    .expect(StatusCodes.INTERNAL_SERVER_ERROR)
+                    .expect(StatusCodes.NOT_FOUND)
             })
         })
 
@@ -214,7 +214,7 @@ export function chatflowsRouteTest() {
                 await request.delete(`${route}/${createdChatflowId}`).expect(StatusCodes.OK)
 
                 // Verify deletion
-                await request.get(`${route}/${createdChatflowId}`).expect(StatusCodes.INTERNAL_SERVER_ERROR)
+                await request.get(`${route}/${createdChatflowId}`).expect(StatusCodes.NOT_FOUND)
             })
 
             it('should return 404 when deleting non-existent chatflow', async () => {
