@@ -8,7 +8,7 @@ import { Box, Stack, Skeleton } from '@mui/material'
 import ViewHeader from '@/layout/MainLayout/ViewHeader'
 import MainCard from '@/ui-component/cards/MainCard'
 import ItemCard from '@/ui-component/cards/ItemCard'
-import { baseURL, gridSpacing } from '@/store/constant'
+import { getBaseURL, gridSpacing } from '@/store/constant'
 import AssistantEmptySVG from '@/assets/images/assistant_empty.svg'
 import AddCustomAssistantDialog from './AddCustomAssistantDialog'
 import ErrorBoundary from '@/ErrorBoundary'
@@ -65,7 +65,7 @@ const CustomAssistantLayout = () => {
         const images = []
         if (details && details.chatModel && details.chatModel.name) {
             images.push({
-                imageSrc: `${baseURL}/api/v1/node-icon/${details.chatModel.name}`
+                imageSrc: `${getBaseURL()}/api/v1/node-icon/${details.chatModel.name}`
             })
         }
         return images

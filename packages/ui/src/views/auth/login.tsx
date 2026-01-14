@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 // material-ui
 import { BackdropLoader } from '@/ui-component/loading/BackdropLoader'
@@ -12,11 +13,16 @@ import authApi from '@/api/auth'
 // Hooks
 import useApi from '@/hooks/useApi'
 
+// store
+import { loginSuccess } from '@/store/reducers/authSlice'
+import { store } from '@/store'
+
 // ==============================|| ResolveLoginPage ||============================== //
 
 const ResolveLoginPage = () => {
     const resolveLogin = useApi(authApi.resolveLogin)
     const [loading, setLoading] = useState(false)
+    const navigate = useNavigate()
 
     useEffect(() => {
         setLoading(false)
@@ -31,9 +37,22 @@ const ResolveLoginPage = () => {
     useEffect(() => {
         setLoading(false)
         if (resolveLogin.data) {
-            window.location.href = resolveLogin.data.redirectUrl
+            // Check if response contains user data (Unblu JWT auth)
+            if (resolveLogin.data.user) {
+                store.dispatch(loginSuccess(resolveLogin.data.user))
+                navigate('/chatflows')
+            } else if (resolveLogin.data.redirectUrl) {
+                const redirectUrl = resolveLogin.data.redirectUrl
+                // Traditional flow - redirect to login page
+                // If the URL is relative (starts with /), use client-side navigation to respect basename
+                if (redirectUrl.startsWith('/') && !redirectUrl.startsWith('//')) {
+                    navigate(redirectUrl)
+                } else {
+                    window.location.href = redirectUrl
+                }
+            }
         }
-    }, [resolveLogin.data])
+    }, [resolveLogin.data, navigate])
 
     return (
         <>

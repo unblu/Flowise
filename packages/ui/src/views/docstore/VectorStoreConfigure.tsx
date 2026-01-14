@@ -30,7 +30,7 @@ import { useAuth } from '@/hooks/useAuth'
 
 // Store
 import { closeSnackbar as closeSnackbarAction, enqueueSnackbar as enqueueSnackbarAction } from '@/store/actions'
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { useError } from '@/store/context/ErrorContext'
 
 // icons
@@ -593,7 +593,7 @@ const VectorStoreConfigure = () => {
                                                                                 objectFit: 'contain'
                                                                             }}
                                                                             alt={selectedEmbeddingsProvider.label ?? 'embeddings'}
-                                                                            src={`${baseURL}/api/v1/node-icon/${selectedEmbeddingsProvider?.name}`}
+                                                                            src={`${getBaseURL()}/api/v1/node-icon/${selectedEmbeddingsProvider?.name}`}
                                                                         />
                                                                     ) : (
                                                                         <Embeddings color='black' />
@@ -711,7 +711,7 @@ const VectorStoreConfigure = () => {
                                                                                 objectFit: 'contain'
                                                                             }}
                                                                             alt={selectedVectorStoreProvider.label ?? 'embeddings'}
-                                                                            src={`${baseURL}/api/v1/node-icon/${selectedVectorStoreProvider?.name}`}
+                                                                            src={`${getBaseURL()}/api/v1/node-icon/${selectedVectorStoreProvider?.name}`}
                                                                         />
                                                                     ) : (
                                                                         <Embeddings color='black' />
@@ -837,7 +837,7 @@ const VectorStoreConfigure = () => {
                                                                                 objectFit: 'contain'
                                                                             }}
                                                                             alt={selectedRecordManagerProvider.label ?? 'embeddings'}
-                                                                            src={`${baseURL}/api/v1/node-icon/${selectedRecordManagerProvider?.name}`}
+                                                                            src={`${getBaseURL()}/api/v1/node-icon/${selectedRecordManagerProvider?.name}`}
                                                                         />
                                                                     ) : (
                                                                         <Embeddings color='black' />

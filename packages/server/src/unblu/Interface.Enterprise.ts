@@ -76,6 +76,7 @@ export type LoggedInUser = {
     isApiKeyValidated: boolean
     permissions?: string[]
     features?: Record<string, string>
+    isUnbluAuth?: boolean
 }
 
 export enum ErrorMessage {
@@ -107,7 +108,7 @@ export const OrgSetupSchema = z
             .regex(/[^a-zA-Z0-9]/, 'Password must contain at least one special character'),
         confirmPassword: z.string().min(1, 'Confirm Password is required')
     })
-    .refine((data) => data.password === data.confirmPassword, {
+    .refine((data: { password: string; confirmPassword: string }) => data.password === data.confirmPassword, {
         message: "Passwords don't match",
         path: ['confirmPassword']
     })
@@ -128,7 +129,7 @@ export const RegisterUserSchema = z
         confirmPassword: z.string().min(1, 'Confirm Password is required'),
         token: z.string().min(1, 'Invite Code is required')
     })
-    .refine((data) => data.password === data.confirmPassword, {
+    .refine((data: { password: string; confirmPassword: string }) => data.password === data.confirmPassword, {
         message: "Passwords don't match",
         path: ['confirmPassword']
     })

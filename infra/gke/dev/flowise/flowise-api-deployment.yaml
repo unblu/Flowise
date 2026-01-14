@@ -101,6 +101,31 @@ spec:
             configMapKeyRef:
               name: flowise-config
               key: GOOGLE_CLOUD_UNIFORM_BUCKET_ACCESS
+        - name: UNBLU_AUTH_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: flowise-config
+              key: UNBLU_AUTH_ENABLED
+        - name: UNBLU_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: flowise-secrets
+              key: UNBLU_JWT_SECRET
+        - name: UNBLU_JWT_ALGORITHM
+          valueFrom:
+            configMapKeyRef:
+              name: flowise-config
+              key: UNBLU_JWT_ALGORITHM
+        - name: UNBLU_JWT_MAX_AGE
+          valueFrom:
+            configMapKeyRef:
+              name: flowise-config
+              key: UNBLU_JWT_MAX_AGE
+        - name: UNBLU_JWT_VERIFY_SIGNATURE
+          valueFrom:
+            configMapKeyRef:
+              name: flowise-config
+              key: UNBLU_JWT_VERIFY_SIGNATURE
         volumeMounts:
         - name: flowise-data
           mountPath: /root/.flowise

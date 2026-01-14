@@ -17,6 +17,7 @@ import { constructGraphs, getAppVersion, getEndingNodes, getTelemetryFlowObj, is
 import { containsBase64File, updateFlowDataWithFilePaths } from '../../utils/fileRepository'
 import { getRunningExpressApp } from '../../utils/getRunningExpressApp'
 import { utilGetUploadsConfig } from '../../utils/getUploadsConfig'
+import { clearGraphCacheWithDependents } from '../../utils/langgraph'
 import logger from '../../utils/logger'
 import { updateStorageUsage } from '../../utils/quotaUsage'
 
@@ -239,21 +240,22 @@ const getChatflowByApiKey = async (apiKeyId: string, keyonly?: unknown): Promise
 }
 
 const getChatflowById = async (chatflowId: string): Promise<any> => {
+    const appServer = getRunningExpressApp()
+    let dbResponse
     try {
-        const appServer = getRunningExpressApp()
-        const dbResponse = await appServer.AppDataSource.getRepository(ChatFlow).findOneBy({
+        dbResponse = await appServer.AppDataSource.getRepository(ChatFlow).findOneBy({
             id: chatflowId
         })
-        if (!dbResponse) {
-            throw new InternalFlowiseError(StatusCodes.NOT_FOUND, `Chatflow ${chatflowId} not found in the database!`)
-        }
-        return dbResponse
     } catch (error) {
         throw new InternalFlowiseError(
             StatusCodes.INTERNAL_SERVER_ERROR,
             `Error: chatflowsService.getChatflowById - ${getErrorMessage(error)}`
         )
     }
+    if (!dbResponse) {
+        throw new InternalFlowiseError(StatusCodes.NOT_FOUND, `Chatflow ${chatflowId} not found in the database!`)
+    }
+    return dbResponse
 }
 
 const saveChatflow = async (
@@ -342,6 +344,13 @@ const updateChatflow = async (
     const newDbChatflow = appServer.AppDataSource.getRepository(ChatFlow).merge(chatflow, updateChatFlow)
     await _checkAndUpdateDocumentStoreUsage(newDbChatflow, chatflow.workspaceId)
     const dbResponse = await appServer.AppDataSource.getRepository(ChatFlow).save(newDbChatflow)
+
+    // Clear the LangGraph cache for this chatflow AND all parent flows that depend on it
+    // This ensures that when a subflow is updated, all parent flows get recompiled
+    if (updateChatFlow.flowData) {
+        clearGraphCacheWithDependents(chatflow.id)
+        logger.debug(`[ChatflowService] Cleared LangGraph cache for chatflow ${chatflow.id} and dependents`)
+    }
 
     return dbResponse
 }

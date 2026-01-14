@@ -1,237 +1,98 @@
-<!-- markdownlint-disable MD030 -->
+# README
 
-<p align="center">
-<img src="https://github.com/FlowiseAI/Flowise/blob/main/images/flowise_white.svg#gh-light-mode-only">
-<img src="https://github.com/FlowiseAI/Flowise/blob/main/images/flowise_dark.svg#gh-dark-mode-only">
-</p>
+## 🛠️ Tools
 
-<div align="center">
+### TypeScript Language Server for Claude Code
 
-[![Release Notes](https://img.shields.io/github/release/FlowiseAI/Flowise)](https://github.com/FlowiseAI/Flowise/releases)
-[![Discord](https://img.shields.io/discord/1087698854775881778?label=Discord&logo=discord)](https://discord.gg/jbaHfsRVBW)
-[![Twitter Follow](https://img.shields.io/twitter/follow/FlowiseAI?style=social)](https://twitter.com/FlowiseAI)
-[![GitHub star chart](https://img.shields.io/github/stars/FlowiseAI/Flowise?style=social)](https://star-history.com/#FlowiseAI/Flowise)
-[![GitHub fork](https://img.shields.io/github/forks/FlowiseAI/Flowise?style=social)](https://github.com/FlowiseAI/Flowise/fork)
+Claude Code supports LSP (Language Server Protocol) integration to provide IDE-like code intelligence features.
 
-English | [繁體中文](./i18n/README-TW.md) | [简体中文](./i18n/README-ZH.md) | [日本語](./i18n/README-JA.md) | [한국어](./i18n/README-KR.md)
+#### Installation
 
-</div>
+1. **Enable LSP Support:**
 
-<h3>Build AI Agents, Visually</h3>
-<a href="https://github.com/FlowiseAI/Flowise">
-<img width="100%" src="https://github.com/FlowiseAI/Flowise/blob/main/images/flowise_agentflow.gif?raw=true"></a>
+   Set the environment variable to enable LSP tools:
 
-## 📚 Table of Contents
+   ```bash
+   # Temporary (single session)
+   ENABLE_LSP_TOOL=1 claude
 
--   [⚡ Quick Start](#-quick-start)
--   [🐳 Docker](#-docker)
--   [👨‍💻 Developers](#-developers)
--   [🌱 Env Variables](#-env-variables)
--   [📖 Documentation](#-documentation)
--   [🌐 Self Host](#-self-host)
--   [☁️ Flowise Cloud](#️-flowise-cloud)
--   [🙋 Support](#-support)
--   [🙌 Contributing](#-contributing)
--   [📄 License](#-license)
+   # Permanent (add to ~/.bashrc or ~/.zshrc)
+   export ENABLE_LSP_TOOL=1
+   ```
 
-## ⚡Quick Start
+2. **Install vtsls globally:**
 
-Download and Install [NodeJS](https://nodejs.org/en/download) >= 18.15.0
+   ```bash
+   npm install -g @vtsls/language-server typescript
+   ```
 
-1. Install Flowise
-    ```bash
-    npm install -g flowise
-    ```
-2. Start Flowise
+   Ensure the `vtsls` executable is accessible in your PATH.
 
-    ```bash
-    npx flowise start
-    ```
+3. **Add the Plugin Marketplace:**
 
-3. Open [http://localhost:3000](http://localhost:3000)
+   Run Claude Code and execute:
 
-## 🐳 Docker
+   ```
+   /plugin marketplace add boostvolt/claude-code-lsps
+   ```
 
-### Docker Compose
+4. **Install the vtsls Plugin:**
 
-1. Clone the Flowise project
-2. Go to `docker` folder at the root of the project
-3. Copy `.env.example` file, paste it into the same location, and rename to `.env` file
-4. `docker compose up -d`
-5. Open [http://localhost:3000](http://localhost:3000)
-6. You can bring the containers down by `docker compose stop`
+   ```
+   /plugin install vtsls@claude-code-lsps
+   ```
 
-### Docker Image
+   Or use the interactive method:
+   - Type `/plugins`
+   - Tab to "Marketplaces"
+   - Enter the `claude-code-lsps` marketplace
+   - Choose "Browse plugins"
+   - Select vtsls with spacebar
+   - Press "i" to install
 
-1. Build the image locally:
+5. **Restart Claude Code**
 
-    ```bash
-    docker build --no-cache -t flowise .
-    ```
+#### Available LSP Operations
 
-2. Run image:
+| Operation | Description |
+|-----------|-------------|
+| `goToDefinition` | Find where a symbol (function, variable, class) is defined |
+| `findReferences` | Find all locations where a symbol is used |
+| `hover` | Show documentation and type information for a symbol |
+| `documentSymbol` | List all symbols in a file (functions, classes, interfaces) |
+| `workspaceSymbol` | Search for symbols across the entire workspace |
+| `goToImplementation` | Find implementations of interfaces or abstract methods |
+| `prepareCallHierarchy` | Prepare call hierarchy for a function |
+| `incomingCalls` | Show all functions that call a specific function |
+| `outgoingCalls` | Show all functions called by a specific function |
 
-    ```bash
-    docker run -d --name flowise -p 3000:3000 flowise
-    ```
+#### Example Usage in Claude Code
 
-3. Stop image:
+```
+# Find definition of a function
+LSP goToDefinition in src/index.ts line 42, column 15
 
-    ```bash
-    docker stop flowise
-    ```
+# Find all references to a symbol
+LSP findReferences in src/services/auth.ts line 100, column 20
 
-## 👨‍💻 Developers
+# Show type information
+LSP hover in src/utils/helper.ts line 25, column 10
+```
 
-Flowise has 3 different modules in a single mono repository.
+#### Prerequisites
 
--   `server`: Node backend to serve API logics
--   `ui`: React frontend
--   `components`: Third-party nodes integrations
--   `api-documentation`: Auto-generated swagger-ui API docs from express
+- Node.js >= 18.x
+- npm or pnpm
+- A TypeScript/JavaScript project with `tsconfig.json`
 
-### Prerequisite
+#### Troubleshooting
 
--   Install [PNPM](https://pnpm.io/installation)
-    ```bash
-    npm i -g pnpm
-    ```
+- **LSP Server not found:** Ensure `@vtsls/language-server` is installed globally and `vtsls` is in your PATH
+- **No results:** Check if the project has a valid `tsconfig.json`
+- **Slow responses:** For large projects, the first request may take longer as the server builds the project index
+- **Plugin not working:** Try running `npx tweakcc --apply` to patch Claude Code for better LSP support
 
-### Setup
+#### Resources
 
-1.  Clone the repository:
-
-    ```bash
-    git clone https://github.com/FlowiseAI/Flowise.git
-    ```
-
-2.  Go into repository folder:
-
-    ```bash
-    cd Flowise
-    ```
-
-3.  Install all dependencies of all modules:
-
-    ```bash
-    pnpm install
-    ```
-
-4.  Build all the code:
-
-    ```bash
-    pnpm build
-    ```
-
-    <details>
-    <summary>Exit code 134 (JavaScript heap out of memory)</summary>  
-    If you get this error when running the above `build` script, try increasing the Node.js heap size and run the script again:
-
-    ```bash
-    # macOS / Linux / Git Bash
-    export NODE_OPTIONS="--max-old-space-size=4096"
-
-    # Windows PowerShell
-    $env:NODE_OPTIONS="--max-old-space-size=4096"
-
-    # Windows CMD
-    set NODE_OPTIONS=--max-old-space-size=4096
-    ```
-
-    Then run:
-
-    ```bash
-    pnpm build
-    ```
-
-    </details>
-
-5.  Start the app:
-
-    ```bash
-    pnpm start
-    ```
-
-    You can now access the app on [http://localhost:3000](http://localhost:3000)
-
-6.  For development build:
-
-    -   Create `.env` file and specify the `VITE_PORT` (refer to `.env.example`) in `packages/ui`
-    -   Create `.env` file and specify the `PORT` (refer to `.env.example`) in `packages/server`
-    -   Run:
-
-        ```bash
-        pnpm dev
-        ```
-
-    Any code changes will reload the app automatically on [http://localhost:8080](http://localhost:8080)
-
-## 🌱 Env Variables
-
-Flowise supports different environment variables to configure your instance. You can specify the following variables in the `.env` file inside `packages/server` folder. Read [more](https://github.com/FlowiseAI/Flowise/blob/main/CONTRIBUTING.md#-env-variables)
-
-## 📖 Documentation
-
-You can view the Flowise Docs [here](https://docs.flowiseai.com/)
-
-## 🌐 Self Host
-
-Deploy Flowise self-hosted in your existing infrastructure, we support various [deployments](https://docs.flowiseai.com/configuration/deployment)
-
--   [AWS](https://docs.flowiseai.com/configuration/deployment/aws)
--   [Azure](https://docs.flowiseai.com/configuration/deployment/azure)
--   [Digital Ocean](https://docs.flowiseai.com/configuration/deployment/digital-ocean)
--   [GCP](https://docs.flowiseai.com/configuration/deployment/gcp)
--   [Alibaba Cloud](https://computenest.console.aliyun.com/service/instance/create/default?type=user&ServiceName=Flowise社区版)
--   <details>
-      <summary>Others</summary>
-
-    -   [Railway](https://docs.flowiseai.com/configuration/deployment/railway)
-
-        [![Deploy on Railway](https://railway.app/button.svg)](https://railway.app/template/pn4G8S?referralCode=WVNPD9)
-
-    -   [Render](https://docs.flowiseai.com/configuration/deployment/render)
-
-        [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://docs.flowiseai.com/configuration/deployment/render)
-
-    -   [HuggingFace Spaces](https://docs.flowiseai.com/deployment/hugging-face)
-
-        <a href="https://huggingface.co/spaces/FlowiseAI/Flowise"><img src="https://huggingface.co/datasets/huggingface/badges/raw/main/open-in-hf-spaces-sm.svg" alt="HuggingFace Spaces"></a>
-
-    -   [Elestio](https://elest.io/open-source/flowiseai)
-
-        [![Deploy on Elestio](https://elest.io/images/logos/deploy-to-elestio-btn.png)](https://elest.io/open-source/flowiseai)
-
-    -   [Sealos](https://template.sealos.io/deploy?templateName=flowise)
-
-        [![Deploy on Sealos](https://sealos.io/Deploy-on-Sealos.svg)](https://template.sealos.io/deploy?templateName=flowise)
-
-    -   [RepoCloud](https://repocloud.io/details/?app_id=29)
-
-        [![Deploy on RepoCloud](https://d16t0pc4846x52.cloudfront.net/deploy.png)](https://repocloud.io/details/?app_id=29)
-
-      </details>
-
-## ☁️ Flowise Cloud
-
-Get Started with [Flowise Cloud](https://flowiseai.com/).
-
-## 🙋 Support
-
-Feel free to ask any questions, raise problems, and request new features in [Discussion](https://github.com/FlowiseAI/Flowise/discussions).
-
-## 🙌 Contributing
-
-Thanks go to these awesome contributors
-
-<a href="https://github.com/FlowiseAI/Flowise/graphs/contributors">
-<img src="https://contrib.rocks/image?repo=FlowiseAI/Flowise" />
-</a><br><br>
-
-See [Contributing Guide](CONTRIBUTING.md). Reach out to us at [Discord](https://discord.gg/jbaHfsRVBW) if you have any questions or issues.
-
-[![Star History Chart](https://api.star-history.com/svg?repos=FlowiseAI/Flowise&type=Timeline)](https://star-history.com/#FlowiseAI/Flowise&Date)
-
-## 📄 License
-
-Source code in this repository is made available under the [Apache License Version 2.0](LICENSE.md).
+- [boostvolt/claude-code-lsps](https://github.com/boostvolt/claude-code-lsps) - Plugin Marketplace with LSP servers
+- [Claude Code Plugins Reference](https://code.claude.com/docs/en/plugins-reference) - Official documentation

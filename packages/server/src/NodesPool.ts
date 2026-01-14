@@ -6,6 +6,7 @@ import { promises } from 'fs'
 import { ICommonObject } from 'flowise-components'
 import logger from './utils/logger'
 import { appConfig } from './AppConfig'
+import { convertIconToBase64 } from './utils/iconUtils'
 
 export class NodesPool {
     componentNodes: IComponentNodes = {}
@@ -93,7 +94,38 @@ export class NodesPool {
                     const credentialModule = await require(file)
                     if (credentialModule.credClass) {
                         const newCredInstance = new credentialModule.credClass()
-                        newCredInstance.icon = this.credentialIconPath[newCredInstance.name] ?? ''
+
+                        // Standard behavior: Icon from node that references this credential
+                        if (this.credentialIconPath[newCredInstance.name]) {
+                            newCredInstance.icon = this.credentialIconPath[newCredInstance.name]
+                        } else {
+                            // UNBLU EXTENSION: Support for standalone credentials without node reference
+                            // Standalone credentials (like unbluApi) are not referenced by any node,
+                            // so they don't get an icon through the standard mechanism.
+                            // This extension looks for an icon file in the credentials directory
+                            // with the same name as the credential (e.g., unbluApi.svg for unbluApi credential).
+                            const credentialDir = path.dirname(file)
+                            const possibleIconExtensions = ['.svg', '.png', '.jpg']
+                            for (const ext of possibleIconExtensions) {
+                                const iconPath = path.join(credentialDir, `${newCredInstance.name}${ext}`)
+                                try {
+                                    await promises.access(iconPath, promises.constants.F_OK)
+                                    newCredInstance.icon = iconPath
+                                    break
+                                } catch {
+                                    // File doesn't exist with this extension, continue to next
+                                }
+                            }
+                            if (!newCredInstance.icon) {
+                                newCredInstance.icon = ''
+                            }
+                        }
+
+                        // Convert icon path to Base64 data URL
+                        if (newCredInstance.icon) {
+                            newCredInstance.icon = await convertIconToBase64(newCredInstance.icon)
+                        }
+
                         this.componentCredentials[newCredInstance.name] = newCredInstance
                     }
                 }

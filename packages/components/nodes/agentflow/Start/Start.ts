@@ -1,4 +1,5 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
+import { HumanMessage } from '@langchain/core/messages'
 
 class Start_Agentflow implements INode {
     label: string
@@ -164,12 +165,21 @@ class Start_Agentflow implements INode {
         ]
     }
 
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - messages: LangChain BaseMessage[] for the conversation
+     * - state: Initial flow state from configuration
+     * - output: Output data including form config, ephemeral memory flag, etc.
+     */
     async run(nodeData: INodeData, input: string | Record<string, any>, options: ICommonObject): Promise<any> {
         const _flowState = nodeData.inputs?.startState as string
         const startInputType = nodeData.inputs?.startInputType as string
         const startEphemeralMemory = nodeData.inputs?.startEphemeralMemory as boolean
         const startPersistState = nodeData.inputs?.startPersistState as boolean
 
+        // Parse flow state configuration
         let flowStateArray = []
         if (_flowState) {
             try {
@@ -179,38 +189,40 @@ class Start_Agentflow implements INode {
             }
         }
 
+        // Build initial state from configuration
         let flowState: Record<string, any> = {}
         for (const state of flowStateArray) {
             flowState[state.key] = state.value
         }
 
-        const runtimeState = options.agentflowRuntime?.state as ICommonObject
-        if (startPersistState === true && runtimeState && Object.keys(runtimeState).length) {
-            for (const state in runtimeState) {
-                flowState[state] = runtimeState[state]
+        // Merge with input state from LangGraph (includes overrideConfig.startState and persisted state)
+        // This allows API-driven state overrides via overrideConfig.startState
+        // Merge order: UI config → inputState (inputState wins on conflicts)
+        const inputState = typeof input === 'object' && input?.state ? input.state : {}
+        if (inputState && Object.keys(inputState).length) {
+            for (const key in inputState) {
+                flowState[key] = inputState[key]
             }
         }
 
-        const inputData: ICommonObject = {}
+        // Build output data
         const outputData: ICommonObject = {}
 
         if (startInputType === 'chatInput') {
-            inputData.question = input
-            outputData.question = input
+            const question = typeof input === 'string' ? input : input?.question || input?.__userInput || ''
+            outputData.question = question
         }
 
         if (startInputType === 'formInput') {
-            inputData.form = {
+            outputData.form = {
                 title: nodeData.inputs?.formTitle,
                 description: nodeData.inputs?.formDescription,
                 inputs: nodeData.inputs?.formInputTypes
             }
-
-            let form = input
-            if (options.agentflowRuntime?.form && Object.keys(options.agentflowRuntime.form).length) {
-                form = options.agentflowRuntime.form
+            // Form data comes from input
+            if (typeof input === 'object' && input?.form) {
+                outputData.formData = input.form
             }
-            outputData.form = form
         }
 
         if (startEphemeralMemory) {
@@ -221,15 +233,46 @@ class Start_Agentflow implements INode {
             outputData.persistState = true
         }
 
-        const returnOutput = {
-            id: nodeData.id,
-            name: this.name,
-            input: inputData,
-            output: outputData,
-            state: flowState
+        // Build LangGraph messages array
+        const messages: any[] = []
+        if (startInputType === 'chatInput') {
+            const content = typeof input === 'string' ? input : input?.question || input?.__userInput || ''
+            if (content) {
+                messages.push(new HumanMessage(content))
+            }
+        } else if (startInputType === 'formInput') {
+            // For form input, create a message with the form data
+            const formData = typeof input === 'object' ? input : { value: input }
+            const content = `Form submission: ${JSON.stringify(formData, null, 2)}`
+            messages.push(new HumanMessage(content))
         }
 
-        return returnOutput
+        // Build input data for UI display
+        const inputData: ICommonObject = {}
+        if (startInputType === 'chatInput') {
+            inputData.question = typeof input === 'string' ? input : input?.question || input?.__userInput || ''
+        }
+        if (startInputType === 'formInput') {
+            inputData.form = {
+                title: nodeData.inputs?.formTitle,
+                description: nodeData.inputs?.formDescription,
+                inputs: nodeData.inputs?.formInputTypes
+            }
+        }
+
+        // Extract form data for LangGraph state persistence (for $form.xxx variable resolution)
+        const formDataForState = typeof input === 'object' && input?.form ? input.form : {}
+
+        // Return LangGraph-compatible state update with additional fields for UI display
+        return {
+            messages,
+            state: flowState,
+            output: outputData,
+            // Form data for LangGraph state persistence (enables $form.xxx on resume)
+            __formData: formDataForState,
+            // Additional fields for UI Execution display (backwards compatible)
+            input: inputData
+        }
     }
 }
 

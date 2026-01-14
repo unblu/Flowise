@@ -201,7 +201,6 @@ function CustomLabel({ icon: Icon, itemStatus, children, name, label, data, meta
 CustomLabel.propTypes = {
     icon: PropTypes.elementType,
     itemStatus: PropTypes.string,
-    expandable: PropTypes.bool,
     children: PropTypes.node,
     name: PropTypes.string,
     label: PropTypes.string,
@@ -275,7 +274,6 @@ const CustomTreeItem = forwardRef(function CustomTreeItem(props, ref) {
                         {...getLabelProps({
                             icon,
                             itemStatus: item.status,
-                            expandable: expandable && status.expanded,
                             name: item.name || item.id?.split('_')[0],
                             label: item.label,
                             status,

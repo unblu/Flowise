@@ -18,25 +18,47 @@ import { ReactFlowContext } from '@/store/context/ReactFlowContext'
 import { ConfigProvider } from '@/store/context/ConfigContext'
 import { ErrorProvider } from '@/store/context/ErrorContext'
 
-const container = document.getElementById('root')
-const root = createRoot(container)
+// iframe bridge
+import { waitForInitialization, sendFinishedInitialization } from '@/iframeBridge'
+import { getBasename } from '@/config'
 
-root.render(
-    <React.StrictMode>
-        <Provider store={store}>
-            <BrowserRouter>
-                <SnackbarProvider>
-                    <ConfigProvider>
-                        <ErrorProvider>
-                            <ConfirmContextProvider>
-                                <ReactFlowContext>
-                                    <App />
-                                </ReactFlowContext>
-                            </ConfirmContextProvider>
-                        </ErrorProvider>
-                    </ConfigProvider>
-                </SnackbarProvider>
-            </BrowserRouter>
-        </Provider>
-    </React.StrictMode>
-)
+// Wait for iframe initialization before starting the app
+waitForInitialization()
+    .then(() => {
+        const container = document.getElementById('root')
+        if (!container) {
+            console.error('[App] Root element not found')
+            return
+        }
+        const root = createRoot(container)
+
+        // Get basename after initialization (proxyUrl is now available)
+        const basename = getBasename()
+        console.debug('[App] Starting with basename:', basename)
+
+        root.render(
+            <React.StrictMode>
+                <Provider store={store}>
+                    <BrowserRouter basename={basename}>
+                        <SnackbarProvider>
+                            <ConfigProvider>
+                                <ErrorProvider>
+                                    <ConfirmContextProvider>
+                                        <ReactFlowContext>
+                                            <App />
+                                        </ReactFlowContext>
+                                    </ConfirmContextProvider>
+                                </ErrorProvider>
+                            </ConfigProvider>
+                        </SnackbarProvider>
+                    </BrowserRouter>
+                </Provider>
+            </React.StrictMode>
+        )
+
+        // Signal to parent that initialization is complete
+        sendFinishedInitialization()
+    })
+    .catch((error) => {
+        console.error('[IframeBridge] Initialization failed:', error)
+    })

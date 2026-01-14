@@ -1,5 +1,6 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { parseJsonBody } from '../../../src/utils'
+import { getStateFromInput } from '../utils'
 
 class Iteration_Agentflow implements INode {
     label: string
@@ -36,7 +37,14 @@ class Iteration_Agentflow implements INode {
         ]
     }
 
-    async run(nodeData: INodeData, _: string, options: ICommonObject): Promise<any> {
+    /**
+     * LangGraph-compatible execution
+     *
+     * Returns a state update with:
+     * - state: Current state with iteration array
+     * - output: Iteration input array for processing
+     */
+    async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
         const iterationInput = nodeData.inputs?.iterationInput
 
         // Helper function to clean JSON strings with redundant backslashes
@@ -56,19 +64,20 @@ class Iteration_Agentflow implements INode {
             throw new Error('Invalid input array')
         }
 
-        const state = options.agentflowRuntime?.state as ICommonObject
+        // Get state from LangGraph input
+        const state = getStateFromInput(input)
 
-        const returnOutput = {
-            id: nodeData.id,
-            name: this.name,
-            input: {
+        // Return LangGraph-compatible state update with additional fields for UI display
+        return {
+            state,
+            output: {
                 iterationInput: iterationInputArray
             },
-            output: {},
-            state
+            // Additional fields for UI Execution display (backwards compatible)
+            input: {
+                iterationInput: iterationInputArray
+            }
         }
-
-        return returnOutput
     }
 }
 

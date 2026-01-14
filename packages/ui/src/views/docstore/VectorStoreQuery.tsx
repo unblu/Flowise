@@ -30,7 +30,7 @@ import nodesApi from '@/api/nodes'
 import useApi from '@/hooks/useApi'
 import { useAuth } from '@/hooks/useAuth'
 import useNotifier from '@/utils/useNotifier'
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { initNode, showHideInputParams } from '@/utils/genericHelper'
 import { closeSnackbar as closeSnackbarAction, enqueueSnackbar as enqueueSnackbarAction } from '@/store/actions'
 
@@ -350,7 +350,7 @@ const VectorStoreQuery = () => {
                                                                         objectFit: 'contain'
                                                                     }}
                                                                     alt={selectedVectorStoreProvider.label ?? 'embeddings'}
-                                                                    src={`${baseURL}/api/v1/node-icon/${selectedVectorStoreProvider?.name}`}
+                                                                    src={`${getBaseURL()}/api/v1/node-icon/${selectedVectorStoreProvider?.name}`}
                                                                 />
                                                             ) : (
                                                                 <Embeddings color='black' />
