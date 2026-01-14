@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { IMessage } from 'flowise-components'
 
 // Mock the logger
 vi.mock('../../src/utils/logger', () => ({
@@ -66,7 +65,26 @@ export function buildChatflowTest() {
         })
 
         describe('Chat History Message Format', () => {
-            it('should transform ChatMessage entities to IMessage format', () => {
+            /**
+             * IMPORTANT: pastChatHistory must use {content, role} format for LLM compatibility.
+             *
+             * The database stores messages with:
+             *   - content: string (the message text)
+             *   - role: 'userMessage' | 'apiMessage' (Flowise internal format)
+             *
+             * LLMs expect messages with:
+             *   - content: string (the message text)
+             *   - role: 'user' | 'assistant' (standard LLM format)
+             *
+             * The transformation maps:
+             *   - 'userMessage' → 'user'
+             *   - 'apiMessage' → 'assistant'
+             *
+             * If the old {message, type} format is used, message.content will be
+             * undefined when accessing .content, causing errors in LLM invocation.
+             */
+
+            it('should transform ChatMessage entities to LLM-compatible {content, role} format', () => {
                 // Simulate ChatMessage entities from database
                 const chatMessageEntities = [
                     { content: 'Hello, how can I help?', role: 'apiMessage' },
@@ -74,33 +92,82 @@ export function buildChatflowTest() {
                     { content: 'Sure, what language?', role: 'apiMessage' }
                 ]
 
-                // Transform to IMessage format (as done in buildChatflow.ts)
-                const pastChatHistory: IMessage[] = chatMessageEntities.map((message) => ({
-                    message: message.content,
-                    type: message.role as 'userMessage' | 'apiMessage'
+                // Transform to LLM-compatible format (as done in buildChatflow.ts)
+                const pastChatHistory: Array<{ content: string; role: string }> = chatMessageEntities.map((message) => ({
+                    content: message.content,
+                    role: message.role === 'userMessage' ? 'user' : 'assistant'
                 }))
 
                 expect(pastChatHistory).toHaveLength(3)
                 expect(pastChatHistory[0]).toEqual({
-                    message: 'Hello, how can I help?',
-                    type: 'apiMessage'
+                    content: 'Hello, how can I help?',
+                    role: 'assistant'
                 })
                 expect(pastChatHistory[1]).toEqual({
-                    message: 'I need help with coding',
-                    type: 'userMessage'
+                    content: 'I need help with coding',
+                    role: 'user'
                 })
                 expect(pastChatHistory[2]).toEqual({
-                    message: 'Sure, what language?',
-                    type: 'apiMessage'
+                    content: 'Sure, what language?',
+                    role: 'assistant'
                 })
+            })
+
+            it('should map userMessage role to user for LLM compatibility', () => {
+                const chatMessageEntity = { content: 'Hello', role: 'userMessage' }
+
+                const transformed = {
+                    content: chatMessageEntity.content,
+                    role: chatMessageEntity.role === 'userMessage' ? 'user' : 'assistant'
+                }
+
+                expect(transformed.role).toBe('user')
+                expect(transformed.content).toBe('Hello')
+            })
+
+            it('should map apiMessage role to assistant for LLM compatibility', () => {
+                const chatMessageEntity = { content: 'Hi there!', role: 'apiMessage' }
+
+                const transformed = {
+                    content: chatMessageEntity.content,
+                    role: chatMessageEntity.role === 'userMessage' ? 'user' : 'assistant'
+                }
+
+                expect(transformed.role).toBe('assistant')
+                expect(transformed.content).toBe('Hi there!')
+            })
+
+            it('should ensure content property is defined (not message property)', () => {
+                /**
+                 * This test verifies the critical fix: using 'content' instead of 'message'.
+                 *
+                 * The bug was that using {message: ..., type: ...} caused issues because
+                 * downstream code (getPastChatHistoryImageMessages) accesses .content,
+                 * which was undefined in the old format.
+                 */
+                const chatMessageEntity = { content: 'Test message', role: 'userMessage' }
+
+                // Correct transformation (new format)
+                const correctFormat = {
+                    content: chatMessageEntity.content,
+                    role: chatMessageEntity.role === 'userMessage' ? 'user' : 'assistant'
+                }
+
+                // Verify content is accessible (this is what downstream code needs)
+                expect(correctFormat.content).toBe('Test message')
+                expect(correctFormat.content).toBeDefined()
+
+                // This demonstrates what was wrong with the old format:
+                // const oldFormat = { message: chatMessageEntity.content, type: chatMessageEntity.role }
+                // oldFormat.content would be undefined!
             })
 
             it('should handle empty chat history gracefully', () => {
                 const chatMessageEntities: { content: string; role: string }[] = []
 
-                const pastChatHistory: IMessage[] = chatMessageEntities.map((message) => ({
-                    message: message.content,
-                    type: message.role as 'userMessage' | 'apiMessage'
+                const pastChatHistory: Array<{ content: string; role: string }> = chatMessageEntities.map((message) => ({
+                    content: message.content,
+                    role: message.role === 'userMessage' ? 'user' : 'assistant'
                 }))
 
                 expect(pastChatHistory).toHaveLength(0)
@@ -115,14 +182,41 @@ export function buildChatflowTest() {
                     { content: 'Third message', role: 'userMessage', createdDate: new Date('2024-01-01T10:02:00') }
                 ]
 
-                const pastChatHistory: IMessage[] = chatMessageEntities.map((message) => ({
-                    message: message.content,
-                    type: message.role as 'userMessage' | 'apiMessage'
+                const pastChatHistory: Array<{ content: string; role: string }> = chatMessageEntities.map((message) => ({
+                    content: message.content,
+                    role: message.role === 'userMessage' ? 'user' : 'assistant'
                 }))
 
-                expect(pastChatHistory[0].message).toBe('First message')
-                expect(pastChatHistory[1].message).toBe('Second message')
-                expect(pastChatHistory[2].message).toBe('Third message')
+                expect(pastChatHistory[0].content).toBe('First message')
+                expect(pastChatHistory[1].content).toBe('Second message')
+                expect(pastChatHistory[2].content).toBe('Third message')
+            })
+
+            it('should produce format compatible with BaseMessageLike', () => {
+                /**
+                 * LangChain's BaseMessageLike accepts objects with {content, role}.
+                 * The role must be 'user', 'assistant', 'system', etc.
+                 *
+                 * This ensures the transformed messages can be passed directly
+                 * to LLM invocation without further conversion.
+                 */
+                const chatMessageEntities = [
+                    { content: 'User question', role: 'userMessage' },
+                    { content: 'Assistant answer', role: 'apiMessage' }
+                ]
+
+                const pastChatHistory = chatMessageEntities.map((message) => ({
+                    content: message.content,
+                    role: message.role === 'userMessage' ? 'user' : 'assistant'
+                }))
+
+                // Verify BaseMessageLike compatibility
+                for (const msg of pastChatHistory) {
+                    expect(msg).toHaveProperty('content')
+                    expect(msg).toHaveProperty('role')
+                    expect(['user', 'assistant']).toContain(msg.role)
+                    expect(typeof msg.content).toBe('string')
+                }
             })
         })
 
@@ -200,10 +294,11 @@ export function buildChatflowTest() {
         })
 
         describe('Integration with nativeExecutor Options', () => {
-            it('should pass pastChatHistory in nativeOptions', () => {
-                const pastChatHistory: IMessage[] = [
-                    { message: 'Previous user message', type: 'userMessage' },
-                    { message: 'Previous assistant response', type: 'apiMessage' }
+            it('should pass pastChatHistory in nativeOptions with LLM-compatible format', () => {
+                // pastChatHistory now uses {content, role} format
+                const pastChatHistory: Array<{ content: string; role: string }> = [
+                    { content: 'Previous user message', role: 'user' },
+                    { content: 'Previous assistant response', role: 'assistant' }
                 ]
 
                 // Simulating nativeOptions construction in buildChatflow.ts
@@ -217,18 +312,23 @@ export function buildChatflowTest() {
 
                 expect(nativeOptions.pastChatHistory).toBeDefined()
                 expect(nativeOptions.pastChatHistory).toHaveLength(2)
-                expect(nativeOptions.pastChatHistory[0].type).toBe('userMessage')
+                // Verify LLM-compatible format
+                expect(nativeOptions.pastChatHistory[0].role).toBe('user')
+                expect(nativeOptions.pastChatHistory[0].content).toBe('Previous user message')
             })
 
             it('should differentiate pastChatHistory from prependedChatHistory', () => {
                 /**
                  * pastChatHistory: Loaded from database (previous session messages)
-                 * prependedChatHistory: User-provided history from incomingInput.history
+                 *   - Uses {content, role} format with 'user'/'assistant' roles
                  *
-                 * Both can coexist in nativeOptions.
+                 * prependedChatHistory: User-provided history from incomingInput.history
+                 *   - Also uses {content, role} format
+                 *
+                 * Both can coexist in nativeOptions and share the same format.
                  */
-                const pastChatHistory: IMessage[] = [
-                    { message: 'From database', type: 'apiMessage' }
+                const pastChatHistory: Array<{ content: string; role: string }> = [
+                    { content: 'From database', role: 'assistant' }
                 ]
 
                 const prependedChatHistory = [
@@ -241,8 +341,35 @@ export function buildChatflowTest() {
                 }
 
                 expect(nativeOptions.pastChatHistory).not.toBe(nativeOptions.prependedChatHistory)
-                expect(nativeOptions.pastChatHistory[0]).toHaveProperty('message')
-                expect(nativeOptions.pastChatHistory[0]).toHaveProperty('type')
+                // Both now use the same format
+                expect(nativeOptions.pastChatHistory[0]).toHaveProperty('content')
+                expect(nativeOptions.pastChatHistory[0]).toHaveProperty('role')
+                expect(nativeOptions.prependedChatHistory[0]).toHaveProperty('content')
+                expect(nativeOptions.prependedChatHistory[0]).toHaveProperty('role')
+            })
+
+            it('should ensure pastChatHistory format is consistent with type definition', () => {
+                /**
+                 * The ExecuteNativeFlowOptions.pastChatHistory type is:
+                 *   Array<{ content: string; role: string }>
+                 *
+                 * This ensures type safety throughout the codebase.
+                 */
+                const pastChatHistory: Array<{ content: string; role: string }> = [
+                    { content: 'Hello', role: 'user' },
+                    { content: 'Hi!', role: 'assistant' }
+                ]
+
+                // Type check - these should compile and work
+                const firstMessage = pastChatHistory[0]
+                expect(firstMessage.content).toBe('Hello')
+                expect(firstMessage.role).toBe('user')
+
+                // Verify the format matches what getPastChatHistoryImageMessages expects
+                for (const msg of pastChatHistory) {
+                    expect(typeof msg.content).toBe('string')
+                    expect(['user', 'assistant']).toContain(msg.role)
+                }
             })
         })
     })

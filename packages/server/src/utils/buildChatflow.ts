@@ -492,7 +492,8 @@ export const executeFlow = async ({
         const actualSessionId = incomingInput.sessionId || chatId
 
         // Load past chat history from database for this session
-        const pastChatHistory: IMessage[] = await appDataSource
+        // Note: Using {content, role} format that getPastChatHistoryImageMessages expects
+        const pastChatHistory: Array<{ content: string; role: string }> = await appDataSource
             .getRepository(ChatMessage)
             .find({
                 where: {
@@ -505,8 +506,8 @@ export const executeFlow = async ({
             })
             .then((messages) =>
                 messages.map((message) => ({
-                    message: message.content,
-                    type: message.role as 'userMessage' | 'apiMessage'
+                    content: message.content,
+                    role: message.role === 'userMessage' ? 'user' : 'assistant'
                 }))
             )
 
