@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function chatMessagesRouteTest() {
     describe('Chat Messages Route', () => {
@@ -53,7 +54,7 @@ export function chatMessagesRouteTest() {
         describe(`POST ${route} - Create Chat Message`, () => {
             it('should create a new chat message', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -77,7 +78,7 @@ export function chatMessagesRouteTest() {
                         expect(response.body.role).toBe('userMessage')
                     }
                 } else {
-                    console.log('Message creation returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Message creation returned status')
                 }
             })
 
@@ -102,7 +103,7 @@ export function chatMessagesRouteTest() {
 
             it('should create assistant message', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -130,7 +131,7 @@ export function chatMessagesRouteTest() {
         describe(`GET ${route}/:id - Get All Chat Messages`, () => {
             it('should get all chat messages for chatflow', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -147,7 +148,7 @@ export function chatMessagesRouteTest() {
 
             it('should filter by chatId', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -169,7 +170,7 @@ export function chatMessagesRouteTest() {
 
             it('should filter by sessionId', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -185,7 +186,7 @@ export function chatMessagesRouteTest() {
 
             it('should support date range filtering', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -205,7 +206,7 @@ export function chatMessagesRouteTest() {
 
             it('should support pagination', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -222,7 +223,7 @@ export function chatMessagesRouteTest() {
 
             it('should support sorting', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -240,7 +241,7 @@ export function chatMessagesRouteTest() {
         describe(`PUT ${route}/abort - Abort Chat Message`, () => {
             it('should abort chat message by chatflowid and chatId', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -253,7 +254,7 @@ export function chatMessagesRouteTest() {
 
             it('should handle abort with no active messages', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -270,7 +271,7 @@ export function chatMessagesRouteTest() {
         describe(`DELETE ${route} - Remove Chat Messages`, () => {
             it('should delete chat messages by chatflow and chatId', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -287,7 +288,7 @@ export function chatMessagesRouteTest() {
 
             it('should handle deleting non-existent chat messages', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -304,7 +305,7 @@ export function chatMessagesRouteTest() {
 
             it('should delete all messages for chatflow', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 

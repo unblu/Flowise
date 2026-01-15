@@ -147,7 +147,8 @@ const ExpandRichInputDialog = ({ show, dialogProps, onCancel, onInputHintDialogC
                 : []
             setAvailableNodesForVariable(nodesForVariable)
 
-            const startAgentflowNode = dialogProps.nodes.find((node) => node.data.name === 'startAgentflow')
+            const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+            const startAgentflowNode = dialogProps.nodes.find((node) => startNodeNames.includes(node.data.name))
             const state = startAgentflowNode?.data?.inputs?.startState
             setAvailableState(state)
 

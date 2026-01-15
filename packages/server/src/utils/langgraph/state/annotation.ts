@@ -53,6 +53,22 @@ export const AgentState = Annotation.Root({
         default: () => ({})
     }),
     /**
+     * Form data from form input nodes
+     * This enables variable resolution like {{ $form.fieldName }}
+     */
+    __formData: Annotation<Record<string, any>>({
+        reducer: (current, update) => ({ ...current, ...update }), // Merge form data
+        default: () => ({})
+    }),
+    /**
+     * Iteration context for loop nodes
+     * This enables variable resolution like {{ $iteration }} and {{ $iteration.fieldName }}
+     */
+    __iterationContext: Annotation<{ value: any; index: number } | null>({
+        reducer: (_, update) => update, // Replace with latest iteration context
+        default: () => null
+    }),
+    /**
      * Stores outputs from all executed nodes, keyed by nodeId
      * This enables variable resolution like {{ nodeId }} or {{ nodeId.output.path }}
      */

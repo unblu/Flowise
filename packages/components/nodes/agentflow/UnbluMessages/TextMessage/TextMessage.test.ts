@@ -52,14 +52,17 @@ describe('UnbluTextMessage_Agentflow', () => {
             const inputNames = nodeClass.inputs.map((input: { name: string }) => input.name)
             expect(inputNames).toContain('text')
             expect(inputNames).toContain('textType')
+            expect(inputNames).toContain('waitForResponse')
+            expect(inputNames).toContain('quickReplies')
             expect(inputNames).toContain('fallbackText')
             expect(inputNames).toContain('locale')
-            expect(inputNames).toContain('quickReplies')
         })
 
-        it('should NOT have waitForResponse input (removed - quickReplies auto-triggers)', () => {
-            const inputNames = nodeClass.inputs.map((input: { name: string }) => input.name)
-            expect(inputNames).not.toContain('waitForResponse')
+        it('should have waitForResponse input with default false', () => {
+            const waitForResponseInput = nodeClass.inputs.find((input: { name: string }) => input.name === 'waitForResponse')
+            expect(waitForResponseInput).toBeDefined()
+            expect(waitForResponseInput.type).toBe('boolean')
+            expect(waitForResponseInput.default).toBe(false)
         })
 
         it('should have outputs defined', () => {
@@ -69,7 +72,7 @@ describe('UnbluTextMessage_Agentflow', () => {
         })
     })
 
-    describe('run() - No Quick Replies (Immediate Return)', () => {
+    describe('run() - waitForResponse disabled (Immediate Return)', () => {
         it('should return LangGraph-compatible state update with simple text', async () => {
             const nodeData: INodeData = {
                 id: 'test-node-1',
@@ -81,7 +84,8 @@ describe('UnbluTextMessage_Agentflow', () => {
                 version: 1.0,
                 inputs: {
                     text: 'Hello, how can I help you?',
-                    textType: 'SIMPLE_TEXT'
+                    textType: 'SIMPLE_TEXT',
+                    waitForResponse: false
                 },
                 inputParams: []
             }
@@ -91,7 +95,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            // Should NOT call interrupt when no quickReplies
+            // Should NOT call interrupt when waitForResponse is false
             expect(interrupt).not.toHaveBeenCalled()
 
             // LangGraph state update format
@@ -104,6 +108,40 @@ describe('UnbluTextMessage_Agentflow', () => {
             expect(result.output.nodeResult.textType).toBe('SIMPLE_TEXT')
             expect(result.output.content).toBe('Hello, how can I help you?')
             expect(result.chatHistory).toEqual([{ role: 'assistant', content: 'Hello, how can I help you?' }])
+        })
+
+        it('should return immediately with quickReplies in messageData when waitForResponse is false', async () => {
+            const nodeData: INodeData = {
+                id: 'test-node-qr-no-wait',
+                label: 'Unblu Text Message',
+                name: 'unbluTextMessageAgentflow',
+                type: 'UnbluTextMessage',
+                baseClasses: ['UnbluTextMessage'],
+                category: 'Unblu Messages',
+                version: 1.0,
+                inputs: {
+                    text: 'Here are some options:',
+                    textType: 'SIMPLE_TEXT',
+                    waitForResponse: false,
+                    quickReplies: [{ text: 'Option A' }, { text: 'Option B' }]
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
+
+            const result = await nodeClass.run(nodeData, input, options)
+
+            // Should NOT call interrupt - workflow continues immediately
+            expect(interrupt).not.toHaveBeenCalled()
+
+            // QuickReplies should be included in messageData for display
+            expect(result.output.nodeResult.quickReplies).toHaveLength(2)
+            expect(result.output.nodeResult.quickReplies[0]).toEqual({ $_type: 'QuickReply', text: 'Option A' })
+
+            // Content should be the message text (no user response)
+            expect(result.output.content).toBe('Here are some options:')
         })
 
         it('should return TextPostMessageData with markdown text', async () => {
@@ -209,10 +247,10 @@ describe('UnbluTextMessage_Agentflow', () => {
         })
     })
 
-    describe('run() - With Quick Replies (Interrupt & Wait)', () => {
-        it('should call interrupt() when quickReplies are provided', async () => {
+    describe('run() - waitForResponse enabled (Interrupt & Wait)', () => {
+        it('should call interrupt() when waitForResponse is true (no quickReplies)', async () => {
             const nodeData: INodeData = {
-                id: 'test-node-qr-1',
+                id: 'test-node-wait-1',
                 label: 'Unblu Text Message',
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
@@ -222,6 +260,47 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'What would you like to do?',
                     textType: 'SIMPLE_TEXT',
+                    waitForResponse: true
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {}
+            const input = { state: { sessionId: 'test-session' }, messages: [] }
+
+            // Mock interrupt to return user's typed response
+            ;(interrupt as any).mockReturnValue({
+                type: 'proceed',
+                feedback: 'I need help with my account'
+            })
+
+            const result = await nodeClass.run(nodeData, input, options)
+
+            // Verify interrupt was called with enableFeedback: true for text input
+            expect(interrupt).toHaveBeenCalledWith({
+                description: 'What would you like to do?',
+                messageData: expect.objectContaining({
+                    $_type: 'TextPostMessageData'
+                }),
+                nodeId: 'test-node-wait-1',
+                quickReplies: undefined,
+                enableFeedback: true
+            })
+        })
+
+        it('should call interrupt() with quickReplies AND enableFeedback when both are set', async () => {
+            const nodeData: INodeData = {
+                id: 'test-node-wait-qr-1',
+                label: 'Unblu Text Message',
+                name: 'unbluTextMessageAgentflow',
+                type: 'UnbluTextMessage',
+                baseClasses: ['UnbluTextMessage'],
+                category: 'Unblu Messages',
+                version: 1.0,
+                inputs: {
+                    text: 'What would you like to do?',
+                    textType: 'SIMPLE_TEXT',
+                    waitForResponse: true,
                     quickReplies: [{ text: 'Option A' }, { text: 'Option B' }]
                 },
                 inputParams: []
@@ -238,7 +317,8 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            // Verify interrupt was called with quickReplies in payload
+            // Verify interrupt was called with quickReplies AND enableFeedback: true
+            // User can click button OR type their own message
             expect(interrupt).toHaveBeenCalledWith({
                 description: 'What would you like to do?',
                 messageData: expect.objectContaining({
@@ -248,13 +328,52 @@ describe('UnbluTextMessage_Agentflow', () => {
                         { $_type: 'QuickReply', text: 'Option B' }
                     ]
                 }),
-                nodeId: 'test-node-qr-1',
+                nodeId: 'test-node-wait-qr-1',
                 quickReplies: [
                     { $_type: 'QuickReply', text: 'Option A' },
                     { $_type: 'QuickReply', text: 'Option B' }
                 ],
-                enableFeedback: false
+                enableFeedback: true
             })
+        })
+
+        it('should return user response as output.content after resume', async () => {
+            const nodeData: INodeData = {
+                id: 'test-node-wait-2',
+                label: 'Unblu Text Message',
+                name: 'unbluTextMessageAgentflow',
+                type: 'UnbluTextMessage',
+                baseClasses: ['UnbluTextMessage'],
+                category: 'Unblu Messages',
+                version: 1.0,
+                inputs: {
+                    text: 'How can I help you?',
+                    textType: 'SIMPLE_TEXT',
+                    waitForResponse: true
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
+
+            // User typed a custom message
+            ;(interrupt as any).mockReturnValue({
+                type: 'proceed',
+                feedback: 'I want to reset my password'
+            })
+
+            const result = await nodeClass.run(nodeData, input, options)
+
+            // The user's response should be the content (passed to next node)
+            expect(result.output.content).toBe('I want to reset my password')
+            expect(result.output.nodeResult.userResponse).toBe('I want to reset my password')
+
+            // Chat history should show bot message and user response
+            expect(result.chatHistory).toEqual([
+                { role: 'assistant', content: 'How can I help you?' },
+                { role: 'user', content: 'I want to reset my password' }
+            ])
         })
 
         it('should return selected quickReply value as output.content after resume', async () => {
@@ -269,6 +388,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Choose your preference:',
                     textType: 'SIMPLE_TEXT',
+                    waitForResponse: true,
                     quickReplies: [{ text: 'Yes' }, { text: 'No' }, { text: 'Maybe' }]
                 },
                 inputParams: []
@@ -287,7 +407,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             // The selected quick reply should be the content (passed to next node)
             expect(result.output.content).toBe('No')
-            expect(result.output.nodeResult.selectedQuickReply).toBe('No')
+            expect(result.output.nodeResult.userResponse).toBe('No')
 
             // Chat history should show bot message and user selection
             expect(result.chatHistory).toEqual([
@@ -296,7 +416,7 @@ describe('UnbluTextMessage_Agentflow', () => {
             ])
         })
 
-        it('should include quickReplies in messageData', async () => {
+        it('should include quickReplies in messageData when waitForResponse is true', async () => {
             const nodeData: INodeData = {
                 id: 'test-node-qr-3',
                 label: 'Unblu Text Message',
@@ -308,6 +428,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Select:',
                     textType: 'SIMPLE_TEXT',
+                    waitForResponse: true,
                     quickReplies: [{ text: 'A' }, { text: 'B' }]
                 },
                 inputParams: []
@@ -338,6 +459,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Choose:',
                     textType: 'SIMPLE_TEXT',
+                    waitForResponse: true,
                     quickReplies: [{ text: longText }]
                 },
                 inputParams: []
@@ -367,6 +489,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Choose:',
                     textType: 'SIMPLE_TEXT',
+                    waitForResponse: true,
                     quickReplies: quickReplies
                 },
                 inputParams: []
@@ -394,6 +517,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Select:',
                     textType: 'SIMPLE_TEXT',
+                    waitForResponse: true,
                     quickReplies: [{ text: 'OK' }]
                 },
                 inputParams: []
@@ -515,7 +639,7 @@ describe('UnbluTextMessage_Agentflow', () => {
             expect(result.state.counter).toBe(42)
         })
 
-        it('should handle empty quickReplies array (no interrupt)', async () => {
+        it('should handle empty quickReplies array (no interrupt when waitForResponse is false)', async () => {
             const nodeData: INodeData = {
                 id: 'test-node-empty-qr',
                 label: 'Unblu Text Message',
@@ -527,6 +651,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 inputs: {
                     text: 'Test',
                     textType: 'SIMPLE_TEXT',
+                    waitForResponse: false,
                     quickReplies: []
                 },
                 inputParams: []
@@ -537,10 +662,64 @@ describe('UnbluTextMessage_Agentflow', () => {
 
             const result = await nodeClass.run(nodeData, input, options)
 
-            // Empty quickReplies should NOT trigger interrupt
+            // waitForResponse=false should NOT trigger interrupt regardless of quickReplies
             expect(interrupt).not.toHaveBeenCalled()
             expect(result.output.nodeResult.quickReplies).toBeUndefined()
             expect(result.output.content).toBe('Test')
+        })
+
+        it('should default waitForResponse to false when not provided', async () => {
+            const nodeData: INodeData = {
+                id: 'test-node-default',
+                label: 'Unblu Text Message',
+                name: 'unbluTextMessageAgentflow',
+                type: 'UnbluTextMessage',
+                baseClasses: ['UnbluTextMessage'],
+                category: 'Unblu Messages',
+                version: 1.0,
+                inputs: {
+                    text: 'Test message',
+                    textType: 'SIMPLE_TEXT'
+                    // waitForResponse not provided - should default to false
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
+
+            const result = await nodeClass.run(nodeData, input, options)
+
+            // Should NOT call interrupt when waitForResponse defaults to false
+            expect(interrupt).not.toHaveBeenCalled()
+            expect(result.output.content).toBe('Test message')
+        })
+
+        it('should include waitForResponse in input data', async () => {
+            const nodeData: INodeData = {
+                id: 'test-node-input-data',
+                label: 'Unblu Text Message',
+                name: 'unbluTextMessageAgentflow',
+                type: 'UnbluTextMessage',
+                baseClasses: ['UnbluTextMessage'],
+                category: 'Unblu Messages',
+                version: 1.0,
+                inputs: {
+                    text: 'Test',
+                    textType: 'SIMPLE_TEXT',
+                    waitForResponse: true
+                },
+                inputParams: []
+            }
+
+            const options: ICommonObject = {}
+            const input = { state: {}, messages: [] }
+
+            ;(interrupt as any).mockReturnValue({ feedback: 'response' })
+
+            const result = await nodeClass.run(nodeData, input, options)
+
+            expect(result.input.waitForResponse).toBe(true)
         })
     })
 })

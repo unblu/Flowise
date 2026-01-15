@@ -1,0 +1,22 @@
+{
+  "name": "e2e-api",
+  "version": "1.0.0",
+  "description": "E2E API tests for Flowise application",
+  "license": "ISC",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "E2E_TEST_SUITE=api jest"
+  },
+  "dependencies": {
+    "e2e-infrastructure": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.0",
+    "@types/supertest": "^6.0.3",
+    "jest": "^29.7.0",
+    "supertest": "^7.1.0",
+    "ts-jest": "^29.2.0",
+    "typescript": "^5.9.3"
+  }
+}

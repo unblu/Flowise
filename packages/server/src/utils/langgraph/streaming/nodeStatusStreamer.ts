@@ -60,7 +60,7 @@ export function extractNodeTypeFromId(nodeId: string): string {
  * state persistence via its checkpointer - this class just informs the UI.
  */
 export class NodeStatusStreamer {
-    private sseStreamer: IServerSideEventStreamer
+    private sseStreamer: IServerSideEventStreamer | undefined
     private chatId: string
     private nodeMetadataMap: NodeMetadataMap
     private executedData: IAgentflowExecutedData[] = []
@@ -73,8 +73,17 @@ export class NodeStatusStreamer {
     // Track nodeIds that have been streamed from parent (to detect re-entry with same ID from subgraph)
     private streamedParentNodeIds: Set<string> = new Set()
 
+    /**
+     * Create a NodeStatusStreamer
+     *
+     * @param sseStreamer - Optional SSE streamer for real-time UI updates. If undefined,
+     *                      executedData is still collected but not streamed.
+     * @param chatId - The chat ID for this execution
+     * @param nodeMetadataMap - Metadata map for all nodes in the flow
+     * @param subgraphMetadata - Optional metadata for subgraphs (ExecuteFlow nodes)
+     */
     constructor(
-        sseStreamer: IServerSideEventStreamer,
+        sseStreamer: IServerSideEventStreamer | undefined,
         chatId: string,
         nodeMetadataMap: NodeMetadataMap,
         subgraphMetadata?: SubgraphMetadata[]
@@ -119,21 +128,30 @@ export class NodeStatusStreamer {
      * - Filters out ExecuteFlow nodes (their subgraph nodes are streamed directly)
      * - Marks subgraph nodes with isSubgraphNode, parentExecuteFlowNodeId, subgraphFlowId
      * - Corrects previousNodeIds for subgraph boundary nodes
+     *
+     * @param nodeId - The node ID
+     * @param status - The execution status
+     * @param nodeResult - Optional result data from the node
+     * @param error - Optional error message
+     * @param namespace - Optional namespace array from LangGraph subgraph streaming
+     *                    (e.g., ['executeFlow_0'] for nodes in that subgraph)
      */
-    streamNodeStatus(nodeId: string, status: ExecutionState, nodeResult?: any, error?: string): void {
+    streamNodeStatus(nodeId: string, status: ExecutionState, nodeResult?: any, error?: string, namespace?: string[]): void {
         // Skip internal LangGraph nodes (like __interrupt__)
         if (nodeId.startsWith('__')) {
             return
         }
 
         // Check if this is an ExecuteFlow node - filter it out but track context
-        if (this.isExecuteFlowNode(nodeId)) {
+        // Only check for parent graph nodes (no namespace)
+        if (!namespace && this.isExecuteFlowNode(nodeId)) {
             this.handleExecuteFlowNode(nodeId)
             return
         }
 
         // Determine if this is a subgraph node and get its context
-        const subgraphInfo = this.getSubgraphInfo(nodeId)
+        // If namespace is provided, use it directly to identify the subgraph
+        const subgraphInfo = this.getSubgraphInfo(nodeId, namespace)
 
         // Get metadata - either from parent map, subgraph map, or extract from ID
         const nodeMeta = this.getNodeMetadata(nodeId, subgraphInfo)
@@ -141,8 +159,8 @@ export class NodeStatusStreamer {
 
         logger.debug(`[NodeStreamer] Streaming ${status} for node: ${nodeId}${subgraphInfo ? ' (subgraph)' : ''}`)
 
-        // Stream nextAgentFlow event (node status change)
-        this.sseStreamer.streamNextAgentFlowEvent(this.chatId, {
+        // Stream nextAgentFlow event (node status change) - only if SSE available
+        this.sseStreamer?.streamNextAgentFlowEvent(this.chatId, {
             nodeId,
             nodeLabel,
             status,
@@ -194,8 +212,8 @@ export class NodeStatusStreamer {
                 this.streamedParentNodeIds.add(nodeId)
             }
 
-            // Stream agentFlowExecutedData event
-            this.sseStreamer.streamAgentFlowExecutedDataEvent(this.chatId, this.executedData)
+            // Stream agentFlowExecutedData event - only if SSE available
+            this.sseStreamer?.streamAgentFlowExecutedDataEvent(this.chatId, this.executedData)
         }
     }
 
@@ -236,11 +254,67 @@ export class NodeStatusStreamer {
      * Get subgraph info for a node
      * Returns the subgraph context if the node is part of a subgraph, undefined otherwise
      *
+     * @param nodeId - The node ID
+     * @param namespace - Optional namespace from LangGraph subgraph streaming.
+     *                    If provided, this directly identifies the subgraph hierarchy.
+     *                    e.g., ['executeFlow_0'] means node is in that subgraph
+     *
      * Handles the edge case where the same nodeId exists in both parent and subgraph:
      * - First occurrence: treated as parent node (if in parent metadata)
      * - Subsequent occurrences: treated as subgraph node (if in subgraph metadata)
      */
-    private getSubgraphInfo(nodeId: string): SubgraphContext | undefined {
+    private getSubgraphInfo(nodeId: string, namespace?: string[]): SubgraphContext | undefined {
+        // If namespace is provided and non-empty, use it to directly identify the subgraph
+        if (namespace && namespace.length > 0) {
+            // The namespace is an array of ExecuteFlow node IDs forming the path to this node
+            // e.g., ['executeFlow_0'] for direct subgraph, ['executeFlow_0', 'executeFlow_1'] for nested
+            const immediateParentId = namespace[namespace.length - 1]
+
+            // Find the subgraph metadata for this ExecuteFlow
+            const subgraphMeta = this.subgraphMetadata.find(
+                sg => sg.executeFlowNodeId === immediateParentId
+            )
+
+            if (subgraphMeta) {
+                // Check if we already have context for this subgraph
+                const existingContext = this.subgraphContextStack.find(
+                    ctx => ctx.executeFlowNodeId === immediateParentId
+                )
+
+                if (existingContext) {
+                    return existingContext
+                }
+
+                // Create new context for this subgraph
+                const parentMeta = this.nodeMetadataMap[immediateParentId]
+                const depth = namespace.length
+
+                const context: SubgraphContext = {
+                    executeFlowNodeId: immediateParentId,
+                    subgraphFlowId: subgraphMeta.subgraphFlowId,
+                    subgraphFlowName: subgraphMeta.subgraphFlowName,
+                    previousNodeIds: parentMeta?.previousNodeIds || [],
+                    depth
+                }
+
+                this.subgraphContextStack.push(context)
+                logger.debug(`[NodeStreamer] Created subgraph context from namespace: ${immediateParentId}, depth=${depth}`)
+                return context
+            }
+
+            // Namespace provided but no metadata found - this shouldn't happen
+            // but we can still create a basic context
+            logger.warn(`[NodeStreamer] Namespace provided but no subgraph metadata found for ${immediateParentId}`)
+            return {
+                executeFlowNodeId: immediateParentId,
+                subgraphFlowId: 'unknown',
+                subgraphFlowName: 'Unknown Subgraph',
+                previousNodeIds: [],
+                depth: namespace.length
+            }
+        }
+
+        // Fallback: No namespace provided, use legacy metadata-based detection
         const isInParentMetadata = !!this.nodeMetadataMap[nodeId]
         const wasAlreadyStreamedAsParent = this.streamedParentNodeIds.has(nodeId)
 
@@ -435,7 +509,7 @@ export class NodeStatusStreamer {
             // Stream the restored state to the UI
             this.streamAllExecutedData()
 
-            logger.debug(`[NodeStreamer] UI state restored for ${executedNodeIds.size} nodes`)
+            logger.debug(`[NodeStreamer] UI state restored for ${executedNodeIds.size} nodes, executedData.length=${this.executedData.length}`)
         } catch (error) {
             // Don't fail the execution if UI restore fails - just log a warning
             logger.warn(`[NodeStreamer] Could not restore UI state from checkpoint: ${error}`)
@@ -536,17 +610,17 @@ export class NodeStatusStreamer {
     private streamAllExecutedData(): void {
         if (this.executedData.length === 0) return
 
-        // Stream each node as FINISHED
+        // Stream each node as FINISHED - only if SSE available
         for (const data of this.executedData) {
-            this.sseStreamer.streamNextAgentFlowEvent(this.chatId, {
+            this.sseStreamer?.streamNextAgentFlowEvent(this.chatId, {
                 nodeId: data.nodeId,
                 nodeLabel: data.nodeLabel,
                 status: 'FINISHED'
             })
         }
 
-        // Stream the complete executed data array
-        this.sseStreamer.streamAgentFlowExecutedDataEvent(this.chatId, this.executedData)
+        // Stream the complete executed data array - only if SSE available
+        this.sseStreamer?.streamAgentFlowExecutedDataEvent(this.chatId, this.executedData)
     }
 
     // =========================================================================
@@ -557,21 +631,21 @@ export class NodeStatusStreamer {
      * Stream start event - signals beginning of a new message
      */
     streamStart(): void {
-        this.sseStreamer.streamStartEvent(this.chatId, '')
+        this.sseStreamer?.streamStartEvent(this.chatId, '')
     }
 
     /**
      * Stream token event - for streaming text output
      */
     streamToken(token: string): void {
-        this.sseStreamer.streamTokenEvent(this.chatId, token)
+        this.sseStreamer?.streamTokenEvent(this.chatId, token)
     }
 
     /**
      * Stream custom event
      */
     streamCustomEvent(eventType: string, data: any): void {
-        this.sseStreamer.streamCustomEvent(this.chatId, eventType, data)
+        this.sseStreamer?.streamCustomEvent(this.chatId, eventType, data)
     }
 
     /**
@@ -579,21 +653,21 @@ export class NodeStatusStreamer {
      * Signals the overall flow status
      */
     streamFlowEvent(status: 'FINISHED' | 'STOPPED' | 'ERROR'): void {
-        this.sseStreamer.streamAgentFlowEvent(this.chatId, status)
+        this.sseStreamer?.streamAgentFlowEvent(this.chatId, status)
     }
 
     /**
      * Stream action event (for HumanInput buttons/forms)
      */
     streamAction(action: any): void {
-        this.sseStreamer.streamActionEvent(this.chatId, action)
+        this.sseStreamer?.streamActionEvent(this.chatId, action)
     }
 
     /**
      * Stream end event - signals end of current message
      */
     streamEnd(): void {
-        this.sseStreamer.streamEndEvent(this.chatId)
+        this.sseStreamer?.streamEndEvent(this.chatId)
     }
 }
 

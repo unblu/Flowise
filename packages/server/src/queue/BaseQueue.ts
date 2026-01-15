@@ -73,8 +73,8 @@ export abstract class BaseQueue {
                     } catch (error) {
                         const end = new Date().getTime()
                         logger.error(
-                            `[BaseQueue] Job ${job.id} failed in ${this.queue.name} at ${new Date().toISOString()} (${end - start}ms):`,
-                            { error }
+                            { err: error, jobId: job.id, queue: this.queue.name, durationMs: end - start },
+                            '[BaseQueue] Job failed'
                         )
                         throw error
                     }
@@ -87,7 +87,7 @@ export abstract class BaseQueue {
 
             // Add error listeners to the worker
             this.worker.on('error', (err) => {
-                logger.error(`[BaseQueue] Worker error for queue "${this.queue.name}":`, { error: err })
+                logger.error({ err, queue: this.queue.name }, '[BaseQueue] Worker error')
             })
 
             this.worker.on('closed', () => {
@@ -95,13 +95,13 @@ export abstract class BaseQueue {
             })
 
             this.worker.on('failed', (job, err) => {
-                logger.error(`[BaseQueue] Worker job ${job?.id} failed in queue "${this.queue.name}":`, { error: err })
+                logger.error({ err, jobId: job?.id, queue: this.queue.name }, '[BaseQueue] Worker job failed')
             })
 
             logger.info(`[BaseQueue] Worker created successfully for queue "${this.queue.name}"`)
             return this.worker
         } catch (error) {
-            logger.error(`[BaseQueue] Failed to create worker for queue "${this.queue.name}":`, { error })
+            logger.error({ err: error, queue: this.queue.name }, '[BaseQueue] Failed to create worker')
             throw error
         }
     }

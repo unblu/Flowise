@@ -614,7 +614,12 @@ class LLM_Agentflow implements INode {
             if (error instanceof Error && error.message === 'Aborted') {
                 throw error
             }
-            throw new Error(`Error in LLM node: ${error instanceof Error ? error.message : String(error)}`)
+            // Preserve original stack trace for debugging
+            if (error instanceof Error) {
+                error.message = `Error in LLM node: ${error.message}`
+                throw error
+            }
+            throw new Error(`Error in LLM node: ${String(error)}`)
         }
     }
 

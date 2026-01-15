@@ -49,7 +49,9 @@ const extensions = (availableNodesForVariable, availableState, acceptNodeOutputA
 ]
 
 // Add styled component for editor wrapper
-const StyledEditorContent = styled(EditorContent)(({ theme, rows, disabled, isDarkMode }) => ({
+const StyledEditorContent = styled(EditorContent, {
+    shouldForwardProp: (prop) => prop !== 'isDarkMode' && prop !== 'rows'
+})(({ theme, rows, disabled, isDarkMode }) => ({
     '& .ProseMirror': {
         padding: '0px 14px',
         height: rows ? `${rows * 1.4375}rem` : '2.4rem',
@@ -107,7 +109,8 @@ export const RichInput = ({ inputParam, value, nodes, edges, nodeId, onChange, d
             const nodesForVariable = inputParam?.acceptVariable ? getAvailableNodesForVariable(nodes, edges, nodeId, inputParam.id) : []
             setAvailableNodesForVariable(nodesForVariable)
 
-            const startAgentflowNode = nodes.find((node) => node.data.name === 'startAgentflow')
+            const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+            const startAgentflowNode = nodes.find((node) => startNodeNames.includes(node.data.name))
             const state = startAgentflowNode?.data?.inputs?.startState
             setAvailableState(state)
 

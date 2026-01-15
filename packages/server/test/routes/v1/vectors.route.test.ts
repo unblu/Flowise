@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function vectorsRouteTest() {
     describe('Vectors Route', () => {
@@ -70,7 +71,7 @@ export function vectorsRouteTest() {
         describe(`POST ${route}/upsert/:id - Upsert Vectors`, () => {
             it('should accept upsert request for chatflow', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -91,7 +92,7 @@ export function vectorsRouteTest() {
                         StatusCodes.PRECONDITION_FAILED,
                         StatusCodes.TOO_MANY_REQUESTS // Rate limiter
                     ]).toContain(response.status)
-                    console.log('Vector upsert returned status:', response.status, '(expected due to incomplete setup)')
+                    logger.debug({ status: response.status }, 'Vector upsert returned status (expected due to incomplete setup)')
                 }
             })
 
@@ -110,7 +111,7 @@ export function vectorsRouteTest() {
 
             it('should accept file uploads', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -135,7 +136,7 @@ export function vectorsRouteTest() {
 
             it('should handle upsert with document loader config', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -165,7 +166,7 @@ export function vectorsRouteTest() {
 
             it('should respect rate limiting', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -189,7 +190,7 @@ export function vectorsRouteTest() {
         describe(`POST ${route}/internal-upsert/:id - Internal Upsert Vectors`, () => {
             it('should accept internal upsert request', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -212,7 +213,7 @@ export function vectorsRouteTest() {
                     expect(response.body).toBeDefined()
                 } else {
                     expect([StatusCodes.NOT_FOUND, StatusCodes.BAD_REQUEST, StatusCodes.INTERNAL_SERVER_ERROR]).toContain(response.status)
-                    console.log('Internal upsert returned status:', response.status, '(expected due to incomplete setup)')
+                    logger.debug({ status: response.status }, 'Internal upsert returned status (expected due to incomplete setup)')
                 }
             })
 
@@ -228,7 +229,7 @@ export function vectorsRouteTest() {
 
             it('should validate document format', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -251,7 +252,7 @@ export function vectorsRouteTest() {
 
             it('should accept empty documents array', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -270,7 +271,7 @@ export function vectorsRouteTest() {
 
             it('should accept file uploads for internal upsert', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 

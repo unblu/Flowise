@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm'
 import { entities } from '../../src/database/entities'
 import path from 'path'
+import logger from '../../src/utils/logger'
 
 let testDataSource: DataSource | null = null
 
@@ -22,7 +23,7 @@ export async function setupTestDatabase(): Promise<DataSource> {
     })
 
     await testDataSource.initialize()
-    console.log('✅ Test database initialized (SQLite in-memory)')
+    logger.debug('✅ Test database initialized (SQLite in-memory)')
 
     return testDataSource
 }
@@ -31,7 +32,7 @@ export async function teardownTestDatabase(): Promise<void> {
     if (testDataSource && testDataSource.isInitialized) {
         await testDataSource.destroy()
         testDataSource = null
-        console.log('✅ Test database destroyed')
+        logger.debug('✅ Test database destroyed')
     }
 }
 

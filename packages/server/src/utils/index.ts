@@ -1273,7 +1273,7 @@ export const isStartNodeDependOnInput = (startingNodes: IReactFlowNode[], nodes:
                 try {
                     promptValues = typeof promptValuesRaw === 'object' ? promptValuesRaw : JSON.parse(promptValuesRaw)
                 } catch (exception) {
-                    console.error(exception)
+                    logger.error({ err: exception }, 'Error parsing promptValues')
                 }
             }
             if (getAllValuesFromJson(promptValues).includes(`{{${QUESTION_VAR_PREFIX}}}`)) return true
@@ -1632,7 +1632,7 @@ export const decryptCredentialData = async (
                 decryptedDataStr = decryptedData.toString(enc.Utf8)
             }
         } catch (error) {
-            console.error(error)
+            logger.error({ err: error }, 'Failed to decrypt credential data')
             throw new Error('Failed to decrypt credential data.')
         }
     } else {
@@ -1650,7 +1650,7 @@ export const decryptCredentialData = async (
         }
         return JSON.parse(decryptedDataStr)
     } catch (e) {
-        console.error(e)
+        logger.error({ err: e }, 'Error parsing decrypted credential data')
         return {}
     }
 }

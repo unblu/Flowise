@@ -50,7 +50,7 @@ import nodesApi from '@/api/nodes'
 import documentstoreApi from '@/api/documentstore'
 
 // Const
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { SET_CHATFLOW, closeSnackbar as closeSnackbarAction, enqueueSnackbar as enqueueSnackbarAction } from '@/store/actions'
 
 // Utils
@@ -737,7 +737,7 @@ const CustomAssistantConfigurePreview = () => {
             const options = getChatModelsApi.data.map((chatModel) => ({
                 label: chatModel.label,
                 name: chatModel.name,
-                imageSrc: `${baseURL}/api/v1/node-icon/${chatModel.name}`
+                imageSrc: `${getBaseURL()}/api/v1/node-icon/${chatModel.name}`
             }))
             setChatModelsOptions(options)
 
@@ -1313,7 +1313,7 @@ const CustomAssistantConfigurePreview = () => {
                                                 <MemoizedFullPageChat
                                                     chatflowid={customAssistantFlowId}
                                                     chatflow={canvas.chatflow}
-                                                    apiHost={baseURL}
+                                                    apiHost={getBaseURL()}
                                                     chatflowConfig={{}}
                                                     theme={{
                                                         button: {
@@ -1348,7 +1348,7 @@ const CustomAssistantConfigurePreview = () => {
                                                 <MemoizedFullPageChat
                                                     chatflowid={customAssistantFlowId}
                                                     chatflow={canvas.chatflow}
-                                                    apiHost={baseURL}
+                                                    apiHost={getBaseURL()}
                                                     chatflowConfig={{}}
                                                     theme={{
                                                         button: {

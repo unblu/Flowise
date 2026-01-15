@@ -939,7 +939,7 @@ function combineNodeInputs(receivedInputs: Map<string, any>): any {
             }
         } catch (error) {
             // Log error but continue processing other inputs
-            console.error(`Error combining input from node ${sourceNodeId}:`, error)
+            logger.error({ err: error, sourceNodeId }, 'Error combining input from node')
             result.error = error as Error
         }
     }
@@ -1260,7 +1260,7 @@ const executeNode = async ({
                                         executionData: JSON.stringify(agentFlowExecutedData)
                                     })
                                 } catch (error) {
-                                    console.error(`  ❌ Error updating parent execution: ${getErrorMessage(error)}`)
+                                    logger.error({ err: error, parentExecutionId }, 'Error updating parent execution')
                                 }
                             }
                         }
@@ -1285,7 +1285,7 @@ const executeNode = async ({
                             results.state = updatedState
                         }
                     } catch (error) {
-                        console.error(`  ❌ Error in iteration ${i + 1}: ${getErrorMessage(error)}`)
+                        logger.error({ err: error, iteration: i + 1 }, 'Error in iteration')
                         iterationResults.push(`Error in iteration ${i + 1}: ${getErrorMessage(error)}`)
                     }
                 }
@@ -1554,7 +1554,8 @@ export const executeAgentFlow = async ({
     const edges = parsedFlowData.edges
     const { graph, nodeDependencies } = constructGraphs(nodes, edges)
     const { graph: reversedGraph } = constructGraphs(nodes, edges, { isReversed: true })
-    const startInputType = nodes.find((node) => node.data.name === 'startAgentflow')?.data.inputs?.startInputType as
+    const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+    const startInputType = nodes.find((node) => startNodeNames.includes(node.data.name))?.data.inputs?.startInputType as
         | 'chatInput'
         | 'formInput'
     if (!startInputType && !isRecursive) {
@@ -1627,7 +1628,8 @@ export const executeAgentFlow = async ({
     }
 
     // If the state is persistent, get the state from the previous execution
-    const startPersistState = nodes.find((node) => node.data.name === 'startAgentflow')?.data.inputs?.startPersistState
+    const startNode = nodes.find((node) => startNodeNames.includes(node.data.name))
+    const startPersistState = startNode?.data.inputs?.startPersistState
     if (startPersistState === true && previousExecution) {
         const previousExecutionData = (JSON.parse(previousExecution.executionData) as IAgentflowExecutedData[]) ?? []
 
@@ -1642,10 +1644,9 @@ export const executeAgentFlow = async ({
         }
 
         // Check if startState has been overridden from overrideConfig.startState and is enabled
-        const startAgentflowNode = nodes.find((node) => node.data.name === 'startAgentflow')
         const isStartStateEnabled =
-            nodeOverrides && startAgentflowNode
-                ? nodeOverrides[startAgentflowNode.data.label]?.find((param: any) => param.name === 'startState')?.enabled ?? false
+            nodeOverrides && startNode
+                ? nodeOverrides[startNode.data.label]?.find((param: any) => param.name === 'startState')?.enabled ?? false
                 : false
 
         if (isStartStateEnabled && overrideConfig?.startState) {
@@ -1671,7 +1672,7 @@ export const executeAgentFlow = async ({
     if (startInputType === 'formInput' && previousExecution) {
         const previousExecutionData = (JSON.parse(previousExecution.executionData) as IAgentflowExecutedData[]) ?? []
 
-        const previousStartAgent = previousExecutionData.find((execData) => execData.data.name === 'startAgentflow')
+        const previousStartAgent = previousExecutionData.find((execData) => startNodeNames.includes(execData.data.name as string))
 
         if (previousStartAgent) {
             const previousStartAgentOutput = previousStartAgent.data.output
@@ -1815,7 +1816,7 @@ export const executeAgentFlow = async ({
             logger.debug(`   📝 Using parent execution ID: ${parentExecutionId} for recursive call`)
             newExecution = parentExecution
         } else {
-            console.warn(`   ⚠️ Parent execution ID ${parentExecutionId} not found, will create new execution`)
+            logger.warn({ parentExecutionId }, 'Parent execution ID not found, will create new execution')
             newExecution = await addExecution(appDataSource, chatflowid, agentFlowExecutedData, sessionId, workspaceId)
             parentExecutionId = newExecution.id
         }

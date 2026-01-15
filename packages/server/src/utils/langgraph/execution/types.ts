@@ -17,8 +17,8 @@ export interface ExecuteNativeFlowOptions {
     abortController?: AbortController
     /** File uploads from the request */
     uploads?: IFileUpload[]
-    /** Past chat history from database */
-    pastChatHistory?: IMessage[]
+    /** Past chat history from database - uses {content, role} format for LLM compatibility */
+    pastChatHistory?: Array<{ content: string; role: string }>
     /** Prepended chat history from request */
     prependedChatHistory?: IMessage[]
     /** Base URL for file storage */

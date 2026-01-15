@@ -23,6 +23,7 @@ import { decryptToken, encryptToken, generateSafeCopy } from '../../utils/tempTo
 import { getAuthStrategy } from './AuthStrategy'
 import { initializeDBClientAndStore, initializeRedisClientAndStore } from './SessionPersistance'
 import { v4 as uuidv4 } from 'uuid'
+import { isUnbluAuthEnabled, hasUnbluBearerToken, authenticateUnbluJwt } from '../../../middlewares/unbluAuth'
 
 const localStrategy = require('passport-local').Strategy
 
@@ -189,8 +190,19 @@ export const initializeJwtCookieMiddleware = async (app: express.Application, id
     )
 
     app.post('/api/v1/auth/resolve', async (req, res) => {
-        // check for the organization, if empty redirect to the organization setup page for OpenSource and Enterprise Versions
-        // for Cloud (Horizontal) version, redirect to the signin page
+        // Check for Unblu JWT Bearer token authentication first
+        if (isUnbluAuthEnabled() && hasUnbluBearerToken(req)) {
+            const authResult = await authenticateUnbluJwt(req)
+            if (authResult.success && authResult.user) {
+                // Return user directly - UI will use this to set auth state
+                return res.status(HttpStatusCode.Ok).json({ user: authResult.user })
+            }
+            // If Unblu auth failed, return error (don't fall through to redirect)
+            return res.status(authResult.statusCode || HttpStatusCode.Unauthorized).json({ error: authResult.error })
+        }
+
+        // Traditional flow: check for the organization, if empty redirect to the organization setup page
+        // for OpenSource and Enterprise Versions. For Cloud (Horizontal) version, redirect to the signin page
         const expressApp = getRunningExpressApp()
         const platform = expressApp.identityManager.getPlatformType()
         if (platform === Platform.CLOUD) {

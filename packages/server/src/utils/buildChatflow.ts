@@ -488,6 +488,31 @@ export const executeFlow = async ({
         const filteredFlowData = filterResult.flowData
         const reactFlowNodes = filteredFlowData.nodes
 
+        // Determine the actual sessionId (same logic as in nativeExecutor)
+        const actualSessionId = incomingInput.sessionId || chatId
+
+        // Load past chat history from database for this session
+        // Note: Using {content, role} format that getPastChatHistoryImageMessages expects
+        const pastChatHistory: Array<{ content: string; role: string }> = await appDataSource
+            .getRepository(ChatMessage)
+            .find({
+                where: {
+                    chatflowid: chatflow.id,
+                    sessionId: actualSessionId
+                },
+                order: {
+                    createdDate: 'ASC'
+                }
+            })
+            .then((messages) =>
+                messages.map((message) => ({
+                    content: message.content,
+                    role: message.role === 'userMessage' ? 'user' : 'assistant'
+                }))
+            )
+
+        logger.debug(`[LangGraph] Loaded ${pastChatHistory.length} messages from chat history for session ${actualSessionId}`)
+
         // Use native LangGraph executor
         const nativeContext: NativeGraphBuildContext = {
             flowData: filteredFlowData,
@@ -509,6 +534,7 @@ export const executeFlow = async ({
             humanInput: (incomingInput as any).humanInput,
             abortController: signal,
             uploads: incomingInput.uploads,
+            pastChatHistory,
             prependedChatHistory: incomingInput.history,
             baseURL,
             orgId,
@@ -978,7 +1004,7 @@ export const executeFlow = async ({
                     }
                     resultText = result.text
                 } catch (e) {
-                    logger.log('[server]: Post Processing Error:', e)
+                    logger.error({ err: e }, '[server] Post Processing Error')
                 }
             }
         } else if (result.json) resultText = '```json\n' + JSON.stringify(result.json, null, 2)
@@ -1253,7 +1279,7 @@ export const utilBuildChatflow = async (req: Request, isInternal: boolean = fals
             return result
         }
     } catch (e) {
-        logger.error(`[server]:${organizationId}/${chatflow.id}/${chatId} Error:`, e)
+        logger.error({ err: e, organizationId, chatflowId: chatflow.id, chatId }, '[server] Error')
         appServer.abortControllerPool.remove(`${chatflow.id}_${chatId}`)
         incrementFailedMetricCounter(appServer.metricsProvider, isInternal, isAgentFlow)
         if (e instanceof InternalFlowiseError && e.statusCode === StatusCodes.UNAUTHORIZED) {

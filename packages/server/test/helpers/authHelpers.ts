@@ -1,6 +1,7 @@
 import supertest from 'supertest'
 import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 import { TEST_USER_PASSWORD } from '../fixtures'
+import logger from '../../src/utils/logger'
 
 let authAgent: supertest.Agent | null = null
 
@@ -28,12 +29,11 @@ export async function authenticatedRequest() {
 
     // Check if login failed
     if (response.status !== 200) {
-        console.error('Login failed with status:', response.status)
-        console.error('Login response body:', response.body)
+        logger.error({ status: response.status, response: response.body }, 'Login failed')
         throw new Error(`Login failed with status ${response.status}: ${JSON.stringify(response.body)}`)
     }
 
-    console.log('🍪 Login successful, cookies stored in agent')
+    logger.debug('Login successful, cookies stored in agent')
 
     // Create a wrapper that adds the x-request-from header to all requests
     const authenticatedAgent = {

@@ -21,6 +21,12 @@ import { WHITELIST_URLS } from './utils/constants'
 import { initializeJwtCookieMiddleware, verifyToken } from './unblu/middleware/passport'
 import { IdentityManager } from './IdentityManager'
 import { unbluAuthMiddleware, isUnbluAuthEnabled, hasJwtCookie, hasUnbluBearerToken } from './middlewares/unbluAuth'
+import {
+    proxyAssetRewriteMiddleware,
+    isProxyAssetRewriteEnabled,
+    proxyApiRewriteMiddleware,
+    isProxyApiRewriteEnabled
+} from './middlewares/proxyAssetRewrite'
 import { SSEStreamer } from './utils/SSEStreamer'
 import { validateAPIKey } from './utils/validateKey'
 import { LoggedInUser } from './unblu/Interface.Enterprise'
@@ -36,6 +42,7 @@ import { Organization } from './unblu/database/entities/organization.entity'
 import { GeneralRole, Role } from './unblu/database/entities/role.entity'
 import { migrateApiKeysFromJsonToDb } from './utils/apiKey'
 import { ExpressAdapter } from '@bull-board/express'
+import { initI18n } from './i18n'
 
 declare global {
     namespace Express {
@@ -155,7 +162,7 @@ export class App {
 
             logger.info('🎉 [server]: All initialization steps completed successfully!')
         } catch (error) {
-            logger.error('❌ [server]: Error during Data Source initialization:', error)
+            logger.error({ err: error }, '❌ [server]: Error during Data Source initialization')
             throw error
         }
     }
@@ -201,6 +208,14 @@ export class App {
 
         // Switch off the default 'X-Powered-By: Express' header
         this.app.disable('x-powered-by')
+
+        // API path rewrite middleware for proxy deployments
+        // When enabled, rewrites nested API paths to root API paths
+        // e.g., /aria-ui/api/v1/settings → /api/v1/settings
+        // Must be registered early, before auth middleware checks for /api/v1
+        if (isProxyApiRewriteEnabled()) {
+            this.app.use(proxyApiRewriteMiddleware)
+        }
 
         // Add the expressRequestLogger middleware to log all requests
         this.app.use(expressRequestLogger)
@@ -349,6 +364,13 @@ export class App {
         const uiBuildPath = path.join(packagePath, 'build')
         const uiHtmlPath = path.join(packagePath, 'build', 'index.html')
 
+        // Asset path rewrite middleware for proxy deployments
+        // When enabled, rewrites nested asset paths to root asset paths
+        // e.g., /aria-ui/v2/agentcanvas/assets/index.js → /assets/index.js
+        if (isProxyAssetRewriteEnabled()) {
+            this.app.use(proxyAssetRewriteMiddleware)
+        }
+
         this.app.use('/', express.static(uiBuildPath))
 
         // All other requests not handled will return React app
@@ -383,6 +405,15 @@ export async function start(): Promise<void> {
     const port = parseInt(process.env.PORT || '', 10) || 3000
     const server = http.createServer(serverApp.app)
 
+    // Initialize i18n
+    try {
+        await initI18n()
+        logger.info('🌐 [server]: i18n initialized successfully')
+    } catch (error) {
+        logger.error({ err: error }, '❌ [server]: Failed to initialize i18n')
+        throw error
+    }
+
     await serverApp.initDatabase()
     await serverApp.config()
 
@@ -393,4 +424,12 @@ export async function start(): Promise<void> {
 
 export function getInstance(): App | undefined {
     return serverApp
+}
+
+/**
+ * Sets the server app instance (for testing purposes).
+ * This allows external code to set the singleton when starting the server programmatically.
+ */
+export function setInstance(app: App): void {
+    serverApp = app
 }

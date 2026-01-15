@@ -20,6 +20,7 @@ import { runAdditionalEvaluators } from './EvaluatorRunner'
 import evaluatorsService from '../evaluator'
 import { LLMEvaluationRunner } from './LLMEvaluationRunner'
 import { Assistant } from '../../database/entities/Assistant'
+import logger from '../../utils/logger'
 
 const runAgain = async (id: string, baseURL: string, orgId: string) => {
     try {
@@ -312,7 +313,7 @@ const createEvaluation = async (body: ICommonObject, baseURL: string, orgId: str
             })
             .catch((error) => {
                 // Handle errors from runEvaluations
-                console.error('Error running evaluations:', getErrorMessage(error))
+                logger.error({ err: error }, 'Error running evaluations')
                 appServer.AppDataSource.getRepository(Evaluation)
                     .findOneBy({ id: newEvaluation.id })
                     .then((evaluation) => {
@@ -325,7 +326,7 @@ const createEvaluation = async (body: ICommonObject, baseURL: string, orgId: str
                         }
                     })
                     .catch((dbError) => {
-                        console.error('Error updating evaluation status:', getErrorMessage(dbError))
+                        logger.error({ err: dbError }, 'Error updating evaluation status')
                     })
             })
 

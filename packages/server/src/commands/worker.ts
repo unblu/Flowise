@@ -99,7 +99,7 @@ export default class Worker extends BaseCommand {
             logger.info(`Shutting down Flowise Upsertion Worker ${this.upsertionWorkerId}...`)
             await upsertWorker.close()
         } catch (error) {
-            logger.error('There was an error shutting down Flowise Worker...', error)
+            logger.error({ err: error }, 'There was an error shutting down Flowise Worker')
             await this.failExit()
         }
 

@@ -38,21 +38,26 @@ const isSignatureVerificationEnabled = (): boolean => {
 }
 
 /**
- * Middleware to handle Unblu JWT-based identity propagation
- * This middleware:
- * 1. Extracts JWT from Authorization header
- * 2. Decodes the JWT (optionally verifies signature if UNBLU_JWT_VERIFY_SIGNATURE is enabled)
- * 3. Auto-provisions User, Organization, Workspace if they don't exist
- * 4. Sets user context (userId, unbluAccountId) in the request
- * 5. Uses unbluAccountId as both workspaceId and organizationId
+ * Result type for authenticateUnbluJwt
  */
-export const unbluAuthMiddleware = async (req: Request, res: Response, next: NextFunction) => {
-    // Express.js normalizes headers to lowercase
+export interface UnbluAuthResult {
+    success: boolean
+    user?: LoggedInUser
+    error?: string
+    statusCode?: number
+}
+
+/**
+ * Core authentication logic for Unblu JWT
+ * Extracts and validates JWT, provisions user/org/workspace, returns LoggedInUser
+ * Used by both the middleware and /auth/resolve endpoint
+ */
+export const authenticateUnbluJwt = async (req: Request): Promise<UnbluAuthResult> => {
     const authHeader = req.headers.authorization as string | undefined
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
         logger.warn('[Unblu Auth] Missing or invalid Authorization header')
-        return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Missing or invalid Authorization header' })
+        return { success: false, error: 'Unauthorized: Missing or invalid Authorization header', statusCode: StatusCodes.UNAUTHORIZED }
     }
 
     const token = authHeader.substring(7) // Remove 'Bearer ' prefix
@@ -66,9 +71,7 @@ export const unbluAuthMiddleware = async (req: Request, res: Response, next: Nex
 
             if (!jwtSecret) {
                 logger.error('[Unblu Auth] UNBLU_JWT_SECRET or JWT_AUTH_TOKEN_SECRET must be configured when signature verification is enabled')
-                return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
-                    error: 'Server misconfiguration: JWT secret not configured'
-                })
+                return { success: false, error: 'Server misconfiguration: JWT secret not configured', statusCode: StatusCodes.INTERNAL_SERVER_ERROR }
             }
 
             // Get JWT algorithm from environment variable (defaults to RS256 for Unblu)
@@ -78,9 +81,7 @@ export const unbluAuthMiddleware = async (req: Request, res: Response, next: Nex
             const allowedAlgorithms: jwt.Algorithm[] = ['HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512']
             if (!allowedAlgorithms.includes(jwtAlgorithm)) {
                 logger.error(`[Unblu Auth] Invalid JWT algorithm configured: ${jwtAlgorithm}`)
-                return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
-                    error: 'Server misconfiguration: Invalid JWT algorithm'
-                })
+                return { success: false, error: 'Server misconfiguration: Invalid JWT algorithm', statusCode: StatusCodes.INTERNAL_SERVER_ERROR }
             }
 
             // Get token max age from environment variable (defaults to 1 hour)
@@ -99,9 +100,7 @@ export const unbluAuthMiddleware = async (req: Request, res: Response, next: Nex
 
             if (!decoded) {
                 logger.warn('[Unblu Auth] Failed to decode JWT token')
-                return res.status(StatusCodes.UNAUTHORIZED).json({
-                    error: 'Unauthorized: Invalid token format'
-                })
+                return { success: false, error: 'Unauthorized: Invalid token format', statusCode: StatusCodes.UNAUTHORIZED }
             }
 
             logger.debug('[Unblu Auth] JWT decoded without signature verification')
@@ -110,7 +109,7 @@ export const unbluAuthMiddleware = async (req: Request, res: Response, next: Nex
         // Validate required field: unbluAccountId
         if (!decoded.unbluAccountId) {
             logger.warn('[Unblu Auth] JWT missing required field: unbluAccountId')
-            return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token payload' })
+            return { success: false, error: 'Unauthorized: Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
         }
 
         // Use unbluAccountId as fallback for userId if not present
@@ -120,13 +119,13 @@ export const unbluAuthMiddleware = async (req: Request, res: Response, next: Nex
         const idPattern = /^[a-zA-Z0-9_-]+$/
         if (!idPattern.test(userId) || !idPattern.test(decoded.unbluAccountId)) {
             logger.warn('[Unblu Auth] Invalid character in userId or unbluAccountId')
-            return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token payload' })
+            return { success: false, error: 'Unauthorized: Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
         }
 
         // Validate length to prevent excessively long IDs
         if (userId.length > 255 || decoded.unbluAccountId.length > 255) {
             logger.warn('[Unblu Auth] userId or unbluAccountId exceeds maximum length')
-            return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token payload' })
+            return { success: false, error: 'Unauthorized: Invalid token payload', statusCode: StatusCodes.UNAUTHORIZED }
         }
 
         // Auto-provision User, Organization, Workspace if they don't exist
@@ -139,17 +138,16 @@ export const unbluAuthMiddleware = async (req: Request, res: Response, next: Nex
             isAdmin: decoded.isAdmin
         })
 
-        // Create a complete LoggedInUser object for the request context
-        // Using database-backed IDs from provisioning result
+        // Create a complete LoggedInUser object
         const loggedInUser: LoggedInUser = {
             id: provisioningResult.user.id,
             email: provisioningResult.user.email,
             name: provisioningResult.user.name,
             roleId: provisioningResult.ownerRole.id,
             activeOrganizationId: provisioningResult.organization.id,
-            activeOrganizationSubscriptionId: '', // Not applicable for Unblu auth
-            activeOrganizationCustomerId: '', // Not applicable for Unblu auth
-            activeOrganizationProductId: '', // Not applicable for Unblu auth
+            activeOrganizationSubscriptionId: '',
+            activeOrganizationCustomerId: '',
+            activeOrganizationProductId: '',
             isOrganizationAdmin: decoded.isAdmin || false,
             activeWorkspaceId: provisioningResult.workspace.id,
             activeWorkspace: provisioningResult.workspace.name,
@@ -163,7 +161,6 @@ export const unbluAuthMiddleware = async (req: Request, res: Response, next: Nex
             ],
             isApiKeyValidated: true,
             permissions: decoded.permissions || [],
-            // Enable all features for Unblu auth users (bypasses plan-based feature checks)
             features: {
                 'feat:workspaces': 'true',
                 'feat:roles': 'true',
@@ -173,24 +170,42 @@ export const unbluAuthMiddleware = async (req: Request, res: Response, next: Nex
             isUnbluAuth: true
         }
 
-        // Set the user in the request object
-        req.user = loggedInUser
-
         logger.debug(`[Unblu Auth] Authenticated user: ${provisioningResult.user.id}, workspace: ${provisioningResult.workspace.id}`)
-        next()
+        return { success: true, user: loggedInUser }
+
     } catch (error) {
-        // Note: TokenExpiredError extends JsonWebTokenError, so check it first
         if (error instanceof jwt.TokenExpiredError) {
             logger.warn('[Unblu Auth] JWT token expired')
-            return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Token expired' })
+            return { success: false, error: 'Unauthorized: Token expired', statusCode: StatusCodes.UNAUTHORIZED }
         } else if (error instanceof jwt.JsonWebTokenError) {
             logger.warn(`[Unblu Auth] JWT verification failed: ${error.message}`)
-            return res.status(StatusCodes.UNAUTHORIZED).json({ error: 'Unauthorized: Invalid token' })
+            return { success: false, error: 'Unauthorized: Invalid token', statusCode: StatusCodes.UNAUTHORIZED }
         } else {
-            logger.error('[Unblu Auth] Unexpected error during authentication:', error)
-            return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: 'Internal server error' })
+            logger.error({ err: error }, '[Unblu Auth] Unexpected error during authentication')
+            return { success: false, error: 'Internal server error', statusCode: StatusCodes.INTERNAL_SERVER_ERROR }
         }
     }
+}
+
+/**
+ * Middleware to handle Unblu JWT-based identity propagation
+ * This middleware:
+ * 1. Extracts JWT from Authorization header
+ * 2. Decodes the JWT (optionally verifies signature if UNBLU_JWT_VERIFY_SIGNATURE is enabled)
+ * 3. Auto-provisions User, Organization, Workspace if they don't exist
+ * 4. Sets user context (userId, unbluAccountId) in the request
+ * 5. Uses unbluAccountId as both workspaceId and organizationId
+ */
+export const unbluAuthMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+    const result = await authenticateUnbluJwt(req)
+
+    if (!result.success) {
+        return res.status(result.statusCode || StatusCodes.UNAUTHORIZED).json({ error: result.error })
+    }
+
+    // Set the user in the request object
+    req.user = result.user
+    next()
 }
 
 /**

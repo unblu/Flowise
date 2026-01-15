@@ -24,7 +24,7 @@ import { IconPlus, IconLayoutGrid, IconList } from '@tabler/icons-react'
 import doc_store_empty from '@/assets/images/doc_store_empty.svg'
 
 // const
-import { baseURL, gridSpacing } from '@/store/constant'
+import { getBaseURL, gridSpacing } from '@/store/constant'
 import { DocumentStoreTable } from '@/ui-component/table/DocumentStoreTable'
 
 // ==============================|| DOCUMENTS ||============================== //
@@ -119,7 +119,7 @@ const Documents = () => {
                     let totalChars = 0
                     loaderImages[data[i].id] = []
                     for (let j = 0; j < loaders.length; j += 1) {
-                        const imageSrc = `${baseURL}/api/v1/node-icon/${loaders[j].loaderId}`
+                        const imageSrc = `${getBaseURL()}/api/v1/node-icon/${loaders[j].loaderId}`
                         if (!loaderImages[data[i].id].includes(imageSrc)) {
                             loaderImages[data[i].id].push(imageSrc)
                         }

@@ -18,12 +18,21 @@ import {
     IconMessage
 } from '@tabler/icons-react'
 
+import { getProxyUrl } from '@/iframeBridge'
+
 export const gridSpacing = 3
 export const drawerWidth = 260
 export const appDrawerWidth = 320
 export const headerHeight = 80
 export const maxScroll = 100000
+
+// Dynamic baseURL - use getBaseURL() for runtime access
+export const getBaseURL = (): string => getProxyUrl()
+export const getUiBaseURL = (): string => getProxyUrl()
+
+// @deprecated - use getBaseURL() instead
 export const baseURL = import.meta.env.VITE_API_BASE_URL || window.location.origin
+// @deprecated - use getUiBaseURL() instead
 export const uiBaseURL = import.meta.env.VITE_UI_BASE_URL || window.location.origin
 export const FLOWISE_CREDENTIAL_ID = 'FLOWISE_CREDENTIAL_ID'
 export const REDACTED_CREDENTIAL_VALUE = '_FLOWISE_BLANK_07167752-1a71-43b1-bf8f-4f32252165db'
@@ -118,5 +127,10 @@ export const AGENTFLOW_ICONS = [
         name: 'unbluTextMessageAgentflow',
         icon: IconMessage,
         color: '#00A6B4'
+    },
+    {
+        name: 'unbluBotStartAgentflow',
+        icon: IconRobot,
+        color: '#00A3E0'
     }
 ]

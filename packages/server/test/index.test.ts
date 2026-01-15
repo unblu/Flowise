@@ -1,4 +1,5 @@
 import * as Server from '../src'
+import logger from '../src/utils/logger'
 import { organizationUserRouteTest } from './routes/v1/organization-user.route.test'
 import { userRouteTest } from './routes/v1/user.route.test'
 import { variablesRouteTest } from './routes/v1/variables.route.test'
@@ -25,18 +26,27 @@ import { apiKeyServiceTest } from './services/apikey.service.test'
 import { credentialsServiceTest } from './services/credentials.service.test'
 import { agentflowServiceTest } from './services/agentflow.service.test'
 import { agentflowHumanInputTest } from './services/agentflow-human-input.service.test'
+import { subworkflowIntegrationTest } from './services/subworkflow-integration.service.test'
 import { documentStoreServiceTest } from './services/documentstore.service.test'
 import { variablesServiceTest } from './services/variables.service.test'
+import { unbluBotStartServiceTest } from './services/unblu-bot-start.service.test'
 import { utilsTest } from './utils/utils.test'
 import { flowDataFilterTest } from './utils/FlowDataFilter.test'
+import { buildChatflowTest } from './utils/buildChatflow.test'
 import { conditionalRoutingTest } from './utils/langgraph/conditionalRouting.test'
 import { annotationTest } from './utils/langgraph/annotation.test'
 import { nodeFactoryTest } from './utils/langgraph/nodeFactory.test'
 import { nativeBuilderTest } from './utils/langgraph/nativeBuilder.test'
+import { nativeExecutorTest } from './utils/langgraph/nativeExecutor.test'
 import { nodeStatusStreamerTest } from './utils/langgraph/nodeStatusStreamer.test'
+import { statePersistenceTest } from './utils/langgraph/statePersistence.test'
+import { graphCacheTest } from './utils/langgraph/graphCache.test'
+import { subgraphInterruptTest } from './utils/langgraph/subgraphInterrupt.test'
 import { unbluAuthMiddlewareTest } from './middlewares/unbluAuth.middleware.test'
+import { proxyAssetRewriteMiddlewareTest, proxyApiRewriteMiddlewareTest } from './middlewares/proxyAssetRewrite.middleware.test'
 import { unbluUserProvisioningServiceTest } from './unblu/services/unblu-user-provisioning.service.test'
 import { unbluJwtApiTest } from './api/unblu-jwt-api.test'
+import { i18nTest } from './utils/i18n.test'
 import { createTestFixtures, cleanupTestFixtures } from './fixtures'
 
 // ⏱️ Test timeout is configured in vitest.config.ts (360000ms = 6 minutes)
@@ -91,17 +101,17 @@ describe('Routes Test', () => {
         // Check user exists
         const user = await dataSource.getRepository(User).findOne({ where: { email: 'test@example.com' } })
         expect(user).toBeDefined()
-        console.log('✅ User found:', { id: user?.id, email: user?.email, status: user?.status })
+        logger.debug({ id: user?.id, email: user?.email, status: user?.status }, '✅ User found')
 
         // Check OWNER role exists
         const ownerRole = await dataSource.getRepository(Role).findOne({ where: { name: GeneralRole.OWNER, organizationId: null } })
         expect(ownerRole).toBeDefined()
-        console.log('✅ OWNER role found:', { id: ownerRole?.id, name: ownerRole?.name })
+        logger.debug({ id: ownerRole?.id, name: ownerRole?.name }, '✅ OWNER role found')
 
         // Check WorkspaceUser exists
         const workspaceUser = await dataSource.getRepository(WorkspaceUser).find({ relations: ['workspace', 'role'] })
         expect(workspaceUser.length).toBeGreaterThan(0)
-        console.log('✅ WorkspaceUser found:', workspaceUser.length)
+        logger.debug({ count: workspaceUser.length }, '✅ WorkspaceUser found')
 
         // Try to login
         const supertest = (await import('supertest')).default
@@ -114,13 +124,13 @@ describe('Routes Test', () => {
                 password: TEST_USER_PASSWORD
             })
 
-        console.log('Login response status:', response.status)
-        console.log('Login response body:', response.body)
+        logger.debug({ status: response.status }, 'Login response status')
+        logger.debug({ body: response.body }, 'Login response body')
 
         if (response.status !== 200) {
-            console.error('❌ Login failed!')
+            logger.error('❌ Login failed!')
         } else {
-            console.log('✅ Login successful!')
+            logger.debug('✅ Login successful!')
         }
 
         expect(response.status).toBe(200)
@@ -154,19 +164,25 @@ describe('Services Test', () => {
     credentialsServiceTest()
     agentflowServiceTest()
     agentflowHumanInputTest()
+    subworkflowIntegrationTest()
     documentStoreServiceTest()
     variablesServiceTest()
     unbluUserProvisioningServiceTest()
+    unbluBotStartServiceTest()
 })
 
 describe('Utils Test', () => {
     apiKeyTest()
     utilsTest()
     flowDataFilterTest()
+    buildChatflowTest()
+    i18nTest()
 })
 
 describe('Middlewares Test', () => {
     unbluAuthMiddlewareTest()
+    proxyAssetRewriteMiddlewareTest()
+    proxyApiRewriteMiddlewareTest()
 })
 
 describe('Unblu JWT API Test', () => {
@@ -178,5 +194,10 @@ describe('LangGraph Test', () => {
     annotationTest()
     nodeFactoryTest()
     nativeBuilderTest()
+    nativeExecutorTest()
     nodeStatusStreamerTest()
+    statePersistenceTest()
+    graphCacheTest()
+    subgraphInterruptTest()
+    i18nTest()
 })

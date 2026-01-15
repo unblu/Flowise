@@ -56,11 +56,10 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
         })
 
         this.redisPublisher.on('error', (err) => {
-            logger.error(`[RedisEventPublisher] Redis client error:`, {
-                error: err,
-                isReady: this.redisPublisher.isReady,
-                isOpen: this.redisPublisher.isOpen
-            })
+            logger.error(
+                { err, isReady: this.redisPublisher.isReady, isOpen: this.redisPublisher.isOpen },
+                '[RedisEventPublisher] Redis client error'
+            )
         })
 
         this.redisPublisher.on('end', () => {
@@ -91,7 +90,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming custom event:', error)
+            logger.error({ err: error }, 'Error streaming custom event')
         }
     }
 
@@ -106,7 +105,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming start event:', error)
+            logger.error({ err: error }, 'Error streaming start event')
         }
     }
 
@@ -121,7 +120,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming token event:', error)
+            logger.error({ err: error }, 'Error streaming token event')
         }
     }
 
@@ -136,7 +135,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming sourceDocuments event:', error)
+            logger.error({ err: error }, 'Error streaming sourceDocuments event')
         }
     }
 
@@ -151,7 +150,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming artifacts event:', error)
+            logger.error({ err: error }, 'Error streaming artifacts event')
         }
     }
 
@@ -166,7 +165,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming usedTools event:', error)
+            logger.error({ err: error }, 'Error streaming usedTools event')
         }
     }
 
@@ -181,7 +180,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming calledTools event:', error)
+            logger.error({ err: error }, 'Error streaming calledTools event')
         }
     }
 
@@ -196,7 +195,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming fileAnnotations event:', error)
+            logger.error({ err: error }, 'Error streaming fileAnnotations event')
         }
     }
 
@@ -211,7 +210,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming tool event:', error)
+            logger.error({ err: error }, 'Error streaming tool event')
         }
     }
 
@@ -226,7 +225,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming agentReasoning event:', error)
+            logger.error({ err: error }, 'Error streaming agentReasoning event')
         }
     }
 
@@ -241,7 +240,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming agentFlow event:', error)
+            logger.error({ err: error }, 'Error streaming agentFlow event')
         }
     }
 
@@ -256,7 +255,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming agentFlowExecutedData event:', error)
+            logger.error({ err: error }, 'Error streaming agentFlowExecutedData event')
         }
     }
 
@@ -271,7 +270,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming nextAgent event:', error)
+            logger.error({ err: error }, 'Error streaming nextAgent event')
         }
     }
 
@@ -286,7 +285,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming nextAgentFlow event:', error)
+            logger.error({ err: error }, 'Error streaming nextAgentFlow event')
         }
     }
 
@@ -301,7 +300,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming action event:', error)
+            logger.error({ err: error }, 'Error streaming action event')
         }
     }
 
@@ -316,7 +315,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming abort event:', error)
+            logger.error({ err: error }, 'Error streaming abort event')
         }
     }
 
@@ -335,7 +334,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming error event:', error)
+            logger.error({ err: error }, 'Error streaming error event')
         }
     }
 
@@ -361,7 +360,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 this.streamCustomEvent(chatId, 'metadata', metadataJson)
             }
         } catch (error) {
-            console.error('Error streaming metadata event:', error)
+            logger.error({ err: error }, 'Error streaming metadata event')
         }
     }
 
@@ -376,7 +375,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming usage metadata event:', error)
+            logger.error({ err: error }, 'Error streaming usage metadata event')
         }
     }
 
@@ -392,7 +391,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming TTS start event:', error)
+            logger.error({ err: error }, 'Error streaming TTS start event')
         }
     }
 
@@ -408,7 +407,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming TTS data event:', error)
+            logger.error({ err: error }, 'Error streaming TTS data event')
         }
     }
 
@@ -424,7 +423,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming TTS end event:', error)
+            logger.error({ err: error }, 'Error streaming TTS end event')
         }
     }
 
@@ -440,7 +439,7 @@ export class RedisEventPublisher implements IServerSideEventStreamer {
                 })
             )
         } catch (error) {
-            console.error('Error streaming TTS abort event:', error)
+            logger.error({ err: error }, 'Error streaming TTS abort event')
         }
     }
 

@@ -3,6 +3,7 @@ import { ChatFlow, EnumChatflowType } from '../../src/database/entities/ChatFlow
 import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../fixtures'
 import chatflowsService from '../../src/services/chatflows'
+import logger from '../../src/utils/logger'
 
 export function agentflowServiceTest() {
     describe('Agentflow Service', () => {
@@ -122,7 +123,7 @@ export function agentflowServiceTest() {
                     const agentflow = await createSimpleAgentflow()
                     testAgentflowId = agentflow.id
                 } catch (error) {
-                    console.error('Failed to create test agentflow:', error)
+                    logger.error({ err: error }, 'Failed to create test agentflow')
                 }
             })
 
@@ -608,7 +609,7 @@ export function agentflowServiceTest() {
                             testWorkspaceId
                         )
                     } catch (error) {
-                        console.error('Multi-node cleanup error:', error)
+                        logger.error({ err: error }, 'Multi-node cleanup error')
                     }
                 }
             })
@@ -680,7 +681,7 @@ export function agentflowServiceTest() {
                         testWorkspaceId
                     )
                 } catch (error) {
-                    console.error('Cleanup error:', error)
+                    logger.error({ err: error }, 'Cleanup error')
                 }
             }
         })

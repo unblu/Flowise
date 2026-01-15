@@ -10,6 +10,7 @@ import { InternalFlowiseError } from '../../errors/internalFlowiseError'
 import { StatusCodes } from 'http-status-codes'
 import { utilGetChatMessage } from '../../utils/getChatMessage'
 import { getPageAndLimitParams } from '../../utils/pagination'
+import logger from '../../utils/logger'
 
 const getFeedbackTypeFilters = (_feedbackTypeFilters: ChatMessageRatingType[]): ChatMessageRatingType[] | undefined => {
     try {
@@ -247,7 +248,7 @@ const removeAllChatMessages = async (req: Request, res: Response, next: NextFunc
                             isClearFromViewMessageDialog
                         )
                     } catch (e) {
-                        console.error('Error clearing chat messages')
+                        logger.error({ err: e }, 'Error clearing chat messages')
                     }
                 }
             }
@@ -346,7 +347,7 @@ const parseAPIResponse = (apiResponse: ChatMessage | ChatMessage[]): ChatMessage
                 parsedResponse.artifacts = JSON.parse(parsedResponse.artifacts)
             }
         } catch (e) {
-            console.error('Error parsing chat message response', e)
+            logger.error({ err: e }, 'Error parsing chat message response')
         }
 
         return parsedResponse

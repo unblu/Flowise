@@ -52,14 +52,15 @@ export class AgentFlowGraphBuilder {
         logger.info(`[LangGraph] Building graph for chatflow ${chatflowId}`)
         logger.info(`[LangGraph] Total nodes: ${nodes.length}`)
         logger.info(`[LangGraph] Total edges: ${edges.length}`)
-        logger.info(`[LangGraph] All nodes:`, JSON.stringify(nodes.map(n => ({ id: n.id, name: n.data.name, label: n.data.label })), null, 2))
-        logger.info(`[LangGraph] All edges:`, JSON.stringify(edges.map(e => ({ source: e.source, target: e.target, targetHandle: e.targetHandle })), null, 2))
+        logger.info({ nodes: nodes.map(n => ({ id: n.id, name: n.data.name, label: n.data.label })) }, '[LangGraph] All nodes')
+        logger.info({ edges: edges.map(e => ({ source: e.source, target: e.target, targetHandle: e.targetHandle })) }, '[LangGraph] All edges')
 
         // Create new StateGraph with our state channels
         const graph = new StateGraph<AgentFlowState>({ channels: agentFlowStateChannels } as any)
 
         // Find start and end nodes
-        const startNodes = nodes.filter((node) => node.data.name === 'startAgentflow')
+        const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+        const startNodes = nodes.filter((node) => startNodeNames.includes(node.data.name))
         const finishNodes = nodes.filter((node) => node.data.name === 'finishDialogAgentflow')
 
         if (startNodes.length === 0) {
@@ -296,7 +297,7 @@ export class AgentFlowGraphBuilder {
         const nodeInputs = node.data.inputs || {}
 
         // Start node: use the input from state
-        if (nodeName === 'startAgentflow') {
+        if (nodeName === 'startAgentflow' || nodeName === 'unbluBotStartAgentflow') {
             // For start node, check if it's form input or chat input
             const startInputType = nodeInputs.startInputType
             if (startInputType === 'formInput') {

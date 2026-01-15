@@ -14,7 +14,7 @@ import { flowContext } from '@/store/context/ReactFlowContext'
 import { Dropdown } from '@/ui-component/dropdown/Dropdown'
 import { useTheme } from '@mui/material/styles'
 import assistantsApi from '@/api/assistants'
-import { baseURL } from '@/store/constant'
+import { getBaseURL } from '@/store/constant'
 import { initNode, showHideInputParams } from '@/utils/genericHelper'
 import DocStoreInputHandler from '@/views/docstore/DocStoreInputHandler'
 import useApi from '@/hooks/useApi'
@@ -72,7 +72,7 @@ const AgentflowGeneratorDialog = ({ show, dialogProps, onCancel, onConfirm }) =>
             const options = getChatModelsApi.data.map((chatModel) => ({
                 label: chatModel.label,
                 name: chatModel.name,
-                imageSrc: `${baseURL}/api/v1/node-icon/${chatModel.name}`
+                imageSrc: `${getBaseURL()}/api/v1/node-icon/${chatModel.name}`
             }))
             setChatModelsOptions(options)
         }

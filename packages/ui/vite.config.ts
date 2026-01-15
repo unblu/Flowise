@@ -7,8 +7,9 @@ export default defineConfig(async ({ mode }) => {
     let proxy = undefined
     if (mode === 'development') {
         const serverEnv = dotenv.config({ processEnv: {}, path: '../server/.env' }).parsed
-        const serverHost = serverEnv?.['HOST'] ?? 'localhost'
-        const serverPort = parseInt(serverEnv?.['PORT'] ?? 3000)
+        // Allow override via VITE_API_PORT for E2E tests
+        const serverHost = process.env.VITE_API_HOST ?? serverEnv?.['HOST'] ?? 'localhost'
+        const serverPort = parseInt(process.env.VITE_API_PORT ?? serverEnv?.['PORT'] ?? '3000')
         if (!Number.isNaN(serverPort) && serverPort > 0 && serverPort < 65535) {
             proxy = {
                 '^/api(/|$).*': {
@@ -38,6 +39,7 @@ export default defineConfig(async ({ mode }) => {
             }
         },
         root: resolve(__dirname),
+        base: './',
         build: {
             outDir: './build'
         },
@@ -45,7 +47,11 @@ export default defineConfig(async ({ mode }) => {
             open: true,
             proxy,
             port: process.env.VITE_PORT ?? 8080,
-            host: process.env.VITE_HOST
+            host: process.env.VITE_HOST,
+            // Allow imports from root i18n directory for shared translations
+            fs: {
+                allow: ['..', '../../i18n']
+            }
         },
         test: {
             globals: true,

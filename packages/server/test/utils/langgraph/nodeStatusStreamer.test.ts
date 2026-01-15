@@ -134,8 +134,158 @@ export function nodeStatusStreamerTest() {
                     streamNextAgentEvent: vi.fn(),
                     streamNextAgentFlowEvent: vi.fn(),
                     streamError: vi.fn(),
-                    streamMetadataEvent: vi.fn()
+                    streamMetadataEvent: vi.fn(),
+                    streamAgentFlowEvent: vi.fn()
                 } as unknown as IServerSideEventStreamer
+            })
+
+            // -----------------------------------------------------------------
+            // Bug 2 Fix: executedData collection without SSE
+            // -----------------------------------------------------------------
+            describe('executedData collection without SSE (Bug 2 fix)', () => {
+                it('should collect executedData even when sseStreamer is undefined', () => {
+                    const nodeMetadataMap = {
+                        startAgentflow_0: {
+                            name: 'startAgentflow',
+                            label: 'Start',
+                            previousNodeIds: []
+                        },
+                        unbluTextMessageAgentflow_0: {
+                            name: 'unbluTextMessageAgentflow',
+                            label: 'Unblu Text Message',
+                            previousNodeIds: ['startAgentflow_0']
+                        }
+                    }
+
+                    // Create streamer WITHOUT sseStreamer (undefined)
+                    nodeStatusStreamer = new NodeStatusStreamer(undefined, 'test-chat-id', nodeMetadataMap)
+
+                    // Stream node status
+                    nodeStatusStreamer.streamNodeStatus('startAgentflow_0', 'FINISHED', { output: {}, state: {} })
+                    nodeStatusStreamer.streamNodeStatus('unbluTextMessageAgentflow_0', 'FINISHED', {
+                        output: {
+                            content: 'Hello from Unblu',
+                            nodeResult: {
+                                $_type: 'TextPostMessageData',
+                                type: 'TEXT',
+                                text: 'Hello from Unblu',
+                                textType: 'SIMPLE_TEXT'
+                            }
+                        },
+                        state: {}
+                    })
+
+                    // executedData should still be collected
+                    const executedData = nodeStatusStreamer.getExecutedData()
+                    expect(executedData.length).toBe(2)
+                    expect(executedData[0].nodeId).toBe('startAgentflow_0')
+                    expect(executedData[1].nodeId).toBe('unbluTextMessageAgentflow_0')
+                    expect(executedData[1].data.output.content).toBe('Hello from Unblu')
+                })
+
+                it('should not throw when calling SSE methods without sseStreamer', () => {
+                    const nodeMetadataMap = {
+                        testNode_0: {
+                            name: 'testNode',
+                            label: 'Test',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    // Create streamer WITHOUT sseStreamer
+                    nodeStatusStreamer = new NodeStatusStreamer(undefined, 'test-chat-id', nodeMetadataMap)
+
+                    // These should NOT throw even without sseStreamer
+                    expect(() => nodeStatusStreamer.streamStart()).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamToken('test token')).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamCustomEvent('test', { data: 'test' })).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamFlowEvent('FINISHED')).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamAction({ type: 'test' })).not.toThrow()
+                    expect(() => nodeStatusStreamer.streamEnd()).not.toThrow()
+                })
+
+                it('should collect executedData for Unblu nodes in sync API call scenario', () => {
+                    // This simulates Bug 2: Unblu text message executed data missing
+                    // when calling the API without SSE streaming
+                    const nodeMetadataMap = {
+                        unbluBotStartAgentflow_0: {
+                            name: 'unbluBotStartAgentflow',
+                            label: 'Unblu Bot Start',
+                            previousNodeIds: []
+                        },
+                        unbluTextMessageAgentflow_0: {
+                            name: 'unbluTextMessageAgentflow',
+                            label: 'Unblu Text Message',
+                            previousNodeIds: ['unbluBotStartAgentflow_0']
+                        },
+                        finishAgentflow_0: {
+                            name: 'finishAgentflow',
+                            label: 'Finish',
+                            previousNodeIds: ['unbluTextMessageAgentflow_0']
+                        }
+                    }
+
+                    // No sseStreamer - simulates sync API call
+                    nodeStatusStreamer = new NodeStatusStreamer(undefined, 'test-chat-id', nodeMetadataMap)
+
+                    // Stream all nodes
+                    nodeStatusStreamer.streamNodeStatus('unbluBotStartAgentflow_0', 'FINISHED', {
+                        output: { question: 'Hello' },
+                        state: {}
+                    })
+                    nodeStatusStreamer.streamNodeStatus('unbluTextMessageAgentflow_0', 'FINISHED', {
+                        output: {
+                            content: 'Welcome to support!',
+                            nodeResult: {
+                                $_type: 'TextPostMessageData',
+                                type: 'TEXT',
+                                text: 'Welcome to support!',
+                                textType: 'SIMPLE_TEXT'
+                            }
+                        },
+                        state: {}
+                    })
+                    nodeStatusStreamer.streamNodeStatus('finishAgentflow_0', 'FINISHED', {
+                        output: { content: 'Done' },
+                        state: {}
+                    })
+
+                    // All executedData should be collected
+                    const executedData = nodeStatusStreamer.getExecutedData()
+                    expect(executedData.length).toBe(3)
+
+                    // Verify Unblu text message data is present (Bug 2 fix verification)
+                    const unbluTextMessage = executedData.find(d => d.nodeId === 'unbluTextMessageAgentflow_0')
+                    expect(unbluTextMessage).toBeDefined()
+                    expect(unbluTextMessage?.data.output.content).toBe('Welcome to support!')
+                    expect(unbluTextMessage?.data.output.nodeResult.$_type).toBe('TextPostMessageData')
+                })
+
+                it('should work with both SSE and non-SSE scenarios using same API', () => {
+                    const nodeMetadataMap = {
+                        testNode_0: {
+                            name: 'testNode',
+                            label: 'Test',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    // With SSE
+                    const streamerWithSSE = new NodeStatusStreamer(mockStreamer, 'chat-1', nodeMetadataMap)
+                    streamerWithSSE.streamNodeStatus('testNode_0', 'FINISHED', { output: { data: 'with-sse' }, state: {} })
+
+                    // Without SSE
+                    const streamerWithoutSSE = new NodeStatusStreamer(undefined, 'chat-2', nodeMetadataMap)
+                    streamerWithoutSSE.streamNodeStatus('testNode_0', 'FINISHED', { output: { data: 'without-sse' }, state: {} })
+
+                    // Both should have executedData
+                    expect(streamerWithSSE.getExecutedData().length).toBe(1)
+                    expect(streamerWithoutSSE.getExecutedData().length).toBe(1)
+
+                    // SSE streamer should have been called
+                    expect(mockStreamer.streamNextAgentFlowEvent).toHaveBeenCalled()
+                    expect(mockStreamer.streamAgentFlowExecutedDataEvent).toHaveBeenCalled()
+                })
             })
 
             it('should use node type from metadata when available', () => {
@@ -906,6 +1056,501 @@ export function nodeStatusStreamerTest() {
                     // Second is subgraph
                     expect(executedData[1].nodeLabel).toBe('Subgraph LLM')
                     expect(executedData[1].isSubgraphNode).toBe(true)
+                })
+            })
+        })
+
+        // =========================================================================
+        // Namespace-Based Subgraph Identification (LangGraph subgraphs: true)
+        // =========================================================================
+        describe('Namespace-Based Subgraph Identification', () => {
+            let mockStreamer: IServerSideEventStreamer
+            let nodeStatusStreamer: NodeStatusStreamer
+
+            // Helper to create mock SSE streamer
+            const createMockStreamer = (): IServerSideEventStreamer => ({
+                streamAgentFlowExecutedDataEvent: vi.fn(),
+                streamCustomEvent: vi.fn(),
+                streamStartEvent: vi.fn(),
+                streamEndEvent: vi.fn(),
+                streamTokenEvent: vi.fn(),
+                streamSourceDocumentsEvent: vi.fn(),
+                streamArtifactsEvent: vi.fn(),
+                streamToolEvent: vi.fn(),
+                streamUsedToolsEvent: vi.fn(),
+                streamFileAnnotationsEvent: vi.fn(),
+                streamActionEvent: vi.fn(),
+                streamAbortEvent: vi.fn(),
+                streamAgentReasoningEvent: vi.fn(),
+                streamNextAgentEvent: vi.fn(),
+                streamNextAgentFlowEvent: vi.fn(),
+                streamError: vi.fn(),
+                streamMetadataEvent: vi.fn(),
+                streamAgentFlowEvent: vi.fn()
+            }) as unknown as IServerSideEventStreamer
+
+            beforeEach(() => {
+                mockStreamer = createMockStreamer()
+            })
+
+            describe('Basic Namespace Handling', () => {
+                it('should identify subgraph nodes via namespace parameter', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        startAgentflow_0: {
+                            name: 'startAgentflow',
+                            label: 'Start',
+                            previousNodeIds: []
+                        },
+                        executeFlowAgentflow_0: {
+                            name: 'executeFlowAgentflow',
+                            label: 'Execute Flow',
+                            previousNodeIds: ['startAgentflow_0']
+                        }
+                    }
+
+                    const subgraphMetadata: SubgraphMetadata[] = [{
+                        executeFlowNodeId: 'executeFlowAgentflow_0',
+                        subgraphFlowId: 'subflow-123',
+                        subgraphFlowName: 'My Subflow',
+                        nodeMetadataMap: {
+                            llmAgentflow_0: {
+                                name: 'llmAgentflow',
+                                label: 'LLM',
+                                previousNodeIds: []
+                            }
+                        }
+                    }]
+
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        mockStreamer,
+                        'test-chat-id',
+                        nodeMetadataMap,
+                        subgraphMetadata
+                    )
+
+                    // Stream with namespace (simulating LangGraph subgraphs: true)
+                    nodeStatusStreamer.streamNodeStatus(
+                        'llmAgentflow_0',
+                        'FINISHED',
+                        { output: { content: 'test' }, state: {} },
+                        undefined,
+                        ['executeFlowAgentflow_0']  // namespace from LangGraph
+                    )
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    expect(executedData.length).toBe(1)
+                    expect(executedData[0].isSubgraphNode).toBe(true)
+                    expect(executedData[0].parentExecuteFlowNodeId).toBe('executeFlowAgentflow_0')
+                    expect(executedData[0].subgraphFlowId).toBe('subflow-123')
+                    expect(executedData[0].subgraphDepth).toBe(1)
+                })
+
+                it('should NOT mark parent nodes as subgraph when namespace is empty', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        startAgentflow_0: {
+                            name: 'startAgentflow',
+                            label: 'Start',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        mockStreamer,
+                        'test-chat-id',
+                        nodeMetadataMap
+                    )
+
+                    // Stream without namespace or with empty namespace (parent graph node)
+                    nodeStatusStreamer.streamNodeStatus(
+                        'startAgentflow_0',
+                        'FINISHED',
+                        { output: {}, state: {} },
+                        undefined,
+                        []  // empty namespace = parent graph
+                    )
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    expect(executedData.length).toBe(1)
+                    expect(executedData[0].isSubgraphNode).toBeUndefined()
+                    expect(executedData[0].parentExecuteFlowNodeId).toBeUndefined()
+                })
+
+                it('should NOT mark parent nodes as subgraph when namespace is undefined', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        llmAgentflow_0: {
+                            name: 'llmAgentflow',
+                            label: 'LLM',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        mockStreamer,
+                        'test-chat-id',
+                        nodeMetadataMap
+                    )
+
+                    // Stream without namespace parameter
+                    nodeStatusStreamer.streamNodeStatus(
+                        'llmAgentflow_0',
+                        'FINISHED',
+                        { output: {}, state: {} }
+                    )
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    expect(executedData[0].isSubgraphNode).toBeUndefined()
+                })
+            })
+
+            describe('Nested Subgraphs with Namespace', () => {
+                it('should correctly identify depth for nested subgraphs', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        executeFlowAgentflow_0: {
+                            name: 'executeFlowAgentflow',
+                            label: 'Execute Flow (Outer)',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    const subgraphMetadata: SubgraphMetadata[] = [
+                        {
+                            executeFlowNodeId: 'executeFlowAgentflow_0',
+                            subgraphFlowId: 'outer-subflow',
+                            subgraphFlowName: 'Outer Subflow',
+                            nodeMetadataMap: {
+                                executeFlowAgentflow_1: {
+                                    name: 'executeFlowAgentflow',
+                                    label: 'Execute Flow (Inner)',
+                                    previousNodeIds: []
+                                }
+                            }
+                        },
+                        {
+                            executeFlowNodeId: 'executeFlowAgentflow_1',
+                            subgraphFlowId: 'inner-subflow',
+                            subgraphFlowName: 'Inner Subflow',
+                            nodeMetadataMap: {
+                                directReplyAgentflow_0: {
+                                    name: 'directReplyAgentflow',
+                                    label: 'Direct Reply',
+                                    previousNodeIds: []
+                                }
+                            }
+                        }
+                    ]
+
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        mockStreamer,
+                        'test-chat-id',
+                        nodeMetadataMap,
+                        subgraphMetadata
+                    )
+
+                    // Stream nested subgraph node with full namespace path
+                    nodeStatusStreamer.streamNodeStatus(
+                        'directReplyAgentflow_0',
+                        'FINISHED',
+                        { output: { content: 'nested' }, state: {} },
+                        undefined,
+                        ['executeFlowAgentflow_0', 'executeFlowAgentflow_1']  // nested namespace
+                    )
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    expect(executedData[0].isSubgraphNode).toBe(true)
+                    expect(executedData[0].parentExecuteFlowNodeId).toBe('executeFlowAgentflow_1')
+                    expect(executedData[0].subgraphFlowId).toBe('inner-subflow')
+                    expect(executedData[0].subgraphDepth).toBe(2)  // depth = namespace length
+                })
+
+                it('should handle first-level subgraph correctly', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        executeFlowAgentflow_0: {
+                            name: 'executeFlowAgentflow',
+                            label: 'Execute Flow',
+                            previousNodeIds: ['startAgentflow_0']
+                        }
+                    }
+
+                    const subgraphMetadata: SubgraphMetadata[] = [{
+                        executeFlowNodeId: 'executeFlowAgentflow_0',
+                        subgraphFlowId: 'subflow-abc',
+                        subgraphFlowName: 'My Subflow',
+                        nodeMetadataMap: {
+                            humanInputAgentflow_0: {
+                                name: 'humanInputAgentflow',
+                                label: 'Human Input',
+                                previousNodeIds: []
+                            }
+                        }
+                    }]
+
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        mockStreamer,
+                        'test-chat-id',
+                        nodeMetadataMap,
+                        subgraphMetadata
+                    )
+
+                    // Single-level namespace
+                    nodeStatusStreamer.streamNodeStatus(
+                        'humanInputAgentflow_0',
+                        'FINISHED',
+                        { output: {}, state: {} },
+                        undefined,
+                        ['executeFlowAgentflow_0']
+                    )
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    expect(executedData[0].subgraphDepth).toBe(1)
+                    expect(executedData[0].parentExecuteFlowNodeId).toBe('executeFlowAgentflow_0')
+                })
+            })
+
+            describe('Mixed Parent and Subgraph Streaming', () => {
+                it('should correctly handle interleaved parent and subgraph nodes', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        startAgentflow_0: {
+                            name: 'startAgentflow',
+                            label: 'Start',
+                            previousNodeIds: []
+                        },
+                        executeFlowAgentflow_0: {
+                            name: 'executeFlowAgentflow',
+                            label: 'Execute Flow',
+                            previousNodeIds: ['startAgentflow_0']
+                        },
+                        endAgentflow_0: {
+                            name: 'endAgentflow',
+                            label: 'End',
+                            previousNodeIds: ['executeFlowAgentflow_0']
+                        }
+                    }
+
+                    const subgraphMetadata: SubgraphMetadata[] = [{
+                        executeFlowNodeId: 'executeFlowAgentflow_0',
+                        subgraphFlowId: 'subflow-123',
+                        subgraphFlowName: 'My Subflow',
+                        nodeMetadataMap: {
+                            llmAgentflow_0: {
+                                name: 'llmAgentflow',
+                                label: 'LLM',
+                                previousNodeIds: []
+                            },
+                            directReplyAgentflow_0: {
+                                name: 'directReplyAgentflow',
+                                label: 'Direct Reply',
+                                previousNodeIds: ['llmAgentflow_0']
+                            }
+                        }
+                    }]
+
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        mockStreamer,
+                        'test-chat-id',
+                        nodeMetadataMap,
+                        subgraphMetadata
+                    )
+
+                    // Stream parent node (empty namespace)
+                    nodeStatusStreamer.streamNodeStatus('startAgentflow_0', 'FINISHED', { output: {}, state: {} }, undefined, [])
+
+                    // Stream subgraph nodes (with namespace)
+                    nodeStatusStreamer.streamNodeStatus('llmAgentflow_0', 'FINISHED', { output: {}, state: {} }, undefined, ['executeFlowAgentflow_0'])
+                    nodeStatusStreamer.streamNodeStatus('directReplyAgentflow_0', 'FINISHED', { output: {}, state: {} }, undefined, ['executeFlowAgentflow_0'])
+
+                    // Stream parent node after subgraph (empty namespace)
+                    nodeStatusStreamer.streamNodeStatus('endAgentflow_0', 'FINISHED', { output: {}, state: {} }, undefined, [])
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    expect(executedData.length).toBe(4)
+
+                    // Parent node
+                    expect(executedData[0].nodeId).toBe('startAgentflow_0')
+                    expect(executedData[0].isSubgraphNode).toBeUndefined()
+
+                    // Subgraph nodes
+                    expect(executedData[1].nodeId).toBe('llmAgentflow_0')
+                    expect(executedData[1].isSubgraphNode).toBe(true)
+
+                    expect(executedData[2].nodeId).toBe('directReplyAgentflow_0')
+                    expect(executedData[2].isSubgraphNode).toBe(true)
+
+                    // Parent node after subgraph
+                    expect(executedData[3].nodeId).toBe('endAgentflow_0')
+                    expect(executedData[3].isSubgraphNode).toBeUndefined()
+                    // Should connect to last subgraph node
+                    expect(executedData[3].previousNodeIds).toEqual(['directReplyAgentflow_0'])
+                })
+
+                it('should handle multiple ExecuteFlow nodes with namespaces', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        startAgentflow_0: {
+                            name: 'startAgentflow',
+                            label: 'Start',
+                            previousNodeIds: []
+                        },
+                        executeFlowAgentflow_0: {
+                            name: 'executeFlowAgentflow',
+                            label: 'Execute Flow 1',
+                            previousNodeIds: ['startAgentflow_0']
+                        },
+                        executeFlowAgentflow_1: {
+                            name: 'executeFlowAgentflow',
+                            label: 'Execute Flow 2',
+                            previousNodeIds: ['executeFlowAgentflow_0']
+                        }
+                    }
+
+                    const subgraphMetadata: SubgraphMetadata[] = [
+                        {
+                            executeFlowNodeId: 'executeFlowAgentflow_0',
+                            subgraphFlowId: 'subflow-1',
+                            subgraphFlowName: 'Subflow 1',
+                            nodeMetadataMap: {
+                                llmAgentflow_0: {
+                                    name: 'llmAgentflow',
+                                    label: 'LLM 1',
+                                    previousNodeIds: []
+                                }
+                            }
+                        },
+                        {
+                            executeFlowNodeId: 'executeFlowAgentflow_1',
+                            subgraphFlowId: 'subflow-2',
+                            subgraphFlowName: 'Subflow 2',
+                            nodeMetadataMap: {
+                                directReplyAgentflow_0: {
+                                    name: 'directReplyAgentflow',
+                                    label: 'Direct Reply',
+                                    previousNodeIds: []
+                                }
+                            }
+                        }
+                    ]
+
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        mockStreamer,
+                        'test-chat-id',
+                        nodeMetadataMap,
+                        subgraphMetadata
+                    )
+
+                    // Parent start
+                    nodeStatusStreamer.streamNodeStatus('startAgentflow_0', 'FINISHED', { output: {}, state: {} }, undefined, [])
+
+                    // First subgraph
+                    nodeStatusStreamer.streamNodeStatus('llmAgentflow_0', 'FINISHED', { output: {}, state: {} }, undefined, ['executeFlowAgentflow_0'])
+
+                    // Second subgraph
+                    nodeStatusStreamer.streamNodeStatus('directReplyAgentflow_0', 'FINISHED', { output: {}, state: {} }, undefined, ['executeFlowAgentflow_1'])
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    expect(executedData.length).toBe(3)
+
+                    // First subgraph node
+                    expect(executedData[1].nodeId).toBe('llmAgentflow_0')
+                    expect(executedData[1].subgraphFlowId).toBe('subflow-1')
+
+                    // Second subgraph node
+                    expect(executedData[2].nodeId).toBe('directReplyAgentflow_0')
+                    expect(executedData[2].subgraphFlowId).toBe('subflow-2')
+                    // Should connect to last node of first subgraph
+                    expect(executedData[2].previousNodeIds).toEqual(['llmAgentflow_0'])
+                })
+            })
+
+            describe('Fallback Behavior', () => {
+                it('should create basic context when namespace provided but no metadata found', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        startAgentflow_0: {
+                            name: 'startAgentflow',
+                            label: 'Start',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    // No subgraph metadata
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        mockStreamer,
+                        'test-chat-id',
+                        nodeMetadataMap,
+                        []  // empty subgraph metadata
+                    )
+
+                    // Stream with namespace but no matching metadata
+                    nodeStatusStreamer.streamNodeStatus(
+                        'unknownNode_0',
+                        'FINISHED',
+                        { output: {}, state: {} },
+                        undefined,
+                        ['unknownExecuteFlow_0']
+                    )
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    // Should still mark as subgraph node with fallback values
+                    expect(executedData[0].isSubgraphNode).toBe(true)
+                    expect(executedData[0].parentExecuteFlowNodeId).toBe('unknownExecuteFlow_0')
+                    expect(executedData[0].subgraphFlowId).toBe('unknown')
+                    expect(executedData[0].subgraphDepth).toBe(1)
+                })
+            })
+
+            describe('Non-Streaming (API) Mode with Namespace', () => {
+                it('should collect executedData for subgraph nodes even without SSE streamer', () => {
+                    const nodeMetadataMap: NodeMetadataMap = {
+                        executeFlowAgentflow_0: {
+                            name: 'executeFlowAgentflow',
+                            label: 'Execute Flow',
+                            previousNodeIds: []
+                        }
+                    }
+
+                    const subgraphMetadata: SubgraphMetadata[] = [{
+                        executeFlowNodeId: 'executeFlowAgentflow_0',
+                        subgraphFlowId: 'subflow-api',
+                        subgraphFlowName: 'API Subflow',
+                        nodeMetadataMap: {
+                            llmAgentflow_0: {
+                                name: 'llmAgentflow',
+                                label: 'LLM',
+                                previousNodeIds: []
+                            }
+                        }
+                    }]
+
+                    // Create streamer WITHOUT sseStreamer (simulates non-streaming API call)
+                    nodeStatusStreamer = new NodeStatusStreamer(
+                        undefined,  // no SSE streamer
+                        'test-chat-id',
+                        nodeMetadataMap,
+                        subgraphMetadata
+                    )
+
+                    // Stream subgraph node with namespace
+                    nodeStatusStreamer.streamNodeStatus(
+                        'llmAgentflow_0',
+                        'FINISHED',
+                        { output: { content: 'api response' }, state: {} },
+                        undefined,
+                        ['executeFlowAgentflow_0']
+                    )
+
+                    const executedData = nodeStatusStreamer.getExecutedData()
+
+                    // Should still collect the subgraph node data
+                    expect(executedData.length).toBe(1)
+                    expect(executedData[0].nodeId).toBe('llmAgentflow_0')
+                    expect(executedData[0].isSubgraphNode).toBe(true)
+                    expect(executedData[0].subgraphFlowId).toBe('subflow-api')
+                    expect(executedData[0].data.output.content).toBe('api response')
                 })
             })
         })

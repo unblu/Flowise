@@ -6,13 +6,55 @@ import logger from '../../../utils/logger'
 
 /**
  * Check if a graph execution was interrupted
+ * Recursively searches through tasks including subgraph tasks
  */
 export function checkForInterrupt(graphState: any): { isInterrupted: boolean; interruptPayload?: any } {
-    const interruptInfo = graphState?.tasks?.find((t: any) => t.interrupts?.length > 0)
-    const isInterrupted = !!interruptInfo
-    const interruptPayload = interruptInfo?.interrupts?.[0]?.value
+    // First check top-level tasks
+    const topLevelInterrupt = graphState?.tasks?.find((t: any) => t.interrupts?.length > 0)
+    if (topLevelInterrupt) {
+        return {
+            isInterrupted: true,
+            interruptPayload: topLevelInterrupt.interrupts[0]?.value
+        }
+    }
 
-    return { isInterrupted, interruptPayload }
+    // Recursively check subgraph tasks
+    // When getState is called with subgraphs: true, each task may have a nested 'state' property
+    // containing the subgraph's state, which also has a 'tasks' array
+    const interruptInSubgraph = findInterruptInTasks(graphState?.tasks)
+    if (interruptInSubgraph) {
+        return {
+            isInterrupted: true,
+            interruptPayload: interruptInSubgraph
+        }
+    }
+
+    return { isInterrupted: false }
+}
+
+/**
+ * Recursively search for interrupts in tasks, including nested subgraph tasks
+ */
+function findInterruptInTasks(tasks: any[]): any | undefined {
+    if (!tasks || !Array.isArray(tasks)) return undefined
+
+    for (const task of tasks) {
+        // Check if this task has interrupts
+        if (task.interrupts?.length > 0) {
+            return task.interrupts[0]?.value
+        }
+
+        // Check nested subgraph state if present
+        // When using getState with subgraphs: true, subgraph state is in task.state
+        if (task.state?.tasks) {
+            const nestedInterrupt = findInterruptInTasks(task.state.tasks)
+            if (nestedInterrupt) {
+                return nestedInterrupt
+            }
+        }
+    }
+
+    return undefined
 }
 
 /**
@@ -146,7 +188,36 @@ export function handleSuccess(
 ): NativeFlowExecutionResult {
     logger.debug(`[InterruptHandler] Handling successful completion`)
 
-    // Extract output from state
+    // Extract output from state with fallbacks
+    const output = extractOutput(finalState)
+
+    // Stream events if streamer available
+    // NOTE: We do NOT stream the output here because output is already streamed
+    // during node execution to avoid duplicate messages in the UI
+    if (streamer) {
+        streamer.streamFlowEvent('FINISHED')
+        streamer.streamEnd()
+    }
+
+    const executedData = streamer?.getExecutedData() || []
+    logger.debug(`[InterruptHandler] handleSuccess: output=${JSON.stringify(output)?.substring(0, 100)}, executedData.length=${executedData.length}, messages.length=${finalState?.messages?.length || 0}`)
+
+    return {
+        output,
+        executionId,
+        sessionId,
+        chatId,
+        threadId,
+        messages: formatMessages(finalState?.messages),
+        state: finalState?.state || {},
+        executedData
+    }
+}
+
+/**
+ * Extract output from state with fallbacks
+ */
+function extractOutput(finalState: any): any {
     let output = finalState?.output
 
     // If output is an object with 'content' property, extract the content
@@ -159,29 +230,7 @@ export function handleSuccess(
         output = finalState.messages[finalState.messages.length - 1].content
     }
 
-    // Stream events if streamer available
-    if (streamer) {
-        // NOTE: We do NOT stream the output here because:
-        // 1. For streaming mode, output is already streamed during node execution
-        //    (via executeWithStreaming -> streamCustomEvent or via node's own streaming)
-        // 2. Streaming it again here would cause duplicate messages in the UI
-        streamer.streamFlowEvent('FINISHED')
-        streamer.streamEnd()
-    }
-
-    // Get executed data from streamer
-    const executedData = streamer?.getExecutedData() || []
-
-    return {
-        output,
-        executionId,
-        sessionId,
-        chatId,
-        threadId,
-        messages: formatMessages(finalState?.messages),
-        state: finalState?.state || {},
-        executedData
-    }
+    return output
 }
 
 /**
