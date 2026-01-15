@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer'
 import fs from 'node:fs'
 import path from 'path'
 import { Platform } from '../../Interface'
+import logger from '../../utils/logger'
 
 const SMTP_HOST = process.env.SMTP_HOST
 const SMTP_PORT = parseInt(process.env.SMTP_PORT as string, 10)
@@ -29,7 +30,7 @@ const getEmailTemplate = (defaultTemplateName: string, userTemplatePath?: string
             return fs.readFileSync(userTemplatePath, 'utf8')
         }
     } catch (error) {
-        console.warn(`Failed to load custom template from ${userTemplatePath}, falling back to default`)
+        logger.warn({ templatePath: userTemplatePath }, 'Failed to load custom template, falling back to default')
     }
     return fs.readFileSync(path.join(__dirname, '../', 'emails', defaultTemplateName), 'utf8')
 }

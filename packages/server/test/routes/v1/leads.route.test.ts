@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function leadsRouteTest() {
     describe('Leads Route', () => {
@@ -50,7 +51,7 @@ export function leadsRouteTest() {
         describe(`POST ${route} - Create Lead`, () => {
             it('should create a new lead', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -72,7 +73,7 @@ export function leadsRouteTest() {
                     expect(response.body.email).toBe('john.doe@example.com')
                     expect(response.body.phone).toBe('+1234567890')
                 } else {
-                    console.log('Lead creation returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Lead creation returned status')
                 }
             })
 
@@ -88,7 +89,7 @@ export function leadsRouteTest() {
 
             it('should create lead with partial contact info', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -114,7 +115,7 @@ export function leadsRouteTest() {
         describe(`GET ${route} - Get All Leads`, () => {
             it('should get all leads for chatflow', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -129,7 +130,7 @@ export function leadsRouteTest() {
 
             it('should support pagination', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -153,7 +154,7 @@ export function leadsRouteTest() {
 
             it('should filter by chatId', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 

@@ -123,7 +123,7 @@ export class AgentFlowExecutor {
                 const stream = await compiledGraph.stream(initialState, config)
 
                 for await (const chunk of stream) {
-                    logger.debug(`[LangGraph] Stream chunk:`, JSON.stringify(chunk, null, 2))
+                    logger.debug({ chunk }, '[LangGraph] Stream chunk')
                     // Handle streaming updates
                     // For now, just collect the final state
                     if (chunk && typeof chunk === 'object') {

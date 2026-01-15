@@ -97,7 +97,7 @@ export abstract class BaseCommand extends Command {
 
                 await this.stopProcess()
             } catch (error) {
-                logger.error('There was an error shutting down Flowise...', error)
+                logger.error({ err: error }, 'There was an error shutting down Flowise')
             }
         }
     }
@@ -119,11 +119,11 @@ export abstract class BaseCommand extends Command {
         // Prevent throw new Error from crashing the app
         // TODO: Get rid of this and send proper error message to ui
         process.on('uncaughtException', (err) => {
-            logger.error('uncaughtException: ', err)
+            logger.error({ err }, 'uncaughtException')
         })
 
         process.on('unhandledRejection', (err) => {
-            logger.error('unhandledRejection: ', err)
+            logger.error({ err }, 'unhandledRejection')
         })
 
         const { flags } = await this.parse(this.constructor as any)

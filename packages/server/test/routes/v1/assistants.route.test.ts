@@ -2,6 +2,7 @@ import { StatusCodes } from 'http-status-codes'
 import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
+import logger from '../../../src/utils/logger'
 
 export function assistantsRouteTest() {
     describe('Assistants Route', () => {
@@ -44,7 +45,7 @@ export function assistantsRouteTest() {
         describe(`POST ${route} - Create Assistant`, () => {
             it('should create a new assistant', async () => {
                 if (!testCredentialId) {
-                    console.log('Skipping test: no test credential available')
+                    logger.debug('Skipping test: no test credential available')
                     return
                 }
 
@@ -74,7 +75,7 @@ export function assistantsRouteTest() {
                 } else {
                     // Expected to fail with test credentials
                     expect(response.status).toBe(StatusCodes.INTERNAL_SERVER_ERROR)
-                    console.log('Assistant creation failed as expected with test credentials')
+                    logger.debug('Assistant creation failed as expected with test credentials')
                 }
             })
 
@@ -90,7 +91,7 @@ export function assistantsRouteTest() {
 
             it('should create assistant with valid details', async () => {
                 if (!testCredentialId) {
-                    console.log('Skipping test: no test credential available')
+                    logger.debug('Skipping test: no test credential available')
                     return
                 }
 
@@ -121,7 +122,7 @@ export function assistantsRouteTest() {
                 } else {
                     // Expected to fail with test credentials
                     expect(response.status).toBe(StatusCodes.INTERNAL_SERVER_ERROR)
-                    console.log('Assistant creation failed as expected with test credentials')
+                    logger.debug('Assistant creation failed as expected with test credentials')
                 }
             })
         })

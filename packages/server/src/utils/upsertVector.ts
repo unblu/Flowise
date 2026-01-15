@@ -326,7 +326,7 @@ export const upsertVector = async (req: Request, isInternal: boolean = false) =>
             return result
         }
     } catch (e) {
-        logger.error('[server]: Error:', e)
+        logger.error({ err: e }, '[server] Error in upsertVector')
         appServer.metricsProvider?.incrementCounter(FLOWISE_METRIC_COUNTERS.VECTORSTORE_UPSERT, { status: FLOWISE_COUNTER_STATUS.FAILURE })
 
         if (e instanceof InternalFlowiseError && e.statusCode === StatusCodes.UNAUTHORIZED) {

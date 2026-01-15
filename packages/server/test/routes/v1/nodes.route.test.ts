@@ -2,6 +2,7 @@ import { StatusCodes } from 'http-status-codes'
 import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
+import logger from '../../../src/utils/logger'
 
 export function nodesRouteTest() {
     describe('Nodes Route', () => {
@@ -65,7 +66,7 @@ export function nodesRouteTest() {
         describe(`GET ${route}/:name - Get Node by Name`, () => {
             it('should get node by name', async () => {
                 if (!availableNodeName) {
-                    console.log('Skipping test: no node name available')
+                    logger.debug('Skipping test: no node name available')
                     return
                 }
 
@@ -88,7 +89,7 @@ export function nodesRouteTest() {
 
             it('should return node with inputs and outputs', async () => {
                 if (!availableNodeName) {
-                    console.log('Skipping test: no node name available')
+                    logger.debug('Skipping test: no node name available')
                     return
                 }
 
@@ -122,7 +123,7 @@ export function nodesRouteTest() {
         describe(`GET ${route}/category/:name - Get Nodes by Category`, () => {
             it('should get nodes by category', async () => {
                 if (!availableCategory) {
-                    console.log('Skipping test: no category available')
+                    logger.debug('Skipping test: no category available')
                     return
                 }
 
@@ -180,7 +181,7 @@ export function nodesRouteTest() {
                     const response = await request.get(`${route}/category/${category}`)
                     if (response.status === StatusCodes.OK && response.body.length > 0) {
                         expect(Array.isArray(response.body)).toBe(true)
-                        console.log(`Found ${response.body.length} nodes in category: ${category}`)
+                        logger.debug({ category, count: response.body.length }, 'Found nodes in category')
                         break // At least one category should have nodes
                     }
                 }

@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm'
+import logger from '../../src/utils/logger'
 
 /**
  * Interface for test fixtures that need to be cleaned up
@@ -49,14 +50,14 @@ export class FixtureManager {
             throw new Error('FixtureManager not initialized. Call initialize() first.')
         }
 
-        console.log(`🔧 [${this.name}]: Setting up fixtures...`)
+        logger.debug({ name: this.name }, '🔧 Setting up fixtures...')
 
         for (const [name, fixtureData] of this.fixtures.entries()) {
-            console.log(`  📦 Setting up fixture: ${name}`)
+            logger.debug({ fixture: name }, '  📦 Setting up fixture')
             fixtureData.setupResult = await fixtureData.fixture.setup(this.dataSource)
         }
 
-        console.log(`✅ [${this.name}]: All fixtures set up successfully`)
+        logger.debug({ name: this.name }, '✅ All fixtures set up successfully')
     }
 
     /**
@@ -64,25 +65,25 @@ export class FixtureManager {
      */
     async cleanupAll(): Promise<void> {
         if (!this.dataSource) {
-            console.warn(`⚠️  [${this.name}]: DataSource not available for cleanup`)
+            logger.warn({ name: this.name }, '⚠️ DataSource not available for cleanup')
             return
         }
 
-        console.log(`🧹 [${this.name}]: Cleaning up fixtures...`)
+        logger.debug({ name: this.name }, '🧹 Cleaning up fixtures...')
 
         // Cleanup in reverse order
         const fixturesArray = Array.from(this.fixtures.entries()).reverse()
 
         for (const [name, fixtureData] of fixturesArray) {
             try {
-                console.log(`  🗑️  Cleaning up fixture: ${name}`)
+                logger.debug({ fixture: name }, '  🗑️ Cleaning up fixture')
                 await fixtureData.fixture.cleanup(this.dataSource, fixtureData.setupResult)
             } catch (error) {
-                console.error(`  ❌ Error cleaning up fixture ${name}:`, error)
+                logger.error({ err: error, fixture: name }, '  ❌ Error cleaning up fixture')
             }
         }
 
-        console.log(`✅ [${this.name}]: All fixtures cleaned up`)
+        logger.debug({ name: this.name }, '✅ All fixtures cleaned up')
     }
 
     /**

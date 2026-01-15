@@ -24,7 +24,7 @@ export default class Start extends BaseCommand {
             const serverApp = Server.getInstance()
             if (serverApp) await serverApp.stopApp()
         } catch (error) {
-            logger.error('There was an error shutting down Flowise...', error)
+            logger.error({ err: error }, 'There was an error shutting down Flowise')
             await this.failExit()
         }
 

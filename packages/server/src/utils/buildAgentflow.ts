@@ -939,7 +939,7 @@ function combineNodeInputs(receivedInputs: Map<string, any>): any {
             }
         } catch (error) {
             // Log error but continue processing other inputs
-            console.error(`Error combining input from node ${sourceNodeId}:`, error)
+            logger.error({ err: error, sourceNodeId }, 'Error combining input from node')
             result.error = error as Error
         }
     }
@@ -1260,7 +1260,7 @@ const executeNode = async ({
                                         executionData: JSON.stringify(agentFlowExecutedData)
                                     })
                                 } catch (error) {
-                                    console.error(`  ❌ Error updating parent execution: ${getErrorMessage(error)}`)
+                                    logger.error({ err: error, parentExecutionId }, 'Error updating parent execution')
                                 }
                             }
                         }
@@ -1285,7 +1285,7 @@ const executeNode = async ({
                             results.state = updatedState
                         }
                     } catch (error) {
-                        console.error(`  ❌ Error in iteration ${i + 1}: ${getErrorMessage(error)}`)
+                        logger.error({ err: error, iteration: i + 1 }, 'Error in iteration')
                         iterationResults.push(`Error in iteration ${i + 1}: ${getErrorMessage(error)}`)
                     }
                 }
@@ -1816,7 +1816,7 @@ export const executeAgentFlow = async ({
             logger.debug(`   📝 Using parent execution ID: ${parentExecutionId} for recursive call`)
             newExecution = parentExecution
         } else {
-            console.warn(`   ⚠️ Parent execution ID ${parentExecutionId} not found, will create new execution`)
+            logger.warn({ parentExecutionId }, 'Parent execution ID not found, will create new execution')
             newExecution = await addExecution(appDataSource, chatflowid, agentFlowExecutedData, sessionId, workspaceId)
             parentExecutionId = newExecution.id
         }

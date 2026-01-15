@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function feedbackRouteTest() {
     describe('Feedback Route', () => {
@@ -53,7 +54,7 @@ export function feedbackRouteTest() {
         describe(`POST ${route} - Create Feedback`, () => {
             it('should create feedback for a chat message', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -76,13 +77,13 @@ export function feedbackRouteTest() {
                     createdFeedbackId = response.body.id
                 } else {
                     // Might fail if dependencies are not met
-                    console.log('Feedback creation returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Feedback creation returned status')
                 }
             })
 
             it('should validate required fields', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -99,7 +100,7 @@ export function feedbackRouteTest() {
         describe(`GET ${route} - Get All Feedback`, () => {
             it('should get all feedback for chatflow', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -115,7 +116,7 @@ export function feedbackRouteTest() {
 
             it('should support sorting and filtering', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -134,7 +135,7 @@ export function feedbackRouteTest() {
         describe(`PUT ${route}/:id - Update Feedback`, () => {
             it('should update feedback content', async () => {
                 if (!testChatflowId || !createdFeedbackId) {
-                    console.log('Skipping test: no test data available')
+                    logger.debug('Skipping test: no test data available')
                     return
                 }
 
@@ -158,7 +159,7 @@ export function feedbackRouteTest() {
 
             it('should handle updating non-existent feedback', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 

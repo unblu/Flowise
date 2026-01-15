@@ -169,11 +169,12 @@ function isBase64Image(value: string): boolean {
 }
 
 /**
- * Log a formatted event as JSON
+ * Log a formatted event
+ * Uses Pino's structured logging - object first, message second
  */
 export function logEvent(event: BaseLogEvent & { data?: any; nodeId?: string }): void {
-    const jsonString = JSON.stringify(event)
-    logger.info(jsonString)
+    const { cat, event: eventName, ...rest } = event
+    logger.info({ langgraph: { cat, event: eventName, ...rest } }, `[LangGraph:${cat}] ${eventName}`)
 }
 
 /**

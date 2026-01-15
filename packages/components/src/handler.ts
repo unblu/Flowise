@@ -1,6 +1,7 @@
-import { Logger } from 'winston'
+import { Logger } from 'pino'
 import { URL } from 'url'
 import { v4 as uuidv4 } from 'uuid'
+import logger from './logger'
 import { Client } from 'langsmith'
 import CallbackHandler from 'langfuse-langchain'
 import lunary from 'lunary'
@@ -78,7 +79,7 @@ function getArizeTracer(options: ArizeTracerOptions): Tracer | undefined {
         }
         return tracerProvider.getTracer(`arize-tracer-${uuidv4().toString()}`)
     } catch (err) {
-        if (process.env.DEBUG === 'true') console.error(`Error setting up Arize tracer: ${err.message}`)
+        logger.debug({ err }, 'Error setting up Arize tracer')
         return undefined
     }
 }
@@ -132,7 +133,7 @@ export function getPhoenixTracer(options: PhoenixTracerOptions): Tracer | undefi
         }
         return tracerProvider.getTracer(`phoenix-tracer-${uuidv4().toString()}`)
     } catch (err) {
-        if (process.env.DEBUG === 'true') console.error(`Error setting up Phoenix tracer: ${err.message}`)
+        logger.debug({ err }, 'Error setting up Phoenix tracer')
         return undefined
     }
 }
@@ -176,7 +177,7 @@ function getOpikTracer(options: OpikTracerOptions): Tracer | undefined {
         }
         return tracerProvider.getTracer(`opik-tracer-${uuidv4().toString()}`)
     } catch (err) {
-        if (process.env.DEBUG === 'true') console.error(`Error setting up Opik tracer: ${err.message}`)
+        logger.debug({ err }, 'Error setting up Opik tracer')
         return undefined
     }
 }
@@ -253,14 +254,14 @@ export class ConsoleCallbackHandler extends BaseTracer {
     onChainStart(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
 
-        this.logger.verbose(
+        this.logger.debug(
             `[${this.orgId}]: [chain/start] [${crumbs}] Entering Chain run with input: ${tryJsonStringify(run.inputs, '[inputs]')}`
         )
     }
 
     onChainEnd(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
-        this.logger.verbose(
+        this.logger.debug(
             `[${this.orgId}]: [chain/end] [${crumbs}] [${elapsed(run)}] Exiting Chain run with output: ${tryJsonStringify(
                 run.outputs,
                 '[outputs]'
@@ -270,7 +271,7 @@ export class ConsoleCallbackHandler extends BaseTracer {
 
     onChainError(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
-        this.logger.verbose(
+        this.logger.debug(
             `[${this.orgId}]: [chain/error] [${crumbs}] [${elapsed(run)}] Chain run errored with error: ${tryJsonStringify(
                 run.error,
                 '[error]'
@@ -281,12 +282,12 @@ export class ConsoleCallbackHandler extends BaseTracer {
     onLLMStart(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
         const inputs = 'prompts' in run.inputs ? { prompts: (run.inputs.prompts as string[]).map((p) => p.trim()) } : run.inputs
-        this.logger.verbose(`[${this.orgId}]: [llm/start] [${crumbs}] Entering LLM run with input: ${tryJsonStringify(inputs, '[inputs]')}`)
+        this.logger.debug(`[${this.orgId}]: [llm/start] [${crumbs}] Entering LLM run with input: ${tryJsonStringify(inputs, '[inputs]')}`)
     }
 
     onLLMEnd(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
-        this.logger.verbose(
+        this.logger.debug(
             `[${this.orgId}]: [llm/end] [${crumbs}] [${elapsed(run)}] Exiting LLM run with output: ${tryJsonStringify(
                 run.outputs,
                 '[response]'
@@ -296,7 +297,7 @@ export class ConsoleCallbackHandler extends BaseTracer {
 
     onLLMError(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
-        this.logger.verbose(
+        this.logger.debug(
             `[${this.orgId}]: [llm/error] [${crumbs}] [${elapsed(run)}] LLM run errored with error: ${tryJsonStringify(
                 run.error,
                 '[error]'
@@ -306,19 +307,19 @@ export class ConsoleCallbackHandler extends BaseTracer {
 
     onToolStart(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
-        this.logger.verbose(`[${this.orgId}]: [tool/start] [${crumbs}] Entering Tool run with input: "${run.inputs.input?.trim()}"`)
+        this.logger.debug(`[${this.orgId}]: [tool/start] [${crumbs}] Entering Tool run with input: "${run.inputs.input?.trim()}"`)
     }
 
     onToolEnd(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
-        this.logger.verbose(
+        this.logger.debug(
             `[${this.orgId}]: [tool/end] [${crumbs}] [${elapsed(run)}] Exiting Tool run with output: "${run.outputs?.output?.trim()}"`
         )
     }
 
     onToolError(run: Run) {
         const crumbs = this.getBreadcrumbs(run)
-        this.logger.verbose(
+        this.logger.debug(
             `[${this.orgId}]: [tool/error] [${crumbs}] [${elapsed(run)}] Tool run errored with error: ${tryJsonStringify(
                 run.error,
                 '[error]'
@@ -329,7 +330,7 @@ export class ConsoleCallbackHandler extends BaseTracer {
     onAgentAction(run: Run) {
         const agentRun = run as AgentRun
         const crumbs = this.getBreadcrumbs(run)
-        this.logger.verbose(
+        this.logger.debug(
             `[${this.orgId}]: [agent/action] [${crumbs}] Agent selected action: ${tryJsonStringify(
                 agentRun.actions[agentRun.actions.length - 1],
                 '[action]'

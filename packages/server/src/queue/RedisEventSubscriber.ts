@@ -59,12 +59,10 @@ export class RedisEventSubscriber {
         })
 
         this.redisSubscriber.on('error', (err) => {
-            logger.error(`[RedisEventSubscriber] Redis client error:`, {
-                error: err,
-                isReady: this.redisSubscriber.isReady,
-                isOpen: this.redisSubscriber.isOpen,
-                subscribedChannelsCount: this.subscribedChannels.size
-            })
+            logger.error(
+                { err, isReady: this.redisSubscriber.isReady, isOpen: this.redisSubscriber.isOpen, subscribedChannelsCount: this.subscribedChannels.size },
+                '[RedisEventSubscriber] Redis client error'
+            )
         })
 
         this.redisSubscriber.on('end', () => {

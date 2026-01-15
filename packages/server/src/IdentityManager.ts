@@ -25,6 +25,8 @@ import { UsageCacheManager } from './UsageCacheManager'
 import { GeneralErrorMessage, LICENSE_QUOTAS } from './utils/constants'
 import { ENTERPRISE_FEATURE_FLAGS } from './utils/quotaUsage'
 import Stripe from 'stripe'
+import logger from './utils/logger'
+
 export class IdentityManager {
     private static instance: IdentityManager
     private stripeManager?: StripeManager
@@ -80,7 +82,7 @@ export class IdentityManager {
             })
             return decoded
         } catch (error) {
-            console.error('Error verifying license key:', error)
+            logger.error({ err: error }, 'Error verifying license key')
             return null
         }
     }
@@ -131,7 +133,7 @@ export class IdentityManager {
                     else if (LICENSE_URL.includes('v2')) this.currentInstancePlatform = response.data?.platform
                     else throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, GeneralErrorMessage.UNHANDLED_EDGE_CASE)
                 } catch (error) {
-                    console.error('Error verifying license key:', error)
+                    logger.error({ err: error }, 'Error verifying license key')
                     this.licenseValid = false
                     this.currentInstancePlatform = Platform.ENTERPRISE
                     return
@@ -410,7 +412,7 @@ export class IdentityManager {
                 subscriptionId: subscription.id
             }
         } catch (error) {
-            console.error('Error creating Stripe user and subscription:', error)
+            logger.error({ err: error }, 'Error creating Stripe user and subscription')
             throw error
         }
     }

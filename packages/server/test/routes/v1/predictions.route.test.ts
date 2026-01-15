@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function predictionsRouteTest() {
     describe('Predictions Route', () => {
@@ -57,7 +58,7 @@ export function predictionsRouteTest() {
         describe(`POST ${route} - Create Prediction`, () => {
             it('should accept prediction request with question', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -81,13 +82,13 @@ export function predictionsRouteTest() {
                         StatusCodes.INTERNAL_SERVER_ERROR,
                         StatusCodes.PRECONDITION_FAILED
                     ]).toContain(response.status)
-                    console.log('Prediction returned status:', response.status, '(expected due to incomplete flow setup)')
+                    logger.debug({ status: response.status }, 'Prediction returned status (expected due to incomplete flow setup)')
                 }
             })
 
             it('should validate required fields', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -123,7 +124,7 @@ export function predictionsRouteTest() {
 
             it('should accept prediction with history', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -154,7 +155,7 @@ export function predictionsRouteTest() {
 
             it('should accept prediction with overrideConfig', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -185,7 +186,7 @@ export function predictionsRouteTest() {
 
             it('should handle streaming parameter', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 

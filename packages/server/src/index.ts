@@ -162,7 +162,7 @@ export class App {
 
             logger.info('🎉 [server]: All initialization steps completed successfully!')
         } catch (error) {
-            logger.error('❌ [server]: Error during Data Source initialization:', error)
+            logger.error({ err: error }, '❌ [server]: Error during Data Source initialization')
             throw error
         }
     }
@@ -410,7 +410,7 @@ export async function start(): Promise<void> {
         await initI18n()
         logger.info('🌐 [server]: i18n initialized successfully')
     } catch (error) {
-        logger.error('❌ [server]: Failed to initialize i18n:', error)
+        logger.error({ err: error }, '❌ [server]: Failed to initialize i18n')
         throw error
     }
 

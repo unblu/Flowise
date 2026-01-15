@@ -3,6 +3,7 @@ import { Request } from 'express'
 import { UsageCacheManager } from './UsageCacheManager'
 import { UserPlan } from './Interface'
 import { LICENSE_QUOTAS } from './utils/constants'
+import logger from './utils/logger'
 
 export class StripeManager {
     private static instance: StripeManager
@@ -62,7 +63,7 @@ export class StripeManager {
 
             return productId
         } catch (error) {
-            console.error('Error getting product ID from subscription:', error)
+            logger.error({ err: error }, 'Error getting product ID from subscription')
             throw error
         }
     }
@@ -152,7 +153,7 @@ export class StripeManager {
 
             return { url: portalSession.url }
         } catch (error) {
-            console.error('Error creating customer portal session:', error)
+            logger.error({ err: error }, 'Error creating customer portal session')
             throw error
         }
     }
@@ -245,7 +246,7 @@ export class StripeManager {
 
             return { quantity: additionalSeatsItem?.quantity || 0, includedSeats: quotas[LICENSE_QUOTAS.USERS_LIMIT] }
         } catch (error) {
-            console.error('Error getting additional seats quantity:', error)
+            logger.error({ err: error }, 'Error getting additional seats quantity')
             throw error
         }
     }
@@ -262,7 +263,7 @@ export class StripeManager {
 
             return customer
         } catch (error) {
-            console.error('Error retrieving customer with default source:', error)
+            logger.error({ err: error }, 'Error retrieving customer with default source')
             throw error
         }
     }
@@ -354,7 +355,7 @@ export class StripeManager {
                 currentPeriodEnd: subscription.current_period_end
             }
         } catch (error) {
-            console.error('Error calculating additional seats proration:', error)
+            logger.error({ err: error }, 'Error calculating additional seats proration')
             throw error
         }
     }
@@ -418,7 +419,7 @@ export class StripeManager {
                 invoice: invoice.data[0]
             }
         } catch (error) {
-            console.error('Error updating additional seats:', error)
+            logger.error({ err: error }, 'Error updating additional seats')
             throw error
         }
     }
@@ -490,7 +491,7 @@ export class StripeManager {
                 eligibleForFirstMonthFree
             }
         } catch (error) {
-            console.error('Error calculating plan proration:', error)
+            logger.error({ err: error }, 'Error calculating plan proration')
             throw error
         }
     }
@@ -599,7 +600,7 @@ export class StripeManager {
                 invoice: invoice.data[0]
             }
         } catch (error) {
-            console.error('Error updating subscription plan:', error)
+            logger.error({ err: error }, 'Error updating subscription plan')
             throw error
         }
     }

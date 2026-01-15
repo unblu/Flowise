@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function flowConfigRouteTest() {
     describe('Flow Config Route', () => {
@@ -61,7 +62,7 @@ export function flowConfigRouteTest() {
         describe(`GET ${route}/:id - Get Single Flow Config`, () => {
             it('should get flow config for chatflow', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -73,7 +74,7 @@ export function flowConfigRouteTest() {
                     // Flow config should be an object
                     expect(typeof response.body).toBe('object')
                 } else {
-                    console.log('Get flow config returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Get flow config returned status')
                 }
             })
 
@@ -92,7 +93,7 @@ export function flowConfigRouteTest() {
 
             it('should return config with node information', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -108,7 +109,7 @@ export function flowConfigRouteTest() {
 
             it('should handle multiple config requests', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -147,7 +148,7 @@ export function flowConfigRouteTest() {
         describe('Flow Config for Different Chatflow Types', () => {
             it('should get config for CHATFLOW type', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -192,7 +193,7 @@ export function flowConfigRouteTest() {
         describe('Flow Config with Query Parameters', () => {
             it('should handle query parameters', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
