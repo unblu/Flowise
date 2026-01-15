@@ -52,8 +52,8 @@ export class AgentFlowGraphBuilder {
         logger.info(`[LangGraph] Building graph for chatflow ${chatflowId}`)
         logger.info(`[LangGraph] Total nodes: ${nodes.length}`)
         logger.info(`[LangGraph] Total edges: ${edges.length}`)
-        logger.info(`[LangGraph] All nodes:`, JSON.stringify(nodes.map(n => ({ id: n.id, name: n.data.name, label: n.data.label })), null, 2))
-        logger.info(`[LangGraph] All edges:`, JSON.stringify(edges.map(e => ({ source: e.source, target: e.target, targetHandle: e.targetHandle })), null, 2))
+        logger.info({ nodes: nodes.map(n => ({ id: n.id, name: n.data.name, label: n.data.label })) }, '[LangGraph] All nodes')
+        logger.info({ edges: edges.map(e => ({ source: e.source, target: e.target, targetHandle: e.targetHandle })) }, '[LangGraph] All edges')
 
         // Create new StateGraph with our state channels
         const graph = new StateGraph<AgentFlowState>({ channels: agentFlowStateChannels } as any)

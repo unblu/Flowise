@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function marketplacesRouteTest() {
     describe('Marketplaces Route', () => {
@@ -56,7 +57,7 @@ export function marketplacesRouteTest() {
                     expect(Array.isArray(response.body)).toBe(true)
                 } else {
                     // Might fail due to permissions or external API
-                    console.log('Get templates returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Get templates returned status')
                 }
             })
 
@@ -86,7 +87,7 @@ export function marketplacesRouteTest() {
         describe(`POST ${route}/custom - Save Custom Template`, () => {
             it('should create a custom template from chatflow', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -115,7 +116,7 @@ export function marketplacesRouteTest() {
                         expect(response.body.type).toBe('Chatflow')
                     }
                 } else {
-                    console.log('Create custom template returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Create custom template returned status')
                 }
             })
 
@@ -171,7 +172,7 @@ export function marketplacesRouteTest() {
                     expect(response.body).toBeDefined()
                     expect(Array.isArray(response.body)).toBe(true)
                 } else {
-                    console.log('Get custom templates returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Get custom templates returned status')
                 }
             })
 
@@ -222,7 +223,7 @@ export function marketplacesRouteTest() {
         describe(`DELETE ${route}/custom/:id - Delete Custom Template`, () => {
             it('should delete custom template', async () => {
                 if (!createdTemplateId) {
-                    console.log('Skipping test: no custom template available')
+                    logger.debug('Skipping test: no custom template available')
                     return
                 }
 
@@ -240,7 +241,7 @@ export function marketplacesRouteTest() {
                         expect(deletedTemplate).toBeUndefined()
                     }
                 } else {
-                    console.log('Delete template returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Delete template returned status')
                 }
             })
 

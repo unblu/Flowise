@@ -5,6 +5,7 @@ import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../fixtures'
 import chatflowsService from '../../src/services/chatflows'
 import { IHumanInput } from 'flowise-components'
+import logger from '../../src/utils/logger'
 
 export function agentflowHumanInputTest() {
     describe('Agentflow Human Input Handling', () => {
@@ -525,7 +526,7 @@ export function agentflowHumanInputTest() {
                             testWorkspaceId
                         )
                     } catch (error) {
-                        console.error('Subworkflow cleanup error:', error)
+                        logger.error({ err: error }, 'Subworkflow cleanup error')
                     }
                 }
             })
@@ -553,7 +554,7 @@ export function agentflowHumanInputTest() {
                         testWorkspaceId
                     )
                 } catch (error) {
-                    console.error('Cleanup error:', error)
+                    logger.error({ err: error }, 'Cleanup error')
                 }
             }
         })

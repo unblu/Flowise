@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { ChatFlow } from '../database/entities/ChatFlow'
 import { addChatflowsCount } from './addChatflowsCount'
 import { Platform } from '../Interface'
+import logger from './logger'
 
 /**
  * Returns the api key path
@@ -149,7 +150,7 @@ export const migrateApiKeysFromJsonToDb = async (appDataSource: DataSource, plat
                     fs.unlinkSync(getAPIKeyPath())
                 }
             } catch (error) {
-                console.error('Error migrating API keys from JSON to DB', error)
+                logger.error({ err: error }, 'Error migrating API keys from JSON to DB')
             }
         }
     }

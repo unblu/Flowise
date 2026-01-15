@@ -20,6 +20,7 @@ import { NodeVM } from '@flowiseai/nodevm'
 import { Sandbox } from '@e2b/code-interpreter'
 import { secureFetch, checkDenyList, secureAxiosRequest } from './httpSecurity'
 import JSON5 from 'json5'
+import logger from './logger'
 
 export const numberOrExpressionRegex = '^(\\d+\\.?\\d*|{{.*}})$' //return true if string consists only numbers OR expression {{}}
 export const notEmptyRegex = '(.|\\s)*\\S(.|\\s)*' //return true if string is not empty or blank
@@ -324,23 +325,23 @@ export const getAvailableURLs = async (url: string, limit: number) => {
     try {
         const availableUrls: string[] = []
 
-        console.info(`Crawling: ${url}`)
+        logger.debug({ url }, 'Crawling URL')
         availableUrls.push(url)
 
         const response = await axios.get(url)
         const $ = load(response.data)
 
         const relativeLinks = $("a[href^='/']")
-        console.info(`Available Relative Links: ${relativeLinks.length}`)
+        logger.debug({ count: relativeLinks.length }, 'Available relative links')
         if (relativeLinks.length === 0) return availableUrls
 
         limit = Math.min(limit + 1, relativeLinks.length) // limit + 1 is because index start from 0 and index 0 is occupy by url
-        console.info(`True Limit: ${limit}`)
+        logger.debug({ limit }, 'True limit')
 
         // availableUrls.length cannot exceed limit
         for (let i = 0; availableUrls.length < limit; i++) {
             if (i === limit) break // some links are repetitive so it won't added into the array which cause the length to be lesser
-            console.info(`index: ${i}`)
+            logger.debug({ index: i }, 'Processing index')
             const element = relativeLinks[i]
 
             const relativeUrl = $(element).attr('href')
@@ -349,7 +350,7 @@ export const getAvailableURLs = async (url: string, limit: number) => {
             const absoluteUrl = new URL(relativeUrl, url).toString()
             if (!availableUrls.includes(absoluteUrl)) {
                 availableUrls.push(absoluteUrl)
-                console.info(`Found unique relative link: ${absoluteUrl}`)
+                logger.debug({ absoluteUrl }, 'Found unique relative link')
             }
         }
 
@@ -374,7 +375,7 @@ function getURLsFromHTML(htmlBody: string, baseURL: string): string[] {
             const urlObj = new URL(linkElement.href, baseURL)
             urls.push(urlObj.href)
         } catch (err) {
-            if (process.env.DEBUG === 'true') console.error(`error with scraped URL: ${err.message}`)
+            logger.debug({ err, baseURL }, 'Error with scraped URL')
             continue
         }
     }
@@ -420,18 +421,18 @@ async function crawl(baseURL: string, currentURL: string, pages: string[], limit
 
     pages.push(normalizeCurrentURL)
 
-    if (process.env.DEBUG === 'true') console.info(`actively crawling ${currentURL}`)
+    logger.debug({ currentURL }, 'Actively crawling')
     try {
         const resp = await secureFetch(currentURL)
 
         if (resp.status > 399) {
-            if (process.env.DEBUG === 'true') console.error(`error in fetch with status code: ${resp.status}, on page: ${currentURL}`)
+            logger.debug({ status: resp.status, currentURL }, 'Error in fetch with status code')
             return pages
         }
 
         const contentType: string | null = resp.headers.get('content-type')
         if ((contentType && !contentType.includes('text/html')) || !contentType) {
-            if (process.env.DEBUG === 'true') console.error(`non html response, content type: ${contentType}, on page: ${currentURL}`)
+            logger.debug({ contentType, currentURL }, 'Non HTML response')
             return pages
         }
 
@@ -441,7 +442,7 @@ async function crawl(baseURL: string, currentURL: string, pages: string[], limit
             pages = await crawl(baseURL, nextURL, pages, limit)
         }
     } catch (err) {
-        if (process.env.DEBUG === 'true') console.error(`error in fetch url: ${err.message}, on page: ${currentURL}`)
+        logger.debug({ err, currentURL }, 'Error in fetch URL')
     }
     return pages
 }
@@ -476,25 +477,25 @@ export function getURLsFromXML(xmlBody: string, limit: number): string[] {
 
 export async function xmlScrape(currentURL: string, limit: number): Promise<string[]> {
     let urls: string[] = []
-    if (process.env.DEBUG === 'true') console.info(`actively scarping ${currentURL}`)
+    logger.debug({ currentURL }, 'Actively scraping')
     try {
         const resp = await secureFetch(currentURL)
 
         if (resp.status > 399) {
-            if (process.env.DEBUG === 'true') console.error(`error in fetch with status code: ${resp.status}, on page: ${currentURL}`)
+            logger.debug({ status: resp.status, currentURL }, 'Error in fetch with status code')
             return urls
         }
 
         const contentType: string | null = resp.headers.get('content-type')
         if ((contentType && !contentType.includes('application/xml') && !contentType.includes('text/xml')) || !contentType) {
-            if (process.env.DEBUG === 'true') console.error(`non xml response, content type: ${contentType}, on page: ${currentURL}`)
+            logger.debug({ contentType, currentURL }, 'Non XML response')
             return urls
         }
 
         const xmlBody = await resp.text()
         urls = getURLsFromXML(xmlBody, limit)
     } catch (err) {
-        if (process.env.DEBUG === 'true') console.error(`error in fetch url: ${err.message}, on page: ${currentURL}`)
+        logger.debug({ err, currentURL }, 'Error in fetch URL')
     }
     return urls
 }
@@ -592,7 +593,7 @@ const decryptCredentialData = async (encryptedData: string): Promise<ICommonObje
                 decryptedDataStr = decryptedData.toString(enc.Utf8)
             }
         } catch (error) {
-            console.error(error)
+            logger.error({ err: error }, 'Failed to decrypt credential data from AWS Secrets Manager')
             throw new Error('Failed to decrypt credential data.')
         }
     } else {
@@ -606,7 +607,7 @@ const decryptCredentialData = async (encryptedData: string): Promise<ICommonObje
     try {
         return JSON.parse(decryptedDataStr)
     } catch (e) {
-        console.error(e)
+        logger.error({ err: e }, 'Credentials could not be decrypted')
         throw new Error('Credentials could not be decrypted.')
     }
 }
@@ -1332,7 +1333,7 @@ export const refreshOAuth2Token = async (
 
                 return updatedCredentialData
             } catch (error) {
-                console.error('Failed to refresh access token:', error)
+                logger.error({ err: error }, 'Failed to refresh access token')
                 throw new Error(
                     `Failed to refresh access token: ${
                         error instanceof Error ? error.message : 'Unknown error'

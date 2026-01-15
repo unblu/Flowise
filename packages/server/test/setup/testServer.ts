@@ -1,6 +1,7 @@
 import { setupTestDatabase, teardownTestDatabase, getTestDataSource } from './testDatabase'
 import { createTestFixtures, cleanupTestFixtures, TestFixtures } from '../fixtures'
 import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
+import logger from '../../src/utils/logger'
 
 let testFixtures: TestFixtures | null = null
 
@@ -18,7 +19,7 @@ export async function setupTestServer() {
 
     // 3. Create test fixtures
     testFixtures = await createTestFixtures(dataSource)
-    console.log('✅ Test fixtures created')
+    logger.debug('✅ Test fixtures created')
 
     return { dataSource, fixtures: testFixtures }
 }
@@ -30,7 +31,7 @@ export async function teardownTestServer() {
     if (testFixtures) {
         await cleanupTestFixtures(dataSource)
         testFixtures = null
-        console.log('✅ Test fixtures cleaned up')
+        logger.debug('✅ Test fixtures cleaned up')
     }
 
     // 2. Teardown database
@@ -40,7 +41,7 @@ export async function teardownTestServer() {
     const appServer = getRunningExpressApp()
     if (appServer) {
         await appServer.stopApp()
-        console.log('✅ Test server stopped')
+        logger.debug('✅ Test server stopped')
     }
 }
 

@@ -106,7 +106,7 @@ export class UnbluUserProvisioningService {
                 ownerRole
             }
         } catch (error) {
-            logger.error('[Unblu Provisioning] Failed to provision user:', error)
+            logger.error({ err: error }, '[Unblu Provisioning] Failed to provision user')
             throw new InternalFlowiseError(
                 StatusCodes.INTERNAL_SERVER_ERROR,
                 `Failed to provision user: ${error instanceof Error ? error.message : 'Unknown error'}`

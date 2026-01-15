@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function executionsRouteTest() {
     describe('Executions Route', () => {
@@ -69,7 +70,7 @@ export function executionsRouteTest() {
                     expect(Array.isArray(executions)).toBe(true)
                 } else {
                     // Might fail if permissions are not set correctly
-                    console.log('Get executions returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Get executions returned status')
                 }
             })
 
@@ -88,7 +89,7 @@ export function executionsRouteTest() {
 
             it('should filter by agentflowId', async () => {
                 if (!testAgentflowId) {
-                    console.log('Skipping test: no test agentflow available')
+                    logger.debug('Skipping test: no test agentflow available')
                     return
                 }
 
@@ -166,7 +167,7 @@ export function executionsRouteTest() {
                             expect(response.body.id).toBe(testExecutionId)
                         }
                     } else {
-                        console.log('No executions available to test GET by ID')
+                        logger.debug('No executions available to test GET by ID')
                     }
                 }
             })
@@ -175,7 +176,7 @@ export function executionsRouteTest() {
         describe(`PUT ${route}/:id - Update Execution`, () => {
             it('should update execution state', async () => {
                 if (!testExecutionId) {
-                    console.log('Skipping test: no test execution available')
+                    logger.debug('Skipping test: no test execution available')
                     return
                 }
 
@@ -189,7 +190,7 @@ export function executionsRouteTest() {
                 if (response.status === StatusCodes.OK) {
                     expect(response.body).toBeDefined()
                 } else {
-                    console.log('Update execution returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Update execution returned status')
                 }
             })
 
@@ -215,7 +216,7 @@ export function executionsRouteTest() {
 
             it('should delete execution by id', async () => {
                 if (!testExecutionId) {
-                    console.log('Skipping test: no test execution available')
+                    logger.debug('Skipping test: no test execution available')
                     return
                 }
 
@@ -229,13 +230,13 @@ export function executionsRouteTest() {
                     const getResponse = await request.get(`${route}/${testExecutionId}`)
                     expect([StatusCodes.NOT_FOUND, StatusCodes.INTERNAL_SERVER_ERROR]).toContain(getResponse.status)
                 } else {
-                    console.log('Delete execution returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Delete execution returned status')
                 }
             })
 
             it('should support bulk delete by query', async () => {
                 if (!testAgentflowId) {
-                    console.log('Skipping test: no test agentflow available')
+                    logger.debug('Skipping test: no test agentflow available')
                     return
                 }
 
@@ -248,7 +249,7 @@ export function executionsRouteTest() {
                 if (response.status === StatusCodes.OK) {
                     expect(response.body).toBeDefined()
                 } else {
-                    console.log('Bulk delete returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Bulk delete returned status')
                 }
             })
         })

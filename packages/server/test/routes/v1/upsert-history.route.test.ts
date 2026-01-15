@@ -3,6 +3,7 @@ import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
 import { EnumChatflowType } from '../../../src/database/entities/ChatFlow'
+import logger from '../../../src/utils/logger'
 
 export function upsertHistoryRouteTest() {
     describe('Upsert History Route', () => {
@@ -68,7 +69,7 @@ export function upsertHistoryRouteTest() {
                     const history = Array.isArray(response.body) ? response.body : response.body.data || []
                     expect(Array.isArray(history)).toBe(true)
                 } else {
-                    console.log('Get upsert history returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Get upsert history returned status')
                 }
             })
 
@@ -87,7 +88,7 @@ export function upsertHistoryRouteTest() {
 
             it('should filter by chatflowid', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -110,13 +111,13 @@ export function upsertHistoryRouteTest() {
                         testUpsertHistoryIds = history.map((item: any) => item.id)
                     }
                 } else {
-                    console.log('Filter by chatflowid returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Filter by chatflowid returned status')
                 }
             })
 
             it('should support date range filtering', async () => {
                 if (!testChatflowId) {
-                    console.log('Skipping test: no test chatflow available')
+                    logger.debug('Skipping test: no test chatflow available')
                     return
                 }
 
@@ -168,7 +169,7 @@ export function upsertHistoryRouteTest() {
                 if (response.status === StatusCodes.OK) {
                     expect(response.body).toBeDefined()
                 } else {
-                    console.log('Patch delete with empty array returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Patch delete with empty array returned status')
                 }
             })
 
@@ -184,7 +185,7 @@ export function upsertHistoryRouteTest() {
 
             it('should patch delete upsert history by ids', async () => {
                 if (testUpsertHistoryIds.length === 0) {
-                    console.log('Skipping test: no upsert history available to delete')
+                    logger.debug('Skipping test: no upsert history available to delete')
                     return
                 }
 
@@ -209,7 +210,7 @@ export function upsertHistoryRouteTest() {
                         }
                     }
                 } else {
-                    console.log('Patch delete returned status:', response.status)
+                    logger.debug({ status: response.status }, 'Patch delete returned status')
                 }
             })
 

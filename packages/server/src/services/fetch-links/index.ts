@@ -2,6 +2,7 @@ import { webCrawl, xmlScrape, checkDenyList } from 'flowise-components'
 import { StatusCodes } from 'http-status-codes'
 import { InternalFlowiseError } from '../../errors/internalFlowiseError'
 import { getErrorMessage } from '../../errors/utils'
+import logger from '../../utils/logger'
 
 const getAllLinks = async (requestUrl: string, relativeLinksMethod: string, queryLimit: string): Promise<any> => {
     try {
@@ -15,9 +16,9 @@ const getAllLinks = async (requestUrl: string, relativeLinksMethod: string, quer
             )
         }
         const limit = parseInt(queryLimit)
-        if (process.env.DEBUG === 'true') console.info(`Start ${relativeLinksMethod}`)
+        logger.debug({ relativeLinksMethod }, 'Start fetching links')
         const links: string[] = relativeLinksMethod === 'webCrawl' ? await webCrawl(url, limit) : await xmlScrape(url, limit)
-        if (process.env.DEBUG === 'true') console.info(`Finish ${relativeLinksMethod}`)
+        logger.debug({ relativeLinksMethod, linkCount: links.length }, 'Finish fetching links')
         const dbResponse = {
             status: 'OK',
             links

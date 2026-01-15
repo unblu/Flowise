@@ -2,6 +2,7 @@ import { StatusCodes } from 'http-status-codes'
 import { authenticatedRequest } from '../../helpers/authHelpers'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../../fixtures'
 import { getRunningExpressApp } from '../../../src/utils/getRunningExpressApp'
+import logger from '../../../src/utils/logger'
 
 export function documentStoreRouteTest() {
     describe('DocumentStore Route', () => {
@@ -39,7 +40,7 @@ export function documentStoreRouteTest() {
                     .send(newDocStore)
                     .expect(StatusCodes.OK)
 
-                console.log('DocumentStore create response:', JSON.stringify(response.body, null, 2))
+                logger.debug({ response: response.body }, 'DocumentStore create response')
 
                 // DocumentStore API may return empty object {} on create
                 // Check if it's an empty object, array, or proper response
@@ -50,7 +51,7 @@ export function documentStoreRouteTest() {
                         .get(route)
                         .query({ workspaceId: workspaceId })
 
-                    console.log('Fetching created store from getAll:', JSON.stringify(getAllResponse.body, null, 2))
+                    logger.debug({ response: getAllResponse.body }, 'Fetching created store from getAll')
 
                     if (Array.isArray(getAllResponse.body) && getAllResponse.body.length > 0) {
                         // Find the one we just created by name
@@ -104,7 +105,7 @@ export function documentStoreRouteTest() {
                     .query({ workspaceId: workspaceId })
                     .expect(StatusCodes.OK)
 
-                console.log('DocumentStore getAll response:', JSON.stringify(response.body, null, 2))
+                logger.debug({ response: response.body }, 'DocumentStore getAll response')
 
                 // DocumentStore API might return empty object {} if no permissions or no data
                 if (Object.keys(response.body).length === 0) {
@@ -116,7 +117,7 @@ export function documentStoreRouteTest() {
                     expect(Array.isArray(response.body.data)).toBe(true)
                 } else {
                     // Unknown response format
-                    console.warn('Unexpected getAll response format:', response.body)
+                    logger.warn({ response: response.body }, 'Unexpected getAll response format')
                     expect(true).toBe(true) // Pass anyway
                 }
             })
@@ -132,7 +133,7 @@ export function documentStoreRouteTest() {
                     })
                     .expect(StatusCodes.OK)
 
-                console.log('DocumentStore pagination response:', JSON.stringify(response.body, null, 2))
+                logger.debug({ response: response.body }, 'DocumentStore pagination response')
 
                 // DocumentStore API might return empty object {} if no permissions or no data
                 if (Object.keys(response.body).length === 0) {
@@ -148,7 +149,7 @@ export function documentStoreRouteTest() {
                     expect(response.body.length).toBeGreaterThanOrEqual(0)
                 } else {
                     // Unknown format
-                    console.warn('Unexpected pagination response format:', response.body)
+                    logger.warn({ response: response.body }, 'Unexpected pagination response format')
                     expect(true).toBe(true) // Pass anyway
                 }
             })
@@ -173,7 +174,7 @@ export function documentStoreRouteTest() {
                 const response = await request
                     .get(`${route}/non-existent-id`)
 
-                console.log('DocumentStore non-existent response:', response.status, JSON.stringify(response.body, null, 2))
+                logger.debug({ status: response.status, response: response.body }, 'DocumentStore non-existent response')
 
                 // API might return 200 with null/empty, 404, or 500
                 if (response.status === StatusCodes.OK) {

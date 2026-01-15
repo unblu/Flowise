@@ -412,7 +412,7 @@ export const buildAgentGraph = async ({
         }
         return streamResults
     } catch (e) {
-        logger.error(`[server]: [${orgId}]: Error:`, e)
+        logger.error({ err: e, orgId }, '[server] Error in buildAgentGraph')
         throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, `Error buildAgentGraph - ${getErrorMessage(e)}`)
     }
 }
@@ -1073,7 +1073,7 @@ const compileSeqAgentsGraph = async (params: SeqAgentsGraphParams) => {
             configurable: config
         })
     } catch (e) {
-        logger.error(`[${options.orgId}]: Error compile graph`, e)
+        logger.error({ err: e, orgId: options.orgId }, 'Error compile graph')
         throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, `Error compile graph - ${getErrorMessage(e)}`)
     }
 }

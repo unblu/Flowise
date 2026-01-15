@@ -3,6 +3,7 @@ import { DocumentStore } from '../../src/database/entities/DocumentStore'
 import { DocumentStoreFileChunk } from '../../src/database/entities/DocumentStoreFileChunk'
 import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../fixtures'
+import logger from '../../src/utils/logger'
 
 export function documentStoreServiceTest() {
     describe('DocumentStore Service', () => {
@@ -328,7 +329,7 @@ export function documentStoreServiceTest() {
                         appServer.usageCacheManager
                     )
                 } catch (error) {
-                    console.error('Cleanup error:', error)
+                    logger.error({ err: error }, 'Cleanup error')
                 }
             }
 

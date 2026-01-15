@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { StateGraph, Annotation, interrupt } from '@langchain/langgraph'
 import { MemorySaver } from '@langchain/langgraph'
+import logger from '../../../src/utils/logger'
 
 export function subgraphInterruptTest() {
     describe('Subgraph Interrupt Propagation', () => {
@@ -105,7 +106,7 @@ export function subgraphInterruptTest() {
                         } else {
                             interruptPayload = interruptData
                         }
-                        console.log(`[TEST] Interrupt detected! namespace=${JSON.stringify(namespace)}, payload=${JSON.stringify(interruptPayload)}`)
+                        logger.debug({ namespace, payload: interruptPayload }, '[TEST] Interrupt detected!')
                     }
 
                     // Track executed nodes
@@ -117,9 +118,9 @@ export function subgraphInterruptTest() {
                 }
 
                 // Assertions
-                console.log('[TEST] Executed nodes:', executedNodes)
-                console.log('[TEST] Interrupt detected:', interruptDetected)
-                console.log('[TEST] Interrupt payload:', interruptPayload)
+                logger.debug({ executedNodes }, '[TEST] Executed nodes')
+                logger.debug({ interruptDetected }, '[TEST] Interrupt detected')
+                logger.debug({ interruptPayload }, '[TEST] Interrupt payload')
 
                 // CRITICAL: The interrupt should be detected
                 expect(interruptDetected).toBe(true)
@@ -208,8 +209,8 @@ export function subgraphInterruptTest() {
                     }
                 }
 
-                console.log('[TEST Resume] Resumed nodes:', resumedNodes)
-                console.log('[TEST Resume] Final output:', finalOutput)
+                logger.debug({ resumedNodes }, '[TEST Resume] Resumed nodes')
+                logger.debug({ finalOutput }, '[TEST Resume] Final output')
 
                 // After resume, parentEnd should execute
                 expect(resumedNodes).toContain('parentEnd')

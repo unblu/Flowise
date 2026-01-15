@@ -1,4 +1,5 @@
 import * as Server from '../src'
+import logger from '../src/utils/logger'
 import { organizationUserRouteTest } from './routes/v1/organization-user.route.test'
 import { userRouteTest } from './routes/v1/user.route.test'
 import { variablesRouteTest } from './routes/v1/variables.route.test'
@@ -100,17 +101,17 @@ describe('Routes Test', () => {
         // Check user exists
         const user = await dataSource.getRepository(User).findOne({ where: { email: 'test@example.com' } })
         expect(user).toBeDefined()
-        console.log('✅ User found:', { id: user?.id, email: user?.email, status: user?.status })
+        logger.debug({ id: user?.id, email: user?.email, status: user?.status }, '✅ User found')
 
         // Check OWNER role exists
         const ownerRole = await dataSource.getRepository(Role).findOne({ where: { name: GeneralRole.OWNER, organizationId: null } })
         expect(ownerRole).toBeDefined()
-        console.log('✅ OWNER role found:', { id: ownerRole?.id, name: ownerRole?.name })
+        logger.debug({ id: ownerRole?.id, name: ownerRole?.name }, '✅ OWNER role found')
 
         // Check WorkspaceUser exists
         const workspaceUser = await dataSource.getRepository(WorkspaceUser).find({ relations: ['workspace', 'role'] })
         expect(workspaceUser.length).toBeGreaterThan(0)
-        console.log('✅ WorkspaceUser found:', workspaceUser.length)
+        logger.debug({ count: workspaceUser.length }, '✅ WorkspaceUser found')
 
         // Try to login
         const supertest = (await import('supertest')).default
@@ -123,13 +124,13 @@ describe('Routes Test', () => {
                 password: TEST_USER_PASSWORD
             })
 
-        console.log('Login response status:', response.status)
-        console.log('Login response body:', response.body)
+        logger.debug({ status: response.status }, 'Login response status')
+        logger.debug({ body: response.body }, 'Login response body')
 
         if (response.status !== 200) {
-            console.error('❌ Login failed!')
+            logger.error('❌ Login failed!')
         } else {
-            console.log('✅ Login successful!')
+            logger.debug('✅ Login successful!')
         }
 
         expect(response.status).toBe(200)

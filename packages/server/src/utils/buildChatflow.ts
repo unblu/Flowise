@@ -1004,7 +1004,7 @@ export const executeFlow = async ({
                     }
                     resultText = result.text
                 } catch (e) {
-                    logger.log('[server]: Post Processing Error:', e)
+                    logger.error({ err: e }, '[server] Post Processing Error')
                 }
             }
         } else if (result.json) resultText = '```json\n' + JSON.stringify(result.json, null, 2)
@@ -1279,7 +1279,7 @@ export const utilBuildChatflow = async (req: Request, isInternal: boolean = fals
             return result
         }
     } catch (e) {
-        logger.error(`[server]:${organizationId}/${chatflow.id}/${chatId} Error:`, e)
+        logger.error({ err: e, organizationId, chatflowId: chatflow.id, chatId }, '[server] Error')
         appServer.abortControllerPool.remove(`${chatflow.id}_${chatId}`)
         incrementFailedMetricCounter(appServer.metricsProvider, isInternal, isAgentFlow)
         if (e instanceof InternalFlowiseError && e.statusCode === StatusCodes.UNAUTHORIZED) {

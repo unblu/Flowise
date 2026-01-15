@@ -14,6 +14,7 @@ import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 import { EnumChatflowType, ChatFlow } from '../../src/database/entities/ChatFlow'
 import { clearGraphCache } from '../../src/utils/langgraph/execution/graphCache'
 import chatflowsService from '../../src/services/chatflows'
+import logger from '../../src/utils/logger'
 
 export function subworkflowIntegrationTest() {
     describe('Subworkflow Integration Tests', () => {
@@ -384,10 +385,10 @@ export function subworkflowIntegrationTest() {
                 // Note: May fail due to missing node implementations, but should at least attempt execution
                 if (response.status === StatusCodes.OK) {
                     expect(response.body).toBeDefined()
-                    console.log('Simple workflow executed successfully')
+                    logger.debug('Simple workflow executed successfully')
                 } else {
                     // Accept various error codes - we're testing the flow structure, not node implementations
-                    console.log('Simple workflow response status:', response.status, response.body?.message || '')
+                    logger.debug({ status: response.status, message: response.body?.message }, 'Simple workflow response')
                     expect([
                         StatusCodes.OK,
                         StatusCodes.INTERNAL_SERVER_ERROR,
@@ -409,7 +410,7 @@ export function subworkflowIntegrationTest() {
                         streaming: false
                     })
 
-                    console.log('Execute response:', executeResponse.status, JSON.stringify(executeResponse.body).substring(0, 200))
+                    logger.debug({ status: executeResponse.status, body: JSON.stringify(executeResponse.body).substring(0, 200) }, 'Execute response')
 
                     if (executeResponse.status === StatusCodes.OK && executeResponse.body.isInterrupted) {
                         expect(executeResponse.body.isInterrupted).toBe(true)
@@ -425,7 +426,7 @@ export function subworkflowIntegrationTest() {
                             streaming: false
                         })
 
-                        console.log('Resume response:', resumeResponse.status, JSON.stringify(resumeResponse.body).substring(0, 200))
+                        logger.debug({ status: resumeResponse.status, body: JSON.stringify(resumeResponse.body).substring(0, 200) }, 'Resume response')
 
                         if (resumeResponse.status === StatusCodes.OK) {
                             expect(resumeResponse.body.isInterrupted).toBeFalsy()
@@ -477,7 +478,7 @@ export function subworkflowIntegrationTest() {
                     streaming: false
                 })
 
-                console.log('Subworkflow interrupt test response:', response.status, JSON.stringify(response.body).substring(0, 500))
+                logger.debug({ status: response.status, body: JSON.stringify(response.body).substring(0, 500) }, 'Subworkflow interrupt test response')
 
                 if (response.status === StatusCodes.OK) {
                     // CRITICAL TEST: The entire workflow should be interrupted, not just the sub-workflow
@@ -485,10 +486,10 @@ export function subworkflowIntegrationTest() {
                     expect(response.body.humanInputAction).toBeDefined()
                     expect(response.body.threadId).toBeDefined()
 
-                    console.log('Interrupt detected correctly - humanInputAction:', JSON.stringify(response.body.humanInputAction))
+                    logger.debug({ humanInputAction: response.body.humanInputAction }, 'Interrupt detected correctly')
                 } else {
                     // Log the error for debugging
-                    console.log('Subworkflow execution failed:', response.body)
+                    logger.debug({ response: response.body }, 'Subworkflow execution failed')
                     // Test passes if we at least attempted execution
                 }
             })
@@ -509,7 +510,7 @@ export function subworkflowIntegrationTest() {
                     expect(humanInputAction.data).toBeDefined()
                     expect(humanInputAction.data.nodeId).toBeDefined()
 
-                    console.log('HumanInputAction nodeId:', humanInputAction.data.nodeId)
+                    logger.debug({ nodeId: humanInputAction.data.nodeId }, 'HumanInputAction nodeId')
                     // Note: The nodeId might be the subworkflow's humanInput_0 or the parent's executeFlow_0
                     // depending on how the interrupt is propagated
                 }
@@ -525,7 +526,7 @@ export function subworkflowIntegrationTest() {
                 })
 
                 if (executeResponse.status !== StatusCodes.OK || !executeResponse.body.isInterrupted) {
-                    console.log('Skipping resume test - initial execution did not produce interrupt')
+                    logger.debug('Skipping resume test - initial execution did not produce interrupt')
                     return
                 }
 
@@ -542,7 +543,7 @@ export function subworkflowIntegrationTest() {
                     streaming: false
                 })
 
-                console.log('Resume after subworkflow interrupt:', resumeResponse.status, JSON.stringify(resumeResponse.body).substring(0, 500))
+                logger.debug({ status: resumeResponse.status, body: JSON.stringify(resumeResponse.body).substring(0, 500) }, 'Resume after subworkflow interrupt')
 
                 if (resumeResponse.status === StatusCodes.OK) {
                     // After resume, the workflow should either complete or hit another interrupt
@@ -570,14 +571,14 @@ export function subworkflowIntegrationTest() {
                         streaming: false
                     })
 
-                    console.log('Direct simple flow response status:', response.status)
-                    console.log('Direct simple flow response body keys:', Object.keys(response.body))
-                    console.log('Direct simple flow response body FULL:', JSON.stringify(response.body, null, 2))
+                    logger.debug({ status: response.status }, 'Direct simple flow response status')
+                    logger.debug({ bodyKeys: Object.keys(response.body) }, 'Direct simple flow response body keys')
+                    logger.debug({ body: response.body }, 'Direct simple flow response body FULL')
 
                     expect(response.status).toBe(StatusCodes.OK)
                     // The response has 'text' field containing the output
                     const output = response.body.text
-                    console.log('Direct simple flow output (text):', output)
+                    logger.debug({ output }, 'Direct simple flow output (text)')
                     expect(output).toBeDefined()
                     expect(output).toContain(OUTPUT_VERSION_1)
                 } finally {
@@ -612,14 +613,14 @@ export function subworkflowIntegrationTest() {
                         streaming: false
                     })
 
-                    console.log('First execution response:', firstResponse.status, JSON.stringify(firstResponse.body).substring(0, 500))
+                    logger.debug({ status: firstResponse.status, body: JSON.stringify(firstResponse.body).substring(0, 500) }, 'First execution response')
 
                     // Verify first execution succeeded
                     expect(firstResponse.status).toBe(StatusCodes.OK)
 
                     // The response has 'text' field containing the output
                     const firstOutput = firstResponse.body.text
-                    console.log('First output (text):', firstOutput)
+                    logger.debug({ output: firstOutput }, 'First output (text)')
 
                     // Prerequisite: First execution must return OUTPUT_VERSION_1
                     // If this fails, the test setup is wrong (not the bug we're testing)
@@ -642,7 +643,7 @@ export function subworkflowIntegrationTest() {
                         testWorkspaceId,
                         'test-subscription-id'
                     )
-                    console.log('Subworkflow updated to return:', OUTPUT_VERSION_2)
+                    logger.debug({ outputVersion: OUTPUT_VERSION_2 }, 'Subworkflow updated to return')
 
                     // Step 5: Execute parent flow again
                     // BUG BEHAVIOR: Returns OUTPUT_VERSION_1 (cached old subworkflow)
@@ -652,11 +653,11 @@ export function subworkflowIntegrationTest() {
                         streaming: false
                     })
 
-                    console.log('Second execution response:', secondResponse.status, JSON.stringify(secondResponse.body).substring(0, 500))
+                    logger.debug({ status: secondResponse.status, body: JSON.stringify(secondResponse.body).substring(0, 500) }, 'Second execution response')
 
                     expect(secondResponse.status).toBe(StatusCodes.OK)
                     const secondOutput = secondResponse.body.text
-                    console.log('Second output (text):', secondOutput)
+                    logger.debug({ output: secondOutput }, 'Second output (text)')
 
                     // CRITICAL ASSERTION: After updating subworkflow, parent should use the new version
                     expect(secondOutput).toBeDefined()
@@ -695,7 +696,7 @@ export function subworkflowIntegrationTest() {
                         streaming: false
                     })
 
-                    console.log('Nested subworkflow test:', response.status, JSON.stringify(response.body).substring(0, 200))
+                    logger.debug({ status: response.status, body: JSON.stringify(response.body).substring(0, 200) }, 'Nested subworkflow test')
 
                     // Should execute without circular dependency error
                     // (we're not creating a cycle)

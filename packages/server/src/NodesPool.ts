@@ -74,7 +74,7 @@ export class NodesPool {
                             }
                         }
                     } catch (err) {
-                        logger.error(`❌ [server]: Error during initDatabase with file ${file}:`, err)
+                        logger.error({ err, file }, '❌ [server]: Error during initDatabase')
                     }
                 }
             })

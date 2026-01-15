@@ -1,6 +1,7 @@
 import i18next from 'i18next'
 import Backend from 'i18next-fs-backend'
 import path from 'path'
+import logger from '../utils/logger'
 
 export const initI18n = async () => {
     try {
@@ -20,7 +21,7 @@ export const initI18n = async () => {
 
         return i18next
     } catch (error) {
-        console.error('Failed to initialize i18n:', error)
+        logger.error({ err: error }, 'Failed to initialize i18n')
         throw error
     }
 }

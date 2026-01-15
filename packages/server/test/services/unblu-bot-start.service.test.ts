@@ -3,6 +3,7 @@ import { Execution } from '../../src/database/entities/Execution'
 import { getRunningExpressApp } from '../../src/utils/getRunningExpressApp'
 import { FixtureManager, baseFixture, BASE_TEST_IDS } from '../fixtures'
 import chatflowsService from '../../src/services/chatflows'
+import logger from '../../src/utils/logger'
 
 /**
  * Integration tests for UnbluBotStart agentflow node
@@ -132,7 +133,7 @@ export function unbluBotStartServiceTest() {
                     const agentflow = await createUnbluBotAgentflow()
                     testAgentflowId = agentflow.id
                 } catch (error) {
-                    console.error('Failed to create test agentflow:', error)
+                    logger.error({ err: error }, 'Failed to create test agentflow')
                 }
             })
 
@@ -580,7 +581,7 @@ export function unbluBotStartServiceTest() {
                 try {
                     await chatflowsService.deleteChatflow(testAgentflowId, testOrgId, testWorkspaceId)
                 } catch (error) {
-                    console.error('Cleanup error:', error)
+                    logger.error({ err: error }, 'Cleanup error')
                 }
             }
         })

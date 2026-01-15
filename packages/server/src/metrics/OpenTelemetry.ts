@@ -1,4 +1,5 @@
 import { FLOWISE_METRIC_COUNTERS, IMetricsProvider } from '../Interface.Metrics'
+import logger from '../utils/logger'
 import { Resource } from '@opentelemetry/resources'
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions'
 import { MeterProvider, PeriodicExportingMetricReader, Histogram } from '@opentelemetry/sdk-metrics'
@@ -62,7 +63,7 @@ export class OpenTelemetry implements IMetricsProvider {
             } else if (metricProtocol === 'proto') {
                 OTLPMetricExporter = require('@opentelemetry/exporter-metrics-otlp-proto').OTLPMetricExporter
             } else {
-                console.error('Invalid METRICS_OPEN_TELEMETRY_PROTOCOL specified. Please set it to "http", "grpc", or "proto".')
+                logger.error('Invalid METRICS_OPEN_TELEMETRY_PROTOCOL specified. Please set it to "http", "grpc", or "proto".')
                 process.exit(1) // Exit if invalid protocol type is specified
             }
 
@@ -124,7 +125,7 @@ export class OpenTelemetry implements IMetricsProvider {
                     }
                 } catch (error) {
                     // Log error but continue with other metrics
-                    console.error(`Error creating metric ${value}:`, error)
+                    logger.error({ err: error, metric: value }, 'Error creating metric')
                 }
             })
 
@@ -140,7 +141,7 @@ export class OpenTelemetry implements IMetricsProvider {
                     createdMetrics.set('flowise_version', true)
                 }
             } catch (error) {
-                console.error('Error creating version gauge:', error)
+                logger.error({ err: error }, 'Error creating version gauge')
             }
 
             try {
@@ -152,7 +153,7 @@ export class OpenTelemetry implements IMetricsProvider {
                     createdMetrics.set('http_requests_total', true)
                 }
             } catch (error) {
-                console.error('Error creating HTTP request counter:', error)
+                logger.error({ err: error }, 'Error creating HTTP request counter')
             }
 
             try {
@@ -164,12 +165,12 @@ export class OpenTelemetry implements IMetricsProvider {
                     createdMetrics.set('http_request_duration_ms', true)
                 }
             } catch (error) {
-                console.error('Error creating HTTP request duration histogram:', error)
+                logger.error({ err: error }, 'Error creating HTTP request duration histogram')
             }
 
             await this.setupMetricsEndpoint()
         } catch (error) {
-            console.error('Error initializing OpenTelemetry metrics:', error)
+            logger.error({ err: error }, 'Error initializing OpenTelemetry metrics')
             // Don't throw - allow app to continue without metrics
         }
     }
@@ -186,7 +187,7 @@ export class OpenTelemetry implements IMetricsProvider {
             }
         } catch (error) {
             // Log error but don't crash the application
-            console.error('Error recording HTTP request duration:', error)
+            logger.error({ err: error }, 'Error recording HTTP request duration')
         }
     }
 
@@ -202,7 +203,7 @@ export class OpenTelemetry implements IMetricsProvider {
             }
         } catch (error) {
             // Log error but don't crash the application
-            console.error('Error recording HTTP request:', error)
+            logger.error({ err: error }, 'Error recording HTTP request')
         }
     }
 
@@ -214,7 +215,7 @@ export class OpenTelemetry implements IMetricsProvider {
                     if (this.metricReader) await this.metricReader.shutdown()
                     if (this.meterProvider) await this.meterProvider.shutdown()
                 } catch (error) {
-                    console.error('Error during metrics shutdown:', error)
+                    logger.error({ err: error }, 'Error during metrics shutdown')
                 }
             })
 
@@ -234,13 +235,13 @@ export class OpenTelemetry implements IMetricsProvider {
                             this.recordHttpRequestDuration(responseTimeInMs, req.method, req.path, res.statusCode)
                         }
                     } catch (error) {
-                        console.error('Error in metrics middleware:', error)
+                        logger.error({ err: error }, 'Error in metrics middleware')
                     }
                 })
                 next()
             })
         } catch (error) {
-            console.error('Error setting up metrics endpoint:', error)
+            logger.error({ err: error }, 'Error setting up metrics endpoint')
         }
     }
 
@@ -251,7 +252,7 @@ export class OpenTelemetry implements IMetricsProvider {
                 ;(this.counters.get(counter) as Counter<Attributes>).add(1, payload)
             }
         } catch (error) {
-            console.error(`Error incrementing counter ${counter}:`, error)
+            logger.error({ err: error, counter }, 'Error incrementing counter')
         }
     }
 }

@@ -181,7 +181,7 @@ export const authenticateUnbluJwt = async (req: Request): Promise<UnbluAuthResul
             logger.warn(`[Unblu Auth] JWT verification failed: ${error.message}`)
             return { success: false, error: 'Unauthorized: Invalid token', statusCode: StatusCodes.UNAUTHORIZED }
         } else {
-            logger.error('[Unblu Auth] Unexpected error during authentication:', error)
+            logger.error({ err: error }, '[Unblu Auth] Unexpected error during authentication')
             return { success: false, error: 'Internal server error', statusCode: StatusCodes.INTERNAL_SERVER_ERROR }
         }
     }
