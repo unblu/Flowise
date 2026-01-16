@@ -1,8 +1,9 @@
 import { convertMultiOptionsToStringArray, getCredentialData, getCredentialParam } from '../../../src/utils'
 import { createUnbluConversationTools } from './core'
-import type { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
+import type { ICommonObject, INodeData, INodeParams } from '../../../src/Interface'
+import { BaseUnbluToolNode } from '../BaseUnbluToolNode'
 
-class UnbluConversation_Tools implements INode {
+class UnbluConversation_Tools extends BaseUnbluToolNode {
     label: string
     name: string
     version: number
@@ -15,6 +16,7 @@ class UnbluConversation_Tools implements INode {
     inputs: INodeParams[]
 
     constructor() {
+        super()
         this.label = 'Unblu Conversation'
         this.name = 'unbluConversation'
         this.version = 1.0

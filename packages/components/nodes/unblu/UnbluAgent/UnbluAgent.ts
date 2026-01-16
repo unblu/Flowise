@@ -1,8 +1,9 @@
 import { convertMultiOptionsToStringArray, getCredentialData, getCredentialParam } from '../../../src/utils'
 import { createUnbluAgentTools } from './core'
-import type { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
+import type { ICommonObject, INodeData, INodeParams } from '../../../src/Interface'
+import { BaseUnbluToolNode } from '../BaseUnbluToolNode'
 
-class UnbluAgent_Tools implements INode {
+class UnbluAgent_Tools extends BaseUnbluToolNode {
     label: string
     name: string
     version: number
@@ -15,6 +16,7 @@ class UnbluAgent_Tools implements INode {
     inputs: INodeParams[]
 
     constructor() {
+        super()
         this.label = 'Unblu Agent'
         this.name = 'unbluAgent'
         this.version = 1.0
