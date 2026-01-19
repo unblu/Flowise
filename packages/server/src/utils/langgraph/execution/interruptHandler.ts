@@ -141,8 +141,13 @@ export function handleInterrupt(
     // Stream events if streamer available
     if (streamer) {
         // Stream STOPPED status for the interrupted node
+        // Use nodeOutput from the interrupt payload if available (contains node-specific result)
+        // Fall back to finalState for backwards compatibility
         if (interruptPayload?.nodeId) {
-            streamer.streamNodeStatus(interruptPayload.nodeId, 'STOPPED', finalState)
+            const nodeStatusData = interruptPayload.nodeOutput
+                ? { output: interruptPayload.nodeOutput }
+                : finalState
+            streamer.streamNodeStatus(interruptPayload.nodeId, 'STOPPED', nodeStatusData)
         }
 
         // Stream the description as a token event

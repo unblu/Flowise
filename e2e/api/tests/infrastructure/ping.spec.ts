@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { config } from '../config'
+import { config } from '../../config'
 
 describe('Ping API', () => {
     it('should return pong', async () => {
