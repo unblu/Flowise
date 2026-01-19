@@ -1,4 +1,6 @@
 # Test template
+# Note: E2E tests are excluded because they require Docker (testcontainers).
+# Run E2E tests locally with: pnpm e2e
 .test:
   stage: test
   image: node:20-alpine
@@ -6,10 +8,10 @@
     - npm install -g pnpm
   script:
     - export NODE_OPTIONS=--max-old-space-size=4096
-    - rm -rf node_modules/.pnpm/playwright* || true
     - pnpm install
     - pnpm build
-    - pnpm --filter flowise test
+    # Run unit tests only, exclude E2E packages (they require Docker for testcontainers)
+    - pnpm turbo run test --filter="!flowise-e2e" --filter="!e2e-api" --filter="!e2e-infrastructure"
   cache:
     paths:
       - node_modules/

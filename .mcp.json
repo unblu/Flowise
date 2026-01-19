@@ -3,6 +3,10 @@
     "figma-desktop": {
       "type": "http",
       "url": "http://127.0.0.1:3845/mcp"
+    },
+    "GitLab": {
+      "type": "http",
+      "url": "https://gitlab.uops.cloud/api/v4/mcp"
     }
   }
 }
