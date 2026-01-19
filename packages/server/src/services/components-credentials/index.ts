@@ -13,6 +13,12 @@ const getAllComponentsCredentials = async (): Promise<any> => {
             const clonedCred = cloneDeep(appServer.nodesPool.componentCredentials[credName])
             dbResponse.push(clonedCred)
         }
+        // Sort alphabetically by label (case-insensitive)
+        dbResponse.sort((a, b) => {
+            const labelA = (a.label || a.name || '').toLowerCase()
+            const labelB = (b.label || b.name || '').toLowerCase()
+            return labelA.localeCompare(labelB)
+        })
         return dbResponse
     } catch (error) {
         throw new InternalFlowiseError(

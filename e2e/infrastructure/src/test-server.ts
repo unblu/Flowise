@@ -85,26 +85,35 @@ export async function startTestServer(): Promise<void> {
 
 /**
  * Stops the Flowise test server.
+ * Ensures proper cleanup sequence: HTTP server → App (incl. DB) → null references
  */
 export async function stopTestServer(): Promise<void> {
+    // 1. Close HTTP server first (stop accepting new requests)
+    if (serverInstance) {
+        await new Promise<void>((resolve) => {
+            serverInstance!.close(() => {
+                logger.info('HTTP server closed')
+                resolve()
+            })
+        })
+        serverInstance = null
+    }
+
+    // 2. Stop the app (closes database connections, redis, etc.)
     if (appInstance) {
-        await appInstance.stopApp().catch((err: unknown) => {
+        try {
+            await appInstance.stopApp()
+            logger.info('Flowise app stopped')
+        } catch (err) {
             logger.warn({ err }, 'Error stopping app')
-        })
+        }
+        appInstance = null
     }
 
-    if (!serverInstance) {
-        return
-    }
+    // 3. Small delay to ensure all connections are fully released
+    await new Promise((resolve) => setTimeout(resolve, 100))
 
-    return new Promise((resolve) => {
-        serverInstance!.close(() => {
-            logger.info('Flowise server stopped')
-            serverInstance = null
-            appInstance = null
-            resolve()
-        })
-    })
+    logger.info('Test server cleanup complete')
 }
 
 /**
