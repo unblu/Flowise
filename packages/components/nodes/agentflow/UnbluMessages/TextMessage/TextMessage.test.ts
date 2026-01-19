@@ -284,7 +284,13 @@ describe('UnbluTextMessage_Agentflow', () => {
                 }),
                 nodeId: 'test-node-wait-1',
                 quickReplies: undefined,
-                enableFeedback: true
+                enableFeedback: true,
+                nodeOutput: expect.objectContaining({
+                    content: 'What would you like to do?',
+                    nodeResult: expect.objectContaining({
+                        $_type: 'TextPostMessageData'
+                    })
+                })
             })
         })
 
@@ -333,7 +339,17 @@ describe('UnbluTextMessage_Agentflow', () => {
                     { $_type: 'QuickReply', text: 'Option A' },
                     { $_type: 'QuickReply', text: 'Option B' }
                 ],
-                enableFeedback: true
+                enableFeedback: true,
+                nodeOutput: expect.objectContaining({
+                    content: 'What would you like to do?',
+                    nodeResult: expect.objectContaining({
+                        $_type: 'TextPostMessageData',
+                        quickReplies: [
+                            { $_type: 'QuickReply', text: 'Option A' },
+                            { $_type: 'QuickReply', text: 'Option B' }
+                        ]
+                    })
+                })
             })
         })
 

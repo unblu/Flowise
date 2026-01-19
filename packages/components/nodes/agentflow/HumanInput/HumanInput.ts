@@ -225,7 +225,12 @@ class HumanInput_Agentflow implements INode {
         const interruptPayload = {
             description: humanInputDescription,
             enableFeedback: humanInputEnableFeedback,
-            nodeId: nodeData.id
+            nodeId: nodeData.id,
+            // Include nodeOutput for UI display when interrupt occurs
+            // This is used by interruptHandler to stream proper node result to the UI
+            nodeOutput: {
+                content: humanInputDescription
+            }
         }
 
         // Call interrupt() - this is the key pattern:

@@ -1,4 +1,4 @@
-import { authGet } from '../helpers/auth'
+import { authGet } from '../../helpers/auth'
 
 /**
  * E2E tests for the Components Credentials API.

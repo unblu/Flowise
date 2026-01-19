@@ -193,7 +193,13 @@ class UnbluTextMessage_Agentflow implements INode {
                 // Include quick replies if available (shown as buttons in UI)
                 quickReplies: hasQuickReplies ? quickReplies : undefined,
                 // Enable free-form text input - user can type OR click quick reply
-                enableFeedback: true
+                enableFeedback: true,
+                // Include nodeOutput for UI display when interrupt occurs
+                // This is used by interruptHandler to stream proper node result to the UI
+                nodeOutput: {
+                    content: text,
+                    nodeResult: messageData
+                }
             }
 
             // Call interrupt() - pauses execution until user responds
