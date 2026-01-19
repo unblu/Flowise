@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="unbluGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00A3E0;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0066B3;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" rx="15" fill="url(#unbluGradient)"/>
+  <g fill="white">
+    <!-- Chat bubble -->
+    <path d="M25 25 h50 a10 10 0 0 1 10 10 v25 a10 10 0 0 1 -10 10 h-30 l-15 15 v-15 h-5 a10 10 0 0 1 -10 -10 v-25 a10 10 0 0 1 10 -10 z"/>
+    <!-- Dots inside bubble -->
+    <circle cx="35" cy="47" r="5" fill="#0066B3"/>
+    <circle cx="50" cy="47" r="5" fill="#0066B3"/>
+    <circle cx="65" cy="47" r="5" fill="#0066B3"/>
+  </g>
+</svg>

@@ -59,6 +59,14 @@ const SendBotMessageSchema = z.object({
     text: z.string().describe('Message text to send')
 })
 
+const SetRecipientSchema = z.object({
+    conversationId: z.string().describe('ID of the conversation'),
+    recipientType: z
+        .enum(['PERSON', 'TEAM', 'NAMED_AREA', 'ACCOUNT'])
+        .describe('Type of recipient to set (PERSON, TEAM, NAMED_AREA, or ACCOUNT)'),
+    recipientId: z.string().describe('ID of the recipient entity (person, team, named area, or account)')
+})
+
 // Base class for Unblu tools
 class BaseUnbluTool extends DynamicStructuredTool {
     protected apiSecret: string = ''
@@ -479,6 +487,67 @@ class SendBotMessageTool extends BaseUnbluTool {
     }
 }
 
+// Set Recipient Tool
+class SetRecipientTool extends BaseUnbluTool {
+    defaultParams: any
+
+    constructor(args: any) {
+        super({
+            name: 'set_unblu_recipient',
+            description:
+                'Set the recipient for an Unblu conversation. The recipient can be a person, team, named area, or account.',
+            schema: SetRecipientSchema,
+            baseUrl: '',
+            method: 'POST',
+            headers: {},
+            apiSecret: args.apiSecret,
+            unbluBaseUrl: args.baseUrl
+        })
+        this.defaultParams = args.defaultParams || {}
+    }
+
+    async _call(arg: any): Promise<string> {
+        const params = { ...this.defaultParams, ...arg }
+        const conversationId = params.conversationId
+        const recipientType = params.recipientType
+        const recipientId = params.recipientId
+
+        if (!conversationId) {
+            return formatToolError('Error: Conversation ID is required', params)
+        }
+        if (!recipientType) {
+            return formatToolError('Error: Recipient type is required', params)
+        }
+        if (!recipientId) {
+            return formatToolError('Error: Recipient ID is required', params)
+        }
+
+        try {
+            // Map recipient type to the appropriate $type for the API
+            const typeMap: Record<string, string> = {
+                PERSON: 'PersonData',
+                TEAM: 'TeamData',
+                NAMED_AREA: 'NamedAreaData',
+                ACCOUNT: 'AccountData'
+            }
+
+            const body = {
+                $type: typeMap[recipientType],
+                id: recipientId
+            }
+
+            return await this.makeUnbluRequest({
+                endpoint: `conversations/${conversationId}/setRecipient`,
+                method: 'POST',
+                body,
+                params
+            })
+        } catch (error) {
+            return formatToolError(`Error setting recipient: ${error}`, params)
+        }
+    }
+}
+
 // Factory function to create tools based on selected actions
 export const createUnbluConversationTools = (args?: UnbluRequestParameters): DynamicStructuredTool[] => {
     const tools: DynamicStructuredTool[] = []
@@ -519,6 +588,10 @@ export const createUnbluConversationTools = (args?: UnbluRequestParameters): Dyn
 
     if (actions.includes('sendBotMessage')) {
         tools.push(new SendBotMessageTool(toolConfig))
+    }
+
+    if (actions.includes('setRecipient')) {
+        tools.push(new SetRecipientTool(toolConfig))
     }
 
     return tools

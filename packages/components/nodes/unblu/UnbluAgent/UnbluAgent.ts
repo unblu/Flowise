@@ -39,7 +39,8 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
                 options: [
                     { label: 'Get User', name: 'getUser' },
                     { label: 'List Users', name: 'listUsers' },
-                    { label: 'Get User by Username', name: 'getUserByUsername' }
+                    { label: 'Get User by Username', name: 'getUserByUsername' },
+                    { label: 'Add Person Labels', name: 'addPersonLabels' }
                 ]
             },
             // User ID - used by getUser
@@ -81,6 +82,25 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
                 show: { agentActions: ['listUsers'] },
                 additionalParams: true,
                 optional: true
+            },
+            // Add Person Labels Parameters
+            {
+                label: 'Person ID',
+                name: 'personId',
+                type: 'string',
+                description: 'ID of the person to add labels to',
+                show: { agentActions: ['addPersonLabels'] },
+                additionalParams: true,
+                optional: true
+            },
+            {
+                label: 'Label IDs',
+                name: 'labelIds',
+                type: 'string',
+                description: 'Comma-separated list of label IDs to add to the person',
+                show: { agentActions: ['addPersonLabels'] },
+                additionalParams: true,
+                optional: true
             }
         ]
     }
@@ -115,6 +135,8 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
         if (nodeData.inputs?.username) defaultParams.username = nodeData.inputs.username
         if (nodeData.inputs?.maxResults) defaultParams.maxResults = nodeData.inputs.maxResults
         if (nodeData.inputs?.teamId) defaultParams.teamId = nodeData.inputs.teamId
+        if (nodeData.inputs?.personId) defaultParams.personId = nodeData.inputs.personId
+        if (nodeData.inputs?.labelIds) defaultParams.labelIds = nodeData.inputs.labelIds
 
         return defaultParams
     }

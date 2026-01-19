@@ -24,6 +24,11 @@ const ListUsersSchema = z.object({
     teamId: z.string().optional().describe('Filter users by team ID')
 })
 
+const AddPersonLabelsSchema = z.object({
+    personId: z.string().describe('ID of the person to add labels to'),
+    labelIds: z.array(z.string()).describe('Array of label IDs to add to the person')
+})
+
 // Base class for Unblu Agent tools
 class BaseUnbluAgentTool extends DynamicStructuredTool {
     protected apiSecret: string = ''
@@ -193,6 +198,65 @@ class ListUsersTool extends BaseUnbluAgentTool {
     }
 }
 
+// Add Person Labels Tool
+class AddPersonLabelsTool extends BaseUnbluAgentTool {
+    defaultParams: any
+
+    constructor(args: any) {
+        super({
+            name: 'add_unblu_person_labels',
+            description: 'Add labels to a person in Unblu. Labels help categorize and organize persons.',
+            schema: AddPersonLabelsSchema,
+            baseUrl: '',
+            method: 'POST',
+            headers: {},
+            apiSecret: args.apiSecret,
+            unbluBaseUrl: args.baseUrl
+        })
+        this.defaultParams = args.defaultParams || {}
+    }
+
+    async _call(arg: any): Promise<string> {
+        const params = { ...this.defaultParams, ...arg }
+        const personId = params.personId
+        let labelIds = params.labelIds
+
+        if (!personId) {
+            return formatToolError('Error: Person ID is required', params)
+        }
+        if (!labelIds || !Array.isArray(labelIds) || labelIds.length === 0) {
+            // Try to parse labelIds if it's a string (comma-separated or JSON)
+            if (typeof labelIds === 'string') {
+                try {
+                    labelIds = JSON.parse(labelIds)
+                } catch {
+                    // Try comma-separated
+                    labelIds = labelIds
+                        .split(',')
+                        .map((id: string) => id.trim())
+                        .filter((id: string) => id)
+                }
+            }
+            if (!labelIds || !Array.isArray(labelIds) || labelIds.length === 0) {
+                return formatToolError('Error: At least one label ID is required', params)
+            }
+        }
+
+        try {
+            // POST /persons/{personId}/addLabels
+            // Body is an array of label IDs (string[])
+            return await this.makeUnbluRequest({
+                endpoint: `persons/${personId}/addLabels`,
+                method: 'POST',
+                body: labelIds,
+                params
+            })
+        } catch (error) {
+            return formatToolError(`Error adding labels to person: ${error}`, params)
+        }
+    }
+}
+
 // Factory function to create tools based on selected actions
 export const createUnbluAgentTools = (args?: UnbluAgentRequestParameters): DynamicStructuredTool[] => {
     const tools: DynamicStructuredTool[] = []
@@ -213,6 +277,10 @@ export const createUnbluAgentTools = (args?: UnbluAgentRequestParameters): Dynam
 
     if (actions.includes('listUsers')) {
         tools.push(new ListUsersTool(toolConfig))
+    }
+
+    if (actions.includes('addPersonLabels')) {
+        tools.push(new AddPersonLabelsTool(toolConfig))
     }
 
     return tools

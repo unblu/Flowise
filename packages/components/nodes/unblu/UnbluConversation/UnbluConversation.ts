@@ -44,7 +44,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                     { label: 'Add Participant', name: 'addParticipant' },
                     { label: 'Set Assigned Agent', name: 'setAssignedAgent' },
                     { label: 'Set Topic', name: 'setTopic' },
-                    { label: 'Send Bot Message', name: 'sendBotMessage' }
+                    { label: 'Send Bot Message', name: 'sendBotMessage' },
+                    { label: 'Set Recipient', name: 'setRecipient' }
                 ]
             },
             // Conversation ID - used by multiple actions
@@ -60,7 +61,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                         'addParticipant',
                         'setAssignedAgent',
                         'setTopic',
-                        'sendBotMessage'
+                        'sendBotMessage',
+                        'setRecipient'
                     ]
                 },
                 additionalParams: true,
@@ -176,6 +178,32 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 show: { conversationActions: ['sendBotMessage'] },
                 additionalParams: true,
                 optional: true
+            },
+            // Set Recipient Parameters
+            {
+                label: 'Recipient Type',
+                name: 'recipientType',
+                type: 'options',
+                description: 'Type of recipient to set for the conversation',
+                options: [
+                    { label: 'Person', name: 'PERSON' },
+                    { label: 'Team', name: 'TEAM' },
+                    { label: 'Named Area', name: 'NAMED_AREA' },
+                    { label: 'Account', name: 'ACCOUNT' }
+                ],
+                default: 'PERSON',
+                show: { conversationActions: ['setRecipient'] },
+                additionalParams: true,
+                optional: true
+            },
+            {
+                label: 'Recipient ID',
+                name: 'recipientId',
+                type: 'string',
+                description: 'ID of the recipient entity (person, team, named area, or account)',
+                show: { conversationActions: ['setRecipient'] },
+                additionalParams: true,
+                optional: true
             }
         ]
     }
@@ -219,6 +247,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
         if (nodeData.inputs?.topic) defaultParams.topic = nodeData.inputs.topic
         if (nodeData.inputs?.senderPersonId) defaultParams.senderPersonId = nodeData.inputs.senderPersonId
         if (nodeData.inputs?.messageText) defaultParams.messageText = nodeData.inputs.messageText
+        if (nodeData.inputs?.recipientType) defaultParams.recipientType = nodeData.inputs.recipientType
+        if (nodeData.inputs?.recipientId) defaultParams.recipientId = nodeData.inputs.recipientId
 
         return defaultParams
     }
