@@ -9,7 +9,7 @@
   script:
     - export NODE_OPTIONS=--max-old-space-size=8192
     - pnpm install
-    - pnpm build
+    - pnpm build --concurrency=1
     # Run unit tests only, exclude E2E packages (they require Docker for testcontainers)
     - pnpm turbo run test --filter="!flowise-e2e" --filter="!e2e-api" --filter="!e2e-infrastructure"
   cache:
