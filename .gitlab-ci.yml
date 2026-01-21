@@ -20,11 +20,8 @@ variables:
   DOCKER_VERSION: "27.3.1"
   DOCKER_BUILD_DIR: $CI_PROJECT_DIR/docker/ubi
   IMAGE_TAG: $CI_COMMIT_REF_SLUG-$CI_COMMIT_SHORT_SHA
-  NODE_OPTIONS: "--max-old-space-size=8192"
 
 test vitest:
-  variables:
-    NODE_OPTIONS: "--max-old-space-size=8192"
   extends: .test
 
 publish api:
