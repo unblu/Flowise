@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 // material-ui
 import { BackdropLoader } from '@/ui-component/loading/BackdropLoader'
@@ -23,6 +23,7 @@ const ResolveLoginPage = () => {
     const resolveLogin = useApi(authApi.resolveLogin)
     const [loading, setLoading] = useState(false)
     const navigate = useNavigate()
+    const location = useLocation()
 
     useEffect(() => {
         setLoading(false)
@@ -40,7 +41,9 @@ const ResolveLoginPage = () => {
             // Check if response contains user data (Unblu JWT auth)
             if (resolveLogin.data.user) {
                 store.dispatch(loginSuccess(resolveLogin.data.user))
-                navigate('/chatflows')
+                // Navigate to the originally requested path, or fall back to /chatflows
+                const intendedPath = (location.state as { path?: string })?.path
+                navigate(intendedPath || '/chatflows')
             } else if (resolveLogin.data.redirectUrl) {
                 const redirectUrl = resolveLogin.data.redirectUrl
                 // Traditional flow - redirect to login page
@@ -52,7 +55,7 @@ const ResolveLoginPage = () => {
                 }
             }
         }
-    }, [resolveLogin.data, navigate])
+    }, [resolveLogin.data, navigate, location.state])
 
     return (
         <>

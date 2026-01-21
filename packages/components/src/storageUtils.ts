@@ -19,6 +19,14 @@ import logger from './logger'
 const dirSize = async (directoryPath: string) => {
     let totalSize = 0
 
+    // Check if directory exists first
+    try {
+        await fs.promises.access(directoryPath)
+    } catch {
+        // Directory doesn't exist, return 0
+        return 0
+    }
+
     async function calculateSize(itemPath: string) {
         const stats = await fs.promises.stat(itemPath)
 
@@ -670,12 +678,19 @@ export const removeFolderFromStorage = async (...paths: string[]) => {
 }
 
 const _deleteLocalFolderRecursive = async (directory: string, deleteParentChatflowFolder?: boolean) => {
+    // Check if the path exists first
     try {
-        // Check if the path exists
         await fs.promises.access(directory)
+    } catch {
+        // Directory doesn't exist, nothing to delete
+        return
+    }
 
+    try {
         if (deleteParentChatflowFolder) {
+            // Delete the entire folder recursively
             await fs.promises.rm(directory, { recursive: true })
+            return
         }
 
         // Get stats of the path to determine if it's a file or directory
@@ -698,7 +713,8 @@ const _deleteLocalFolderRecursive = async (directory: string, deleteParentChatfl
             await fs.promises.unlink(directory)
         }
     } catch (error) {
-        // Error handling
+        // Log but don't throw - deletion errors shouldn't break the flow
+        logger.debug(`[storageUtils]: Could not delete ${directory}: ${error}`)
     }
 }
 

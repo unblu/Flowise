@@ -390,6 +390,19 @@ export class App {
                 removePromises.push(this.redisSubscriber.disconnect())
             }
             await Promise.all(removePromises)
+
+            // Close database connection pool
+            if (this.AppDataSource?.isInitialized) {
+                // Suppress pool errors during shutdown (pg-pool emits errors when container stops)
+                const driver = this.AppDataSource.driver as any
+                if (driver?.master?.on) {
+                    driver.master.on('error', (err: Error) => {
+                        logger.debug({ err }, 'Suppressed pool error during shutdown')
+                    })
+                }
+                await this.AppDataSource.destroy()
+                logger.info('📦 [server]: Database connection closed')
+            }
         } catch (e) {
             logger.error(`❌[server]: Flowise Server shut down error: ${e}`)
         }
