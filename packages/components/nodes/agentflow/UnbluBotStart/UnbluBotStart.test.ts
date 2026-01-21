@@ -12,7 +12,7 @@ describe('UnbluBotStart_Agentflow', () => {
 
     describe('Node Configuration', () => {
         it('should have correct label and name', () => {
-            expect(node.label).toBe('Unblu Bot')
+            expect(node.label).toBe('Dialog Bot Start')
             expect(node.name).toBe('unbluBotStartAgentflow')
         })
 
@@ -20,8 +20,8 @@ describe('UnbluBotStart_Agentflow', () => {
             expect(node.type).toBe('Start')
         })
 
-        it('should have category "Unblu"', () => {
-            expect(node.category).toBe('Unblu')
+        it('should have category "Start nodes"', () => {
+            expect(node.category).toBe('Start nodes')
         })
 
         it('should have Unblu brand color', () => {

@@ -17,13 +17,13 @@ class UnbluAvailability_Tools extends BaseUnbluToolNode {
 
     constructor() {
         super()
-        this.label = 'Unblu Availability'
+        this.label = 'Availability'
         this.name = 'unbluAvailability'
         this.version = 1.0
         this.type = 'UnbluAvailability'
         this.icon = 'unblu.svg'
-        this.category = 'Unblu'
-        this.description = 'Check agent availability status in Unblu (AVAILABLE, BUSY, or UNAVAILABLE)'
+        this.category = 'Spark Tools'
+        this.description = 'Check agent availability status (AVAILABLE, BUSY, or UNAVAILABLE)'
         this.baseClasses = [this.type, 'Tool']
         this.credential = {
             label: 'Connect Credential',

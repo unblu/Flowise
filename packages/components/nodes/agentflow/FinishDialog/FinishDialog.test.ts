@@ -33,7 +33,7 @@ describe('FinishDialog Agentflow Node', () => {
         })
 
         it('should have correct category', () => {
-            expect(nodeClass.category).toBe('Agent Flows')
+            expect(nodeClass.category).toBe('Flow Control')
         })
 
         it('should have correct description', () => {

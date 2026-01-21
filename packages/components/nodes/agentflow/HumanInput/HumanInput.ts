@@ -24,6 +24,7 @@ class HumanInput_Agentflow implements INode {
     icon: string
     category: string
     color: string
+    hidden: boolean
     baseClasses: string[]
     documentation?: string
     credential: INodeParams
@@ -36,6 +37,7 @@ class HumanInput_Agentflow implements INode {
         this.version = 1.0
         this.type = 'HumanInput'
         this.category = 'Agent Flows'
+        this.hidden = true // Deprecated: Use TextMessage with Wait for Response instead
         this.description = 'Request human input, approval or rejection during execution'
         this.color = '#6E6EFD'
         this.baseClasses = [this.type]

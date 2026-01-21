@@ -17,13 +17,13 @@ class UnbluNamedArea_Tools extends BaseUnbluToolNode {
 
     constructor() {
         super()
-        this.label = 'Unblu Named Area'
+        this.label = 'Named Area'
         this.name = 'unbluNamedArea'
         this.version = 1.0
         this.type = 'UnbluNamedArea'
         this.icon = 'unblu.svg'
-        this.category = 'Unblu'
-        this.description = 'Read and search named areas in Unblu. Named areas define where conversations can originate from.'
+        this.category = 'Spark Tools'
+        this.description = 'Read and search named areas. Named areas define where conversations can originate from.'
         this.baseClasses = [this.type, 'Tool']
         this.credential = {
             label: 'Connect Credential',

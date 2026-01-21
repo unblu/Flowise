@@ -184,7 +184,7 @@ const AddNodes = ({ nodesData, node, isAgentCanvas, isAgentflowv2, onFlowGenerat
             const filteredResult = {}
             for (const category in result) {
                 if (isAgentCanvasV2) {
-                    if (category !== 'Agent Flows' && category !== 'Unblu Messages' && category !== 'Unblu') {
+                    if (category !== 'Agent Flows' && category !== 'Start nodes' && category !== 'Flow Control' && category !== 'Spark Tools' && category !== 'Chat Messages' && category !== 'Dialog Messages') {
                         continue
                     }
                 } else {
@@ -211,7 +211,11 @@ const AddNodes = ({ nodesData, node, isAgentCanvas, isAgentflowv2, onFlowGenerat
             accordianCategories['Sequential Agents'] = true
             accordianCategories['Memory'] = true
             accordianCategories['Agent Flows'] = true
-            accordianCategories['Unblu'] = true
+            accordianCategories['Start nodes'] = true
+            accordianCategories['Flow Control'] = true
+            accordianCategories['Spark Tools'] = true
+            accordianCategories['Chat Messages'] = true
+            accordianCategories['Dialog Messages'] = true
             setCategoryExpanded(accordianCategories)
         } else {
             const taggedNodes = groupByTags(nodes, newTabValue)

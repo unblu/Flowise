@@ -20,7 +20,7 @@ class FinishDialog_Agentflow implements INode {
         this.name = 'finishDialogAgentflow'
         this.version = 1.0
         this.type = 'FinishDialog'
-        this.category = 'Agent Flows'
+        this.category = 'Flow Control'
         this.description = 'Ends the dialog. Depending on the reason given and whether the dialog takes place during onboarding, reboarding, or offboarding, this will have specific effects.'
         this.baseClasses = [this.type]
         this.color = '#d32f2f'

@@ -57,12 +57,12 @@ class UnbluBotStart_Agentflow implements INode {
     ]
 
     constructor() {
-        this.label = 'Unblu Bot'
+        this.label = 'Dialog Bot Start'
         this.name = 'unbluBotStartAgentflow'
         this.version = 1.0
         this.type = 'Start'
-        this.category = 'Unblu'
-        this.description = 'Starting point for Unblu Bot agentflows with predefined conversation state'
+        this.category = 'Start nodes'
+        this.description = 'Starting point for Dialog Bot agentflows with predefined conversation state'
         this.baseClasses = [this.type]
         this.color = '#00A3E0' // Unblu brand color
         this.hideInput = true

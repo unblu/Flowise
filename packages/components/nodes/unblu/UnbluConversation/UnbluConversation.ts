@@ -17,13 +17,13 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
 
     constructor() {
         super()
-        this.label = 'Unblu Conversation'
+        this.label = 'Conversation'
         this.name = 'unbluConversation'
         this.version = 1.0
         this.type = 'UnbluConversation'
         this.icon = 'unblu.svg'
-        this.category = 'Unblu'
-        this.description = 'Perform Unblu conversation operations like create, get, end, and manage participants'
+        this.category = 'Spark Tools'
+        this.description = 'Perform conversation operations like create, get, end, and manage participants'
         this.baseClasses = [this.type, 'Tool']
         this.credential = {
             label: 'Connect Credential',

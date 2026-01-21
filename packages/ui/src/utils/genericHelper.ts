@@ -614,7 +614,7 @@ export const getAvailableNodesForVariable = (nodes, edges, target, targetHandle,
     //                    {source}  -{sourceHandle}                           -{target}  -{targetHandle}
     const parentNodes = []
 
-    const AGENTFLOW_V2_CATEGORIES = ['Agent Flows', 'Unblu', 'Unblu Messages']
+    const AGENTFLOW_V2_CATEGORIES = ['Agent Flows', 'Start nodes', 'Flow Control', 'Spark Tools', 'Chat Messages', 'Dialog Messages']
     const isAgentFlowV2 = AGENTFLOW_V2_CATEGORIES.includes(nodes.find((nd) => nd.id === target)?.data?.category)
 
     const isSeqAgent = nodes.find((nd) => nd.id === target)?.data?.category === 'Sequential Agents'

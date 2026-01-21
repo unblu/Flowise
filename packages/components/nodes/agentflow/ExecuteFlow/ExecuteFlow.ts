@@ -21,7 +21,7 @@ class ExecuteFlow_Agentflow implements INode {
         this.name = 'executeFlowAgentflow'
         this.version = 2.0
         this.type = 'ExecuteFlow'
-        this.category = 'Agent Flows'
+        this.category = 'Flow Control'
         this.description = 'Execute another flow as a native LangGraph subgraph'
         this.baseClasses = [this.type]
         this.color = '#a3b18a'
