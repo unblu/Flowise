@@ -23,6 +23,8 @@ variables:
   NODE_OPTIONS: "--max-old-space-size=8192"
 
 test vitest:
+  variables:
+    NODE_OPTIONS: "--max-old-space-size=8192"
   extends: .test
 
 publish api:
