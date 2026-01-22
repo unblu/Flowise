@@ -111,9 +111,8 @@ export const createFileAttachment = async (req: Request) => {
 
     // Find FileLoader node
     const fileLoaderComponent = appServer.nodesPool.componentNodes['fileLoader']
-    const fileLoaderNodeInstanceFilePath = fileLoaderComponent.filePath as string
-    const fileLoaderNodeModule = await import(fileLoaderNodeInstanceFilePath)
-    const fileLoaderNodeInstance = new fileLoaderNodeModule.nodeClass()
+    const FileLoaderNodeClass = (fileLoaderComponent as any).nodeClass!
+    const fileLoaderNodeInstance = new FileLoaderNodeClass()
     const options = {
         retrieveAttachmentChatId: true,
         orgId,

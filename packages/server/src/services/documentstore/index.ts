@@ -1521,9 +1521,8 @@ const _createEmbeddingsObject = async (
     if (upsertHistory) upsertHistory['flowData'] = saveUpsertFlowData(embeddingNodeData, upsertHistory)
 
     // init embedding object
-    const embeddingNodeInstanceFilePath = embeddingComponent.filePath as string
-    const embeddingNodeModule = await import(embeddingNodeInstanceFilePath)
-    const embeddingNodeInstance = new embeddingNodeModule.nodeClass()
+    const EmbeddingNodeClass = (embeddingComponent as any).nodeClass!
+    const embeddingNodeInstance = new EmbeddingNodeClass()
     const embeddingObj = await embeddingNodeInstance.init(embeddingNodeData, '', options)
     if (!embeddingObj) {
         throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, `Failed to create EmbeddingObj`)
@@ -1555,9 +1554,8 @@ const _createRecordManagerObject = async (
     if (upsertHistory) upsertHistory['flowData'] = saveUpsertFlowData(rmNodeData, upsertHistory)
 
     // init record manager object
-    const rmNodeInstanceFilePath = recordManagerComponent.filePath as string
-    const rmNodeModule = await import(rmNodeInstanceFilePath)
-    const rmNodeInstance = new rmNodeModule.nodeClass()
+    const RecordManagerNodeClass = (recordManagerComponent as any).nodeClass!
+    const rmNodeInstance = new RecordManagerNodeClass()
     const recordManagerObj = await rmNodeInstance.init(rmNodeData, '', options)
     if (!recordManagerObj) {
         throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, `Failed to create RecordManager obj`)
@@ -1600,9 +1598,8 @@ const _createVectorStoreObject = async (
     vStoreNodeData: INodeData,
     upsertHistory?: Record<string, any>
 ) => {
-    const vStoreNodeInstanceFilePath = componentNodes[data.vectorStoreName].filePath as string
-    const vStoreNodeModule = await import(vStoreNodeInstanceFilePath)
-    const vStoreNodeInstance = new vStoreNodeModule.nodeClass()
+    const VectorStoreNodeClass = (componentNodes[data.vectorStoreName] as any).nodeClass!
+    const vStoreNodeInstance = new VectorStoreNodeClass()
     if (upsertHistory) upsertHistory['flowData'] = saveUpsertFlowData(vStoreNodeData, upsertHistory)
     return vStoreNodeInstance
 }
