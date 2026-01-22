@@ -69,7 +69,7 @@ import { FLOWISE_METRIC_COUNTERS, FLOWISE_COUNTER_STATUS, IMetricsProvider } fro
 import { getWorkspaceSearchOptions } from '../unblu/utils/ControllerServiceUtils'
 import { OMIT_QUEUE_JOB_DATA } from './constants'
 import { executeAgentFlow } from './buildAgentflow'
-import { executeAgentFlowLangGraph, NativeLangGraphExecutor, NativeGraphBuildContext, ExecuteNativeFlowOptions } from './langgraph'
+import { executeAgentFlowLangGraph, NativeLangGraphExecutor, NativeGraphBuildContext, ExecuteNativeFlowOptions, getCachedThreadId } from './langgraph'
 import { FlowDataFilter } from './langgraph/FlowDataFilter'
 import { Workspace } from '../unblu/database/entities/workspace.entity'
 import { Organization } from '../unblu/database/entities/organization.entity'
@@ -524,6 +524,22 @@ export const executeFlow = async ({
             overrideConfig: incomingInput.overrideConfig
         }
 
+        // Question-based resume: Auto-detect if this is a resume request
+        // When a question is sent with a chatId that has an interrupted thread (no explicit humanInput),
+        // automatically convert the question to a proceed action with feedback
+        let effectiveHumanInput = (incomingInput as any).humanInput
+
+        if (!effectiveHumanInput && incomingInput.question && chatId) {
+            const cachedThreadId = getCachedThreadId(chatId)
+            if (cachedThreadId) {
+                logger.info(`[LangGraph] Question-based resume detected for chatId ${chatId}, converting question to humanInput`)
+                effectiveHumanInput = {
+                    type: 'proceed' as const,
+                    feedback: incomingInput.question
+                }
+            }
+        }
+
         const nativeOptions: ExecuteNativeFlowOptions = {
             question: incomingInput.question || '',
             chatId,
@@ -531,7 +547,7 @@ export const executeFlow = async ({
             threadId: chatId,
             sseStreamer,
             streaming: !!sseStreamer,
-            humanInput: (incomingInput as any).humanInput,
+            humanInput: effectiveHumanInput,
             abortController: signal,
             uploads: incomingInput.uploads,
             pastChatHistory,
