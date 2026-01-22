@@ -2,6 +2,15 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## GitLab Project Information
+
+| Property | Value |
+|----------|-------|
+| **Project ID** | `2036` |
+| **Project Path** | `unblu/main/software-components/public-components/aria-orchestrator` |
+| **Web URL** | https://gitlab.uops.cloud/unblu/main/software-components/public-components/aria-orchestrator |
+| **Default Branch** | `main` |
+
 ## Project Overview
 
 Flowise is an open-source, low-code platform for building AI agents and LLM applications visually. It's a monorepo built with TypeScript, using Express.js for the backend, React for the frontend, and a plugin-based architecture for third-party integrations.

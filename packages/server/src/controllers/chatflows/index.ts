@@ -73,11 +73,24 @@ const getAllChatflows = async (req: Request, res: Response, next: NextFunction) 
     try {
         const { page, limit } = getPageAndLimitParams(req)
 
+        // Parse ids query parameter: comma-separated list of chatflow IDs
+        let ids: string[] | undefined
+        if (req.query?.ids) {
+            const idsParam = req.query.ids as string
+            ids = idsParam
+                .split(',')
+                .map((id) => id.trim())
+                .filter((id) => id.length > 0)
+            // If no valid IDs after parsing, set to undefined to return all
+            if (ids.length === 0) ids = undefined
+        }
+
         const apiResponse = await chatflowsService.getAllChatflows(
             req.query?.type as ChatflowType,
             req.user?.activeWorkspaceId,
             page,
-            limit
+            limit,
+            ids
         )
         return res.json(apiResponse)
     } catch (error) {
