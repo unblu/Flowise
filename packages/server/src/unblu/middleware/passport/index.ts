@@ -3,7 +3,7 @@ import { RedisStore } from 'connect-redis'
 import express, { NextFunction, Request, Response } from 'express'
 import session from 'express-session'
 import { StatusCodes } from 'http-status-codes'
-import jwt, { JwtPayload, sign } from 'jsonwebtoken'
+import jwt, { JwtPayload, sign, SignOptions } from 'jsonwebtoken'
 import passport from 'passport'
 import { VerifiedCallback } from 'passport-jwt'
 import { InternalFlowiseError } from '../../../errors/internalFlowiseError'
@@ -320,13 +320,14 @@ export const generateJwtRefreshToken = (user: any) => {
 
 const _generateJwtToken = (user: Partial<LoggedInUser>, expiryInMinutes: number, secret: string) => {
     const encryptedUserInfo = encryptToken(user?.id + ':' + user?.activeWorkspaceId)
-    return sign({ id: user?.id, username: user?.name, meta: encryptedUserInfo }, secret!, {
-        expiresIn: expiryInMinutes + 'm', // Expiry in minutes
+    const options: SignOptions = {
+        expiresIn: `${expiryInMinutes}m`, // Expiry in minutes
         notBefore: '0', // Cannot use before now, can be configured to be deferred.
         algorithm: 'HS256', // HMAC using SHA-256 hash algorithm
         audience: jwtAudience, // The audience of the token
         issuer: jwtIssuer // The issuer of the token
-    })
+    }
+    return sign({ id: user?.id, username: user?.name, meta: encryptedUserInfo }, secret!, options)
 }
 
 export const verifyToken = (req: Request, res: Response, next: NextFunction) => {
