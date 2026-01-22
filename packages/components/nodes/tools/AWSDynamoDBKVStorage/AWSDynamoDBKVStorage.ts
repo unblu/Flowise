@@ -50,6 +50,7 @@ function validateKey(key: string): void {
 /**
  * Tool for storing key-value pairs in DynamoDB with automatic versioning
  */
+// @ts-ignore - Zod type instantiation depth issue with StructuredTool generics
 class DynamoDBStoreTool extends StructuredTool {
     name = 'dynamodb_kv_store'
     description = 'Store a text value with a key in DynamoDB. Input must be an object with "key" and "value" properties.'
@@ -97,6 +98,7 @@ class DynamoDBStoreTool extends StructuredTool {
 /**
  * Tool for retrieving key-value pairs from DynamoDB with version control
  */
+// @ts-ignore - Zod type instantiation depth issue with StructuredTool generics
 class DynamoDBRetrieveTool extends StructuredTool {
     name = 'dynamodb_kv_retrieve'
     description =

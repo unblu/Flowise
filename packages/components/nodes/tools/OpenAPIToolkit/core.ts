@@ -121,6 +121,7 @@ export interface DynamicStructuredToolInput<
     removeNulls?: boolean
 }
 
+// @ts-ignore - Zod type instantiation depth issue with StructuredTool generics
 export class DynamicStructuredTool<
     // eslint-disable-next-line
     T extends z.ZodObject<any, any, any, any> = z.ZodObject<any, any, any, any>
@@ -174,6 +175,7 @@ export class DynamicStructuredTool<
         }
         let parsed
         try {
+            // @ts-ignore - Zod schema type inference issue
             parsed = await this.schema.parseAsync(arg)
         } catch (e) {
             throw new ToolInputParsingException(`Received tool input did not match expected schema ${e}`, JSON.stringify(arg))

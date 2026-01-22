@@ -120,7 +120,7 @@ class Astra_VectorStores implements INode {
                 endpoint: credentialData?.dbEndPoint
             }
 
-            const astraConfig: AstraLibArgs = {
+            const astraConfig = {
                 ...clientConfig,
                 namespace: astraNamespace ?? 'default_keyspace',
                 collection: astraCollection ?? credentialData.collectionName ?? 'flowise_test',
@@ -167,7 +167,7 @@ class Astra_VectorStores implements INode {
             endpoint: credentialData?.dbEndPoint
         }
 
-        const astraConfig: AstraLibArgs = {
+        const astraConfig = {
             ...clientConfig,
             namespace: astraNamespace ?? 'default_keyspace',
             collection: astraCollection ?? credentialData.collectionName ?? 'flowise_test',

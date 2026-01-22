@@ -59,12 +59,14 @@ class AdvancedStructuredOutputParser implements INode {
 
         try {
             const zodSchema = SecureZodSchemaParser.parseZodSchema(schemaString)
+            // @ts-ignore - Zod type instantiation depth issue
             const structuredOutputParser = LangchainStructuredOutputParser.fromZodSchema(zodSchema)
 
+            // @ts-ignore - Zod type instantiation depth issue
             const baseParse = structuredOutputParser.parse
 
             // Fix broken JSON from LLM
-            structuredOutputParser.parse = (text) => {
+            structuredOutputParser.parse = (text: string) => {
                 const jsonString = text.includes('```') ? text.trim().split(/```(?:json)?/)[1] : text.trim()
                 return baseParse.call(structuredOutputParser, jsonrepair(jsonString))
             }

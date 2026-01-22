@@ -68,7 +68,8 @@ function getArizeTracer(options: ArizeTracerOptions): Tracer | undefined {
                 model_id: options.projectName
             })
         })
-        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter) as any)
         if (options.enableCallback) {
             registerInstrumentations({
                 instrumentations: []
@@ -77,7 +78,7 @@ function getArizeTracer(options: ArizeTracerOptions): Tracer | undefined {
             lcInstrumentation.manuallyInstrument(CallbackManagerModule)
             tracerProvider.register()
         }
-        return tracerProvider.getTracer(`arize-tracer-${uuidv4().toString()}`)
+        return tracerProvider.getTracer(`arize-tracer-${uuidv4().toString()}`) as unknown as Tracer
     } catch (err) {
         logger.debug({ err }, 'Error setting up Arize tracer')
         return undefined
@@ -122,7 +123,8 @@ export function getPhoenixTracer(options: PhoenixTracerOptions): Tracer | undefi
                 [SEMRESATTRS_PROJECT_NAME]: options.projectName
             })
         })
-        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter) as any)
         if (options.enableCallback) {
             registerInstrumentations({
                 instrumentations: []
@@ -131,7 +133,7 @@ export function getPhoenixTracer(options: PhoenixTracerOptions): Tracer | undefi
             lcInstrumentation.manuallyInstrument(CallbackManagerModule)
             tracerProvider.register()
         }
-        return tracerProvider.getTracer(`phoenix-tracer-${uuidv4().toString()}`)
+        return tracerProvider.getTracer(`phoenix-tracer-${uuidv4().toString()}`) as unknown as Tracer
     } catch (err) {
         logger.debug({ err }, 'Error setting up Phoenix tracer')
         return undefined
@@ -166,7 +168,8 @@ function getOpikTracer(options: OpikTracerOptions): Tracer | undefined {
                 [SEMRESATTRS_PROJECT_NAME]: options.projectName
             })
         })
-        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter) as any)
         if (options.enableCallback) {
             registerInstrumentations({
                 instrumentations: []
@@ -175,7 +178,7 @@ function getOpikTracer(options: OpikTracerOptions): Tracer | undefined {
             lcInstrumentation.manuallyInstrument(CallbackManagerModule)
             tracerProvider.register()
         }
-        return tracerProvider.getTracer(`opik-tracer-${uuidv4().toString()}`)
+        return tracerProvider.getTracer(`opik-tracer-${uuidv4().toString()}`) as unknown as Tracer
     } catch (err) {
         logger.debug({ err }, 'Error setting up Opik tracer')
         return undefined
@@ -200,7 +203,7 @@ export function tryJsonStringify(obj: unknown, fallback: string) {
 
 export function elapsed(run: Run): string {
     if (!run.end_time) return ''
-    const elapsed = run.end_time - run.start_time
+    const elapsed = Number(run.end_time) - Number(run.start_time)
     if (elapsed < 1000) {
         return `${elapsed}ms`
     }

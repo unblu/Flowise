@@ -29,6 +29,7 @@ export interface DynamicStructuredToolInput<
     schema: T
 }
 
+// @ts-ignore - Zod type instantiation depth issue with StructuredTool generics
 export class DynamicStructuredTool<
     // eslint-disable-next-line
     T extends z.ZodObject<any, any, any, any> = z.ZodObject<any, any, any, any>

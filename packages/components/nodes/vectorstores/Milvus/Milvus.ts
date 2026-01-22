@@ -379,7 +379,7 @@ const similaritySearchVectorWithScore = async (query: number[], k: number, vecto
         throw new Error(`Error searching data: ${JSON.stringify(searchResp)}`)
     }
     const results: [Document, number][] = []
-    searchResp.results.forEach((result) => {
+    searchResp.results.forEach((result: Record<string, any>) => {
         const fields = {
             pageContent: '',
             metadata: {} as Record<string, any>
