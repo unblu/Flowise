@@ -506,9 +506,9 @@ const generateAssistantInstruction = async (task: string, selectedChatModel: ICo
         const appServer = getRunningExpressApp()
 
         if (selectedChatModel && Object.keys(selectedChatModel).length > 0) {
-            const nodeInstanceFilePath = appServer.nodesPool.componentNodes[selectedChatModel.name].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newNodeInstance = new nodeModule.nodeClass()
+            const ChatModelClass = appServer.nodesPool.componentNodes[selectedChatModel.name].nodeClass!
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const newNodeInstance = new ChatModelClass() as any
             const nodeData = {
                 credential: selectedChatModel.credential || selectedChatModel.inputs['FLOWISE_CREDENTIAL_ID'] || undefined,
                 inputs: selectedChatModel.inputs,

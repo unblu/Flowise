@@ -132,9 +132,8 @@ const _createEmbeddingsObject = async (componentNodes: ICommonObject, data: ICom
     }
 
     // init embedding object
-    const embeddingNodeInstanceFilePath = embeddingComponent.filePath as string
-    const embeddingNodeModule = await import(embeddingNodeInstanceFilePath)
-    const embeddingNodeInstance = new embeddingNodeModule.nodeClass()
+    const EmbeddingNodeClass = embeddingComponent.nodeClass!
+    const embeddingNodeInstance = new EmbeddingNodeClass()
     return await embeddingNodeInstance.init(embeddingNodeData, '', options)
 }
 
@@ -164,9 +163,8 @@ const _createVectorStoreNodeData = (componentNodes: ICommonObject, data: ICommon
 }
 
 const _createVectorStoreObject = async (componentNodes: ICommonObject, data: ICommonObject) => {
-    const vStoreNodeInstanceFilePath = componentNodes[data.vectorStoreName].filePath as string
-    const vStoreNodeModule = await import(vStoreNodeInstanceFilePath)
-    const vStoreNodeInstance = new vStoreNodeModule.nodeClass()
+    const VectorStoreNodeClass = componentNodes[data.vectorStoreName].nodeClass!
+    const vStoreNodeInstance = new VectorStoreNodeClass()
     return vStoreNodeInstance
 }
 

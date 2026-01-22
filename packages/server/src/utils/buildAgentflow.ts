@@ -1020,9 +1020,9 @@ const executeNode = async ({
         })
 
         // Get node implementation
-        const nodeInstanceFilePath = componentNodes[reactFlowNode.data.name].filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
-        const newNodeInstance = new nodeModule.nodeClass()
+        const NodeClass = componentNodes[reactFlowNode.data.name].nodeClass!
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const newNodeInstance = new NodeClass() as any
 
         // Prepare node data
         let flowNodeData = cloneDeep(reactFlowNode.data)

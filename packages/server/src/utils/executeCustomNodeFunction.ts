@@ -35,9 +35,9 @@ export const executeCustomNodeFunction = async ({
         const nodeData = { inputs: { functionInputVariables, ...body } }
         if (Object.prototype.hasOwnProperty.call(componentNodes, 'customFunction')) {
             try {
-                const nodeInstanceFilePath = componentNodes['customFunction'].filePath as string
-                const nodeModule = await import(nodeInstanceFilePath)
-                const newNodeInstance = new nodeModule.nodeClass()
+                const CustomFuncClass = componentNodes['customFunction'].nodeClass!
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                const newNodeInstance = new CustomFuncClass() as any
 
                 const options: ICommonObject = {
                     appDataSource,

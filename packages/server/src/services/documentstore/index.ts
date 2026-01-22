@@ -551,9 +551,9 @@ const _splitIntoChunks = async (appDataSource: DataSource, componentNodes: IComp
     try {
         let splitterInstance = null
         if (data.splitterId && data.splitterConfig && Object.keys(data.splitterConfig).length > 0) {
-            const nodeInstanceFilePath = componentNodes[data.splitterId].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newNodeInstance = new nodeModule.nodeClass()
+            const SplitterClass = componentNodes[data.splitterId].nodeClass!
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const newNodeInstance = new SplitterClass() as any
             let nodeData = {
                 inputs: { ...data.splitterConfig },
                 id: 'splitter_0'
@@ -561,8 +561,7 @@ const _splitIntoChunks = async (appDataSource: DataSource, componentNodes: IComp
             splitterInstance = await newNodeInstance.init(nodeData)
         }
         if (!data.loaderId) return []
-        const nodeInstanceFilePath = componentNodes[data.loaderId].filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
+        const LoaderClass = componentNodes[data.loaderId].nodeClass!
         // doc loader configs
         const nodeData = {
             credential: data.credential || data.loaderConfig['FLOWISE_CREDENTIAL_ID'] || undefined,
@@ -576,7 +575,8 @@ const _splitIntoChunks = async (appDataSource: DataSource, componentNodes: IComp
             logger,
             processRaw: true
         }
-        const docNodeInstance = new nodeModule.nodeClass()
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const docNodeInstance = new LoaderClass() as any
         let docs: IDocument[] = await docNodeInstance.init(nodeData, '', options)
         return docs
     } catch (error) {
@@ -1521,9 +1521,8 @@ const _createEmbeddingsObject = async (
     if (upsertHistory) upsertHistory['flowData'] = saveUpsertFlowData(embeddingNodeData, upsertHistory)
 
     // init embedding object
-    const embeddingNodeInstanceFilePath = embeddingComponent.filePath as string
-    const embeddingNodeModule = await import(embeddingNodeInstanceFilePath)
-    const embeddingNodeInstance = new embeddingNodeModule.nodeClass()
+    const EmbeddingNodeClass = (embeddingComponent as any).nodeClass!
+    const embeddingNodeInstance = new EmbeddingNodeClass()
     const embeddingObj = await embeddingNodeInstance.init(embeddingNodeData, '', options)
     if (!embeddingObj) {
         throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, `Failed to create EmbeddingObj`)
@@ -1555,9 +1554,8 @@ const _createRecordManagerObject = async (
     if (upsertHistory) upsertHistory['flowData'] = saveUpsertFlowData(rmNodeData, upsertHistory)
 
     // init record manager object
-    const rmNodeInstanceFilePath = recordManagerComponent.filePath as string
-    const rmNodeModule = await import(rmNodeInstanceFilePath)
-    const rmNodeInstance = new rmNodeModule.nodeClass()
+    const RecordManagerNodeClass = (recordManagerComponent as any).nodeClass!
+    const rmNodeInstance = new RecordManagerNodeClass()
     const recordManagerObj = await rmNodeInstance.init(rmNodeData, '', options)
     if (!recordManagerObj) {
         throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, `Failed to create RecordManager obj`)
@@ -1600,9 +1598,8 @@ const _createVectorStoreObject = async (
     vStoreNodeData: INodeData,
     upsertHistory?: Record<string, any>
 ) => {
-    const vStoreNodeInstanceFilePath = componentNodes[data.vectorStoreName].filePath as string
-    const vStoreNodeModule = await import(vStoreNodeInstanceFilePath)
-    const vStoreNodeInstance = new vStoreNodeModule.nodeClass()
+    const VectorStoreNodeClass = (componentNodes[data.vectorStoreName] as any).nodeClass!
+    const vStoreNodeInstance = new VectorStoreNodeClass()
     if (upsertHistory) upsertHistory['flowData'] = saveUpsertFlowData(vStoreNodeData, upsertHistory)
     return vStoreNodeInstance
 }
@@ -2092,9 +2089,9 @@ const generateDocStoreToolDesc = async (docStoreId: string, selectedChatModel: I
             .join('\n')
 
         if (selectedChatModel && Object.keys(selectedChatModel).length > 0) {
-            const nodeInstanceFilePath = appServer.nodesPool.componentNodes[selectedChatModel.name].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newNodeInstance = new nodeModule.nodeClass()
+            const ChatModelClass = appServer.nodesPool.componentNodes[selectedChatModel.name].nodeClass!
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const newNodeInstance = new ChatModelClass() as any
             const nodeData = {
                 credential: selectedChatModel.credential || selectedChatModel.inputs['FLOWISE_CREDENTIAL_ID'] || undefined,
                 inputs: selectedChatModel.inputs,

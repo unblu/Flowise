@@ -5,6 +5,8 @@ const envPath = path.join(__dirname, '..', '..', '.env')
 dotenv.config({ path: envPath, override: true })
 
 export * from './Interface'
+export { nodeRegistry } from './nodes'
+export { credentialRegistry } from './credentials'
 export * from './utils'
 export * from './speechToText'
 export * from './textToSpeech'

@@ -51,9 +51,9 @@ export class LLMEvaluationRunner {
     async createLLM(data: ICommonObject): Promise<any> {
         try {
             const appServer = getRunningExpressApp()
-            const nodeInstanceFilePath = appServer.nodesPool.componentNodes[data.llmConfig.llm].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newNodeInstance = new nodeModule.nodeClass()
+            const LLMClass = appServer.nodesPool.componentNodes[data.llmConfig.llm].nodeClass!
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const newNodeInstance = new LLMClass() as any
             let nodeData = {
                 inputs: { modelName: data.llmConfig.model },
                 credential: data.llmConfig.credentialId,

@@ -494,9 +494,9 @@ const compileMultiAgentsGraph = async (params: MultiAgentsGraphParams) => {
 
     // Init worker nodes
     for (const workerNode of workerNodes) {
-        const nodeInstanceFilePath = componentNodes[workerNode.data.name].filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
-        const newNodeInstance = new nodeModule.nodeClass()
+        const NodeClass = componentNodes[workerNode.data.name].nodeClass!
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const newNodeInstance = new NodeClass() as any
 
         let flowNodeData = cloneDeep(workerNode.data)
         if (overrideConfig && apiOverrideStatus)
@@ -534,9 +534,9 @@ const compileMultiAgentsGraph = async (params: MultiAgentsGraphParams) => {
         const supervisorNode = reactFlowNodes.find((node) => supervisorInputLabel === node.data.inputs?.supervisorName)
         if (!supervisorNode) continue
 
-        const nodeInstanceFilePath = componentNodes[supervisorNode.data.name].filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
-        const newNodeInstance = new nodeModule.nodeClass()
+        const NodeClass = componentNodes[supervisorNode.data.name].nodeClass!
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const newNodeInstance = new NodeClass() as any
 
         let flowNodeData = cloneDeep(supervisorNode.data)
 
@@ -719,9 +719,9 @@ const compileSeqAgentsGraph = async (params: SeqAgentsGraphParams) => {
     const { nodeOverrides, variableOverrides, apiOverrideStatus } = getAPIOverrideConfig(agentflow)
 
     const initiateNode = async (node: IReactFlowNode) => {
-        const nodeInstanceFilePath = componentNodes[node.data.name].filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
-        const newNodeInstance = new nodeModule.nodeClass()
+        const NodeClass = componentNodes[node.data.name].nodeClass!
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const newNodeInstance = new NodeClass() as any
 
         flowNodeData = cloneDeep(node.data)
         if (overrideConfig && apiOverrideStatus)

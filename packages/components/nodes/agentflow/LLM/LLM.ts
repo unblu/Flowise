@@ -377,9 +377,8 @@ class LLM_Agentflow implements INode {
             const chatId = options.chatId as string
 
             // Initialize the LLM model instance
-            const nodeInstanceFilePath = options.componentNodes[model].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newLLMNodeInstance = new nodeModule.nodeClass()
+            const LLMNodeClass = options.componentNodes[model].nodeClass!
+            const newLLMNodeInstance = new LLMNodeClass()
             const newNodeData = {
                 ...nodeData,
                 credential: modelConfig['FLOWISE_CREDENTIAL_ID'],

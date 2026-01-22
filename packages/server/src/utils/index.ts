@@ -581,9 +581,9 @@ export const buildFlow = async ({
         if (!reactFlowNode || reactFlowNode === undefined || nodeIndex < 0) continue
 
         try {
-            const nodeInstanceFilePath = componentNodes[reactFlowNode.data.name].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newNodeInstance = new nodeModule.nodeClass()
+            const NodeClass = componentNodes[reactFlowNode.data.name].nodeClass!
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const newNodeInstance = new NodeClass() as any
 
             let flowNodeData = cloneDeep(reactFlowNode.data)
 
@@ -780,26 +780,26 @@ export const clearSessionMemory = async (
         // Only clear specific session memory from View Message Dialog UI
         if (isClearFromViewMessageDialog && memoryType && node.data.label !== memoryType) continue
 
-        const nodeInstanceFilePath = componentNodes[node.data.name].filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
-        const newNodeInstance = new nodeModule.nodeClass()
+        const NodeClass = componentNodes[node.data.name].nodeClass!
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const nodeInstance = new NodeClass() as any
         const options: ICommonObject = { orgId, chatId, appDataSource, databaseEntities, logger }
 
         // SessionId always take priority first because it is the sessionId used for 3rd party memory node
         if (sessionId && node.data.inputs) {
             if (node.data.type === 'OpenAIAssistant') {
-                await newNodeInstance.clearChatMessages(node.data, options, { type: 'threadId', id: sessionId })
+                await nodeInstance.clearChatMessages(node.data, options, { type: 'threadId', id: sessionId })
             } else {
                 node.data.inputs.sessionId = sessionId
-                const initializedInstance: FlowiseMemory = await newNodeInstance.init(node.data, '', options)
+                const initializedInstance: FlowiseMemory = await nodeInstance.init(node.data, '', options)
                 await initializedInstance.clearChatMessages(sessionId)
             }
         } else if (chatId && node.data.inputs) {
             if (node.data.type === 'OpenAIAssistant') {
-                await newNodeInstance.clearChatMessages(node.data, options, { type: 'chatId', id: chatId })
+                await nodeInstance.clearChatMessages(node.data, options, { type: 'chatId', id: chatId })
             } else {
                 node.data.inputs.sessionId = chatId
-                const initializedInstance: FlowiseMemory = await newNodeInstance.init(node.data, '', options)
+                const initializedInstance: FlowiseMemory = await nodeInstance.init(node.data, '', options)
                 await initializedInstance.clearChatMessages(chatId)
             }
         }
@@ -1774,9 +1774,9 @@ export const getSessionChatHistory = async (
     logger: any,
     prependMessages?: IMessage[]
 ): Promise<IMessage[]> => {
-    const nodeInstanceFilePath = componentNodes[memoryNode.data.name].filePath as string
-    const nodeModule = await import(nodeInstanceFilePath)
-    const newNodeInstance = new nodeModule.nodeClass()
+    const NodeClass = componentNodes[memoryNode.data.name].nodeClass!
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const newNodeInstance = new NodeClass() as any
 
     // Replace memory's sessionId/chatId
     if (memoryNode.data.inputs) {

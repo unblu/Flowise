@@ -165,9 +165,8 @@ class Retriever_Agentflow implements INode {
             for (const knowledgeBase of knowledgeBases) {
                 const [storeId, _] = knowledgeBase.documentStore.split(':')
 
-                const docStoreVectorInstanceFilePath = options.componentNodes['documentStoreVS'].filePath as string
-                const docStoreVectorModule = await import(docStoreVectorInstanceFilePath)
-                const newDocStoreVectorInstance = new docStoreVectorModule.nodeClass()
+                const DocStoreVectorClass = options.componentNodes['documentStoreVS'].nodeClass!
+                const newDocStoreVectorInstance = new DocStoreVectorClass()
                 const docStoreVectorInstance = (await newDocStoreVectorInstance.init(
                     {
                         ...nodeData,

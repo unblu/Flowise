@@ -181,11 +181,31 @@ export interface IExecution {
 }
 
 export interface IComponentNodes {
-    [key: string]: INode
+    [key: string]: INode & {
+        /** Reference to the node class constructor for instantiation */
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        nodeClass?: new (options?: any) => INode
+    }
+}
+
+/**
+ * Extended credential type for runtime use.
+ * INodeCredential from components is minimal; we add icon and credClass for server-side use.
+ */
+export interface IComponentCredentialInstance {
+    label: string
+    name: string
+    description?: string
+    inputs?: any[]
+    /** Icon path or base64 data URL (set during initialization) */
+    icon?: string
+    /** Reference to the credential class constructor for instantiation */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    credClass?: new () => any
 }
 
 export interface IComponentCredentials {
-    [key: string]: INode
+    [key: string]: IComponentCredentialInstance
 }
 
 export interface IVariableDict {

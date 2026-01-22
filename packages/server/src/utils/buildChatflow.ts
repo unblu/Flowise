@@ -195,9 +195,8 @@ const initEndingNode = async ({
 
     logger.debug(`[server]: Running ${reactFlowNodeData.label} (${reactFlowNodeData.id})`)
 
-    const nodeInstanceFilePath = componentNodes[reactFlowNodeData.name].filePath as string
-    const nodeModule = await import(nodeInstanceFilePath)
-    const nodeInstance = new nodeModule.nodeClass({ sessionId })
+    const NodeClass = componentNodes[reactFlowNodeData.name].nodeClass!
+    const nodeInstance = new NodeClass({ sessionId })
 
     return { endingNodeData: reactFlowNodeData, endingNodeInstance: nodeInstance }
 }
@@ -990,8 +989,7 @@ export const executeFlow = async ({
             if (chatflowConfig?.postProcessing?.enabled === true) {
                 try {
                     const postProcessingFunction = JSON.parse(chatflowConfig?.postProcessing?.customFunction)
-                    const nodeInstanceFilePath = componentNodes['customFunction'].filePath as string
-                    const nodeModule = await import(nodeInstanceFilePath)
+                    const CustomFuncClass = componentNodes['customFunction'].nodeClass!
                     //set the outputs.output to EndingNode to prevent json escaping of content...
                     const nodeData = {
                         inputs: { javascriptFunction: postProcessingFunction },
@@ -1009,7 +1007,8 @@ export const executeFlow = async ({
                         orgId,
                         logger
                     }
-                    const customFuncNodeInstance = new nodeModule.nodeClass()
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    const customFuncNodeInstance = new CustomFuncClass() as any
                     let moderatedResponse = await customFuncNodeInstance.init(nodeData, question, options)
                     if (typeof moderatedResponse === 'string') {
                         result.text = handleEscapeCharacters(moderatedResponse, true)

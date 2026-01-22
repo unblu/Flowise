@@ -1,6 +1,12 @@
 {
-    "ignore": ["**/*.spec.ts", ".git", "node_modules"],
-    "watch": ["commands", "index.ts", "src"],
-    "exec": "pnpm start",
+    "ignore": ["**/*.spec.ts", "**/*.test.ts", ".git", "node_modules"],
+    "watch": [
+        "commands",
+        "index.ts",
+        "src",
+        "../components/nodes",
+        "../components/credentials"
+    ],
+    "exec": "pnpm --filter flowise-components generate && pnpm start",
     "ext": "ts"
 }

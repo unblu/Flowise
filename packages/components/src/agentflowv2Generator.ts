@@ -303,10 +303,9 @@ const _generateSelectedTools = async (config: Record<string, any>, question: str
         if (!chatModelComponent) {
             throw new Error('Chat model component not found')
         }
-        const nodeInstanceFilePath = chatModelComponent.filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
-        const newToolNodeInstance = new nodeModule.nodeClass()
-        const model = (await newToolNodeInstance.init(config.selectedChatModel, '', options)) as BaseChatModel
+        const ChatModelClass = chatModelComponent.nodeClass!
+        const newChatModelInstance = new ChatModelClass()
+        const model = (await newChatModelInstance.init(config.selectedChatModel, '', options)) as BaseChatModel
 
         // Create a parser to validate the output
         const parser = StructuredOutputParser.fromZodSchema(ToolType as any)
@@ -359,10 +358,9 @@ const generateNodesEdges = async (config: Record<string, any>, question: string,
         if (!chatModelComponent) {
             throw new Error('Chat model component not found')
         }
-        const nodeInstanceFilePath = chatModelComponent.filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
-        const newToolNodeInstance = new nodeModule.nodeClass()
-        const model = (await newToolNodeInstance.init(config.selectedChatModel, '', options)) as BaseChatModel
+        const ChatModelClass = chatModelComponent.nodeClass!
+        const newChatModelInstance = new ChatModelClass()
+        const model = (await newChatModelInstance.init(config.selectedChatModel, '', options)) as BaseChatModel
 
         // Create a parser to validate the output
         const parser = StructuredOutputParser.fromZodSchema(NodesEdgesType as any)

@@ -575,9 +575,8 @@ class Agent_Agentflow implements INode {
             const toolsInstance: Tool[] = []
             for (const tool of tools) {
                 const toolConfig = tool.agentSelectedToolConfig
-                const nodeInstanceFilePath = options.componentNodes[tool.agentSelectedTool].filePath as string
-                const nodeModule = await import(nodeInstanceFilePath)
-                const newToolNodeInstance = new nodeModule.nodeClass()
+                const ToolNodeClass = options.componentNodes[tool.agentSelectedTool].nodeClass!
+                const newToolNodeInstance = new ToolNodeClass()
                 const newNodeData = {
                     ...nodeData,
                     credential: toolConfig['FLOWISE_CREDENTIAL_ID'],
@@ -634,14 +633,12 @@ class Agent_Agentflow implements INode {
             const knowledgeBases = nodeData.inputs?.agentKnowledgeDocumentStores as IKnowledgeBase[]
             if (knowledgeBases && knowledgeBases.length > 0) {
                 for (const knowledgeBase of knowledgeBases) {
-                    const nodeInstanceFilePath = options.componentNodes['retrieverTool'].filePath as string
-                    const nodeModule = await import(nodeInstanceFilePath)
-                    const newRetrieverToolNodeInstance = new nodeModule.nodeClass()
+                    const RetrieverToolClass = options.componentNodes['retrieverTool'].nodeClass!
+                    const newRetrieverToolNodeInstance = new RetrieverToolClass()
                     const [storeId, storeName] = knowledgeBase.documentStore.split(':')
 
-                    const docStoreVectorInstanceFilePath = options.componentNodes['documentStoreVS'].filePath as string
-                    const docStoreVectorModule = await import(docStoreVectorInstanceFilePath)
-                    const newDocStoreVectorInstance = new docStoreVectorModule.nodeClass()
+                    const DocStoreVectorClass = options.componentNodes['documentStoreVS'].nodeClass!
+                    const newDocStoreVectorInstance = new DocStoreVectorClass()
                     const docStoreVectorInstance = await newDocStoreVectorInstance.init(
                         {
                             ...nodeData,
@@ -698,15 +695,13 @@ class Agent_Agentflow implements INode {
             const knowledgeBasesForVSEmbeddings = nodeData.inputs?.agentKnowledgeVSEmbeddings as IKnowledgeBaseVSEmbeddings[]
             if (knowledgeBasesForVSEmbeddings && knowledgeBasesForVSEmbeddings.length > 0) {
                 for (const knowledgeBase of knowledgeBasesForVSEmbeddings) {
-                    const nodeInstanceFilePath = options.componentNodes['retrieverTool'].filePath as string
-                    const nodeModule = await import(nodeInstanceFilePath)
-                    const newRetrieverToolNodeInstance = new nodeModule.nodeClass()
+                    const RetrieverToolClass = options.componentNodes['retrieverTool'].nodeClass!
+                    const newRetrieverToolNodeInstance = new RetrieverToolClass()
 
                     const selectedEmbeddingModel = knowledgeBase.embeddingModel
                     const selectedEmbeddingModelConfig = knowledgeBase.embeddingModelConfig
-                    const embeddingInstanceFilePath = options.componentNodes[selectedEmbeddingModel].filePath as string
-                    const embeddingModule = await import(embeddingInstanceFilePath)
-                    const newEmbeddingInstance = new embeddingModule.nodeClass()
+                    const EmbeddingClass = options.componentNodes[selectedEmbeddingModel].nodeClass!
+                    const newEmbeddingInstance = new EmbeddingClass()
                     const newEmbeddingNodeData = {
                         ...nodeData,
                         credential: selectedEmbeddingModelConfig['FLOWISE_CREDENTIAL_ID'],
@@ -719,9 +714,8 @@ class Agent_Agentflow implements INode {
 
                     const selectedVectorStore = knowledgeBase.vectorStore
                     const selectedVectorStoreConfig = knowledgeBase.vectorStoreConfig
-                    const vectorStoreInstanceFilePath = options.componentNodes[selectedVectorStore].filePath as string
-                    const vectorStoreModule = await import(vectorStoreInstanceFilePath)
-                    const newVectorStoreInstance = new vectorStoreModule.nodeClass()
+                    const VectorStoreClass = options.componentNodes[selectedVectorStore].nodeClass!
+                    const newVectorStoreInstance = new VectorStoreClass()
                     const newVSNodeData = {
                         ...nodeData,
                         credential: selectedVectorStoreConfig['FLOWISE_CREDENTIAL_ID'],
@@ -792,9 +786,8 @@ class Agent_Agentflow implements INode {
             const chatId = options.chatId as string
 
             // Initialize the LLM model instance
-            const nodeInstanceFilePath = options.componentNodes[model].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newLLMNodeInstance = new nodeModule.nodeClass()
+            const LLMNodeClass = options.componentNodes[model].nodeClass!
+            const newLLMNodeInstance = new LLMNodeClass()
             const newNodeData = {
                 ...nodeData,
                 credential: modelConfig['FLOWISE_CREDENTIAL_ID'],
