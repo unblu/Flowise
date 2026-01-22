@@ -511,10 +511,10 @@ export async function createNodeFunction(
         throw new Error(`Node type "${nodeName}" not found in component registry`)
     }
 
-    // Use require() instead of dynamic import() - the module is already cached by Node.js
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const nodeModule = require(component.filePath)
-    const nodeInstance = new nodeModule.nodeClass()
+    // Use static nodeClass reference instead of dynamic import (enables hot reload)
+    const NodeClass = component.nodeClass!
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const nodeInstance = new NodeClass() as any
 
     // Return the state function (LangGraph passes state as first arg, config as second)
     return async (state: AgentStateType, config?: RunnableConfig): Promise<Partial<AgentStateType>> => {

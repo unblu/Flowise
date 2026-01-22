@@ -132,10 +132,8 @@ class Tool_Agentflow implements INode {
                 (currentNode?.inputs?.toolAgentflowSelectedToolConfig as ICommonObject) ||
                 {}
 
-            const nodeInstanceFilePath = options.componentNodes[selectedTool].filePath as string
-
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newToolNodeInstance = new nodeModule.nodeClass()
+            const ToolNodeClass = options.componentNodes[selectedTool].nodeClass!
+            const newToolNodeInstance = new ToolNodeClass()
 
             const newNodeData = {
                 ...nodeData,
@@ -221,9 +219,8 @@ class Tool_Agentflow implements INode {
             throw new Error('Tool not selected')
         }
 
-        const nodeInstanceFilePath = options.componentNodes[selectedTool].filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
-        const newToolNodeInstance = new nodeModule.nodeClass()
+        const ToolNodeClass = options.componentNodes[selectedTool].nodeClass!
+        const newToolNodeInstance = new ToolNodeClass()
         const newNodeData = {
             ...nodeData,
             credential: selectedToolConfig['FLOWISE_CREDENTIAL_ID'],

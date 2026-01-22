@@ -164,9 +164,8 @@ class HumanInput_Agentflow implements INode {
             }
         } else {
             if (model && modelConfig) {
-                const nodeInstanceFilePath = options.componentNodes[model].filePath as string
-                const nodeModule = await import(nodeInstanceFilePath)
-                const newNodeInstance = new nodeModule.nodeClass()
+                const NodeClass = options.componentNodes[model].nodeClass!
+                const newNodeInstance = new NodeClass()
                 const newNodeData = {
                     ...nodeData,
                     credential: modelConfig['FLOWISE_CREDENTIAL_ID'],

@@ -551,9 +551,9 @@ const _splitIntoChunks = async (appDataSource: DataSource, componentNodes: IComp
     try {
         let splitterInstance = null
         if (data.splitterId && data.splitterConfig && Object.keys(data.splitterConfig).length > 0) {
-            const nodeInstanceFilePath = componentNodes[data.splitterId].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newNodeInstance = new nodeModule.nodeClass()
+            const SplitterClass = componentNodes[data.splitterId].nodeClass!
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const newNodeInstance = new SplitterClass() as any
             let nodeData = {
                 inputs: { ...data.splitterConfig },
                 id: 'splitter_0'
@@ -561,8 +561,7 @@ const _splitIntoChunks = async (appDataSource: DataSource, componentNodes: IComp
             splitterInstance = await newNodeInstance.init(nodeData)
         }
         if (!data.loaderId) return []
-        const nodeInstanceFilePath = componentNodes[data.loaderId].filePath as string
-        const nodeModule = await import(nodeInstanceFilePath)
+        const LoaderClass = componentNodes[data.loaderId].nodeClass!
         // doc loader configs
         const nodeData = {
             credential: data.credential || data.loaderConfig['FLOWISE_CREDENTIAL_ID'] || undefined,
@@ -576,7 +575,8 @@ const _splitIntoChunks = async (appDataSource: DataSource, componentNodes: IComp
             logger,
             processRaw: true
         }
-        const docNodeInstance = new nodeModule.nodeClass()
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const docNodeInstance = new LoaderClass() as any
         let docs: IDocument[] = await docNodeInstance.init(nodeData, '', options)
         return docs
     } catch (error) {
@@ -2092,9 +2092,9 @@ const generateDocStoreToolDesc = async (docStoreId: string, selectedChatModel: I
             .join('\n')
 
         if (selectedChatModel && Object.keys(selectedChatModel).length > 0) {
-            const nodeInstanceFilePath = appServer.nodesPool.componentNodes[selectedChatModel.name].filePath as string
-            const nodeModule = await import(nodeInstanceFilePath)
-            const newNodeInstance = new nodeModule.nodeClass()
+            const ChatModelClass = appServer.nodesPool.componentNodes[selectedChatModel.name].nodeClass!
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const newNodeInstance = new ChatModelClass() as any
             const nodeData = {
                 credential: selectedChatModel.credential || selectedChatModel.inputs['FLOWISE_CREDENTIAL_ID'] || undefined,
                 inputs: selectedChatModel.inputs,

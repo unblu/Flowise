@@ -139,9 +139,9 @@ const buildAndInitTool = async (chatflowid: string, _chatId?: string, _apiMessag
     )
     let nodeToExecuteData = reactFlowNodeData
 
-    const nodeInstanceFilePath = appServer.nodesPool.componentNodes[nodeToExecuteData.name].filePath as string
-    const nodeModule = await import(nodeInstanceFilePath)
-    const nodeInstance = new nodeModule.nodeClass()
+    const NodeClass = appServer.nodesPool.componentNodes[nodeToExecuteData.name].nodeClass!
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const nodeInstance = new NodeClass() as any
 
     const agent = await nodeInstance.init(nodeToExecuteData, '', {
         chatflowid,

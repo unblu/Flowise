@@ -145,24 +145,22 @@ export class AgentFlowGraphBuilder {
         const nodeName = reactFlowNode.data.name
         const nodeId = reactFlowNode.id
 
-        // Import the node module
+        // Get the node component from registry
         const component = context.componentNodes[nodeName]
         if (!component) {
             throw new Error(`Node type "${nodeName}" not found in component registry`)
         }
 
-        const nodeModulePath = component.filePath
-        logger.debug(`[LangGraph] Loading node ${nodeId} (${nodeName}) from ${nodeModulePath}`)
+        logger.debug(`[LangGraph] Loading node ${nodeId} (${nodeName})`)
 
-        // Dynamically import the node class
-        const nodeModule = await import(nodeModulePath)
-        const NodeClass = nodeModule.nodeClass
-
+        // Use static nodeClass reference instead of dynamic import (enables hot reload)
+        const NodeClass = component.nodeClass
         if (!NodeClass) {
-            throw new Error(`Node class not found for "${nodeName}" at ${nodeModulePath}`)
+            throw new Error(`Node class not found for "${nodeName}"`)
         }
 
-        const nodeInstance = new NodeClass()
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const nodeInstance = new NodeClass() as any
 
         // Return wrapper function that executes the node
         return async (state: AgentFlowState): Promise<Partial<AgentFlowState>> => {
