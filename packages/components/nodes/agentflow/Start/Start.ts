@@ -11,6 +11,7 @@ class Start_Agentflow implements INode {
     category: string
     color: string
     hideInput: boolean
+    hidden: boolean
     baseClasses: string[]
     documentation?: string
     credential: INodeParams
@@ -22,6 +23,7 @@ class Start_Agentflow implements INode {
         this.version = 1.1
         this.type = 'Start'
         this.category = 'Agent Flows'
+        this.hidden = true // Deprecated: Use UnbluBotStart (Dialog Bot Start) instead
         this.description = 'Starting point of the agentflow'
         this.baseClasses = [this.type]
         this.color = '#7EE787'

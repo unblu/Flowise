@@ -36,6 +36,8 @@ interface NodeData {
     label: string
     description: string
     category: string
+    categories?: string[]
+    hidden?: boolean
     color?: string
     icon?: string
     [key: string]: unknown
@@ -50,7 +52,14 @@ interface AddNodesPopupProps {
 }
 
 // Allowed categories for agentflowv2
-const ALLOWED_CATEGORIES = ['Agent Flows', 'Unblu', 'Unblu Messages']
+const ALLOWED_CATEGORIES = [
+    'Start nodes',
+    'Flow Control',
+    'Spark Tools',
+    'Chat Messages',
+    'Dialog Messages',
+    'Agent Flows' // For remaining core nodes (Agent, LLM, Tool, Condition, etc.)
+]
 
 const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPopupProps) => {
     const dispatch = useDispatch()
@@ -68,26 +77,45 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
     }
 
     const filterNodes = (nodes: NodeData[]) => {
-        // Show Agent Flows and Unblu category nodes for agentflowv2
-        return nodes.filter((nd) => ALLOWED_CATEGORIES.includes(nd.category))
+        // Filter out hidden nodes and show only nodes in allowed categories
+        return nodes.filter((nd) => {
+            // Skip hidden nodes
+            if (nd.hidden) return false
+            // Check if node belongs to any allowed category (use categories array if available, fallback to category)
+            const nodeCategories = nd.categories || [nd.category]
+            return nodeCategories.some((cat) => ALLOWED_CATEGORIES.includes(cat))
+        })
     }
 
     const groupByCategory = (nodes: NodeData[], isSearch = false) => {
         const filtered = filterNodes(nodes)
+        // Group nodes by all their categories (supports multi-category nodes)
         const grouped = filtered.reduce((acc, node) => {
-            const category = node.category
-            if (!acc[category]) {
-                acc[category] = []
-            }
-            acc[category].push(node)
+            // Use categories array if available, otherwise fallback to single category
+            const nodeCategories = node.categories || [node.category]
+            // Only add to allowed categories
+            nodeCategories.forEach((category) => {
+                if (ALLOWED_CATEGORIES.includes(category)) {
+                    if (!acc[category]) {
+                        acc[category] = []
+                    }
+                    // Avoid duplicates if node has multiple categories
+                    if (!acc[category].some((n) => n.name === node.name)) {
+                        acc[category].push(node)
+                    }
+                }
+            })
             return acc
         }, {} as Record<string, NodeData[]>)
 
         setGroupedNodes(grouped)
 
         // Expand all categories when searching, otherwise keep first category expanded
+        // Sort categories in the order they appear in ALLOWED_CATEGORIES
         const expanded: Record<string, boolean> = {}
-        const categories = Object.keys(grouped).sort()
+        const categories = Object.keys(grouped).sort(
+            (a, b) => ALLOWED_CATEGORIES.indexOf(a) - ALLOWED_CATEGORIES.indexOf(b)
+        )
         categories.forEach((cat, index) => {
             expanded[cat] = isSearch ? true : index === 0
         })
@@ -263,7 +291,7 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
                                     }}
                                 >
                                     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                                        {Object.keys(groupedNodes).sort().map((category) => (
+                                        {Object.keys(groupedNodes).sort((a, b) => ALLOWED_CATEGORIES.indexOf(a) - ALLOWED_CATEGORIES.indexOf(b)).map((category) => (
                                             <Accordion
                                                 key={category}
                                                 expanded={categoryExpanded[category] || false}

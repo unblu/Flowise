@@ -11,6 +11,7 @@ class DirectReply_Agentflow implements INode {
     category: string
     color: string
     hideOutput: boolean
+    hidden: boolean
     hint: string
     baseClasses: string[]
     documentation?: string
@@ -23,6 +24,7 @@ class DirectReply_Agentflow implements INode {
         this.version = 1.0
         this.type = 'DirectReply'
         this.category = 'Agent Flows'
+        this.hidden = true // Deprecated: Use TextMessage instead
         this.description = 'Directly reply to the user with a message'
         this.baseClasses = [this.type]
         this.color = '#4DDBBB'

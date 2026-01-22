@@ -86,7 +86,7 @@ const getAllToolNodes = async () => {
     const removeTools = ['chainTool', 'retrieverTool', 'webBrowser', ...disabled_nodes]
 
     for (const node in nodes) {
-        if (nodes[node].category.includes('Tools')) {
+        if (nodes[node].category.includes('Tools') || nodes[node].baseClasses?.includes('Tool')) {
             if (removeTools.includes(nodes[node].name)) {
                 continue
             }

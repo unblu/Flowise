@@ -21,7 +21,7 @@ describe('UnbluTextMessage_Agentflow', () => {
 
     describe('Node Properties', () => {
         it('should have correct label', () => {
-            expect(nodeClass.label).toBe('Unblu Text Message')
+            expect(nodeClass.label).toBe('Text Message')
         })
 
         it('should have correct name', () => {
@@ -29,7 +29,11 @@ describe('UnbluTextMessage_Agentflow', () => {
         })
 
         it('should have correct category', () => {
-            expect(nodeClass.category).toBe('Unblu Messages')
+            expect(nodeClass.category).toBe('Chat Messages')
+        })
+
+        it('should have correct categories array', () => {
+            expect(nodeClass.categories).toEqual(['Chat Messages', 'Dialog Messages'])
         })
 
         it('should have correct type', () => {
@@ -80,7 +84,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Hello, how can I help you?',
@@ -117,7 +121,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Here are some options:',
@@ -151,7 +155,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: '**Bold** and *italic* text',
@@ -177,7 +181,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: '**Hello!**',
@@ -202,7 +206,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Guten Tag!',
@@ -227,7 +231,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Simple message',
@@ -255,7 +259,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'What would you like to do?',
@@ -301,7 +305,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'What would you like to do?',
@@ -360,7 +364,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'How can I help you?',
@@ -399,7 +403,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Choose your preference:',
@@ -439,7 +443,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Select:',
@@ -470,7 +474,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Choose:',
@@ -500,7 +504,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Choose:',
@@ -528,7 +532,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Select:',
@@ -559,7 +563,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: '',
@@ -583,7 +587,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {},
                 inputParams: []
@@ -606,7 +610,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Test',
@@ -631,7 +635,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Test',
@@ -662,7 +666,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Test',
@@ -691,7 +695,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Test message',
@@ -718,7 +722,7 @@ describe('UnbluTextMessage_Agentflow', () => {
                 name: 'unbluTextMessageAgentflow',
                 type: 'UnbluTextMessage',
                 baseClasses: ['UnbluTextMessage'],
-                category: 'Unblu Messages',
+                category: 'Chat Messages',
                 version: 1.0,
                 inputs: {
                     text: 'Test',

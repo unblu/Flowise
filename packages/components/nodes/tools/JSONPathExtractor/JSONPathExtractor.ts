@@ -7,6 +7,7 @@ import { get } from 'lodash'
 /**
  * Tool that extracts values from JSON using path
  */
+// @ts-ignore - Zod type instantiation depth issue with StructuredTool generics
 class JSONPathExtractorTool extends StructuredTool {
     name = 'json_path_extractor'
     description = 'Extract value from JSON using configured path'

@@ -26,19 +26,21 @@ class UnbluTextMessage_Agentflow implements INode {
     type: string
     icon: string
     category: string
+    categories: string[]
     color: string
     baseClasses: string[]
     inputs: INodeParams[]
     outputs: INodeOutputsValue[]
 
     constructor() {
-        this.label = 'Unblu Text Message'
+        this.label = 'Text Message'
         this.name = 'unbluTextMessageAgentflow'
         this.version = 1.0
         this.type = 'UnbluTextMessage'
         this.icon = '' // Empty string - icon comes from AGENTFLOW_ICONS based on node name
-        this.category = 'Unblu Messages'
-        this.description = 'Send a text message to the user in Unblu format'
+        this.category = 'Chat Messages'
+        this.categories = ['Chat Messages', 'Dialog Messages']
+        this.description = 'Send a text message to the user'
         this.color = '#00A6B4'
         this.baseClasses = [this.type]
         this.inputs = [

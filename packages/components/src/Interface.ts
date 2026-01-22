@@ -122,6 +122,7 @@ export interface INodeProperties {
     icon: string
     version: number
     category: string // TODO: use enum instead of string
+    categories?: string[] // Additional categories for multi-category support (optional)
     baseClasses: string[]
     tags?: string[]
     description?: string
@@ -130,6 +131,7 @@ export interface INodeProperties {
     deprecateMessage?: string
     hideOutput?: boolean
     hideInput?: boolean
+    hidden?: boolean // Hide node from UI but keep code (for deprecated nodes)
     author?: string
     documentation?: string
     color?: string
