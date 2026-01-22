@@ -374,11 +374,15 @@ export class NodeStatusStreamer {
      * Get node metadata from appropriate source
      *
      * Priority depends on context:
-     * - If subgraphInfo is provided, prefer subgraph metadata
-     * - Otherwise, prefer parent metadata
+     * - If subgraphInfo is provided, ONLY use that specific subgraph's metadata
+     *   (don't fall back to other subgraphs - this prevents the stale metadata bug
+     *   when multiple subflows have nodes with the same ID)
+     * - Otherwise, prefer parent metadata, then search all subgraphs as fallback
      */
     private getNodeMetadata(nodeId: string, subgraphInfo?: SubgraphContext): { label: string; name: string; previousNodeIds: string[] } | undefined {
-        // If we're in a subgraph context, prefer subgraph metadata
+        // If we're in a subgraph context, ONLY use that specific subgraph's metadata
+        // This is critical for the case where multiple subflows have nodes with the same ID
+        // (e.g., unbluTextMessageAgentflow_0 exists in both Greeting and Echo subflows)
         if (subgraphInfo) {
             const subgraphMeta = this.subgraphMetadata.find(
                 sg => sg.executeFlowNodeId === subgraphInfo.executeFlowNodeId
@@ -386,23 +390,24 @@ export class NodeStatusStreamer {
             if (subgraphMeta?.nodeMetadataMap[nodeId]) {
                 return subgraphMeta.nodeMetadataMap[nodeId]
             }
+            // When subgraphInfo is provided but node not found in that specific subgraph,
+            // DO NOT search other subgraphs - return undefined to let caller fall back
+            // to extracting node type from the ID. This prevents returning stale metadata
+            // from a different subgraph.
+            return undefined
         }
 
-        // Check parent metadata (if not in subgraph context, or subgraph didn't have it)
-        if (!subgraphInfo && this.nodeMetadataMap[nodeId]) {
+        // No subgraph context - use parent metadata first
+        if (this.nodeMetadataMap[nodeId]) {
             return this.nodeMetadataMap[nodeId]
         }
 
-        // Fallback: check all subgraph metadata
+        // Fallback for legacy behavior (no namespace provided): check all subgraph metadata
+        // This only runs when subgraphInfo is undefined (i.e., no explicit namespace)
         for (const subgraphMeta of this.subgraphMetadata) {
             if (subgraphMeta.nodeMetadataMap[nodeId]) {
                 return subgraphMeta.nodeMetadataMap[nodeId]
             }
-        }
-
-        // Last resort: parent metadata
-        if (this.nodeMetadataMap[nodeId]) {
-            return this.nodeMetadataMap[nodeId]
         }
 
         return undefined
