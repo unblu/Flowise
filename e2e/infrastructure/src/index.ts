@@ -7,6 +7,12 @@ export {
     REDIS_HOST,
     REDIS_PORT,
     REDIS_URL,
+    QDRANT_HOST,
+    QDRANT_PORT,
+    QDRANT_URL,
+    FAKE_EMBEDDINGS_HOST,
+    FAKE_EMBEDDINGS_PORT,
+    FAKE_EMBEDDINGS_URL,
     SERVER_HOST,
     SERVER_PORT,
     SERVER_BASE_URL,
@@ -33,11 +39,27 @@ export {
 } from './redis-container'
 
 export {
+    startQdrantContainer,
+    stopQdrantContainer,
+    getQdrantContainer,
+    getQdrantConfig,
+    type QdrantConnectionConfig
+} from './qdrant-container'
+
+export {
+    startFakeEmbeddingsServer,
+    stopFakeEmbeddingsServer,
+    getFakeEmbeddingsConfig,
+    type FakeEmbeddingsConfig
+} from './fake-embeddings-server'
+
+export {
     startTestServer,
     stopTestServer,
     getAppInstance,
     getDataSource,
-    enableRedis
+    enableRedis,
+    enableQdrant
 } from './test-server'
 
 export { cleanDatabase } from './database-cleaner'

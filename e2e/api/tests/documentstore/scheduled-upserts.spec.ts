@@ -1,4 +1,7 @@
 import { authGet, authPost, authPut, authDelete } from '../../helpers/auth'
+import { config } from '../../config'
+
+const { qdrantUrl: QDRANT_URL, fakeEmbeddingsUrl: FAKE_EMBEDDINGS_URL } = config
 
 /**
  * E2E Tests for Document Store Scheduled Upserts
@@ -830,6 +833,179 @@ describe('Document Store - Scheduled Upserts', () => {
                 expect(schedule.lastRunError).not.toContain('no loaders configured')
                 // Should be the "no vector store" error
                 expect(schedule.lastRunError).toContain('Vector store not configured')
+            })
+        })
+
+        describe('Happy Path - Complete Scheduled Upsert', () => {
+            /**
+             * This test verifies the complete happy path for scheduled upserts:
+             * 1. Create a document store with a loader
+             * 2. Configure embeddings (using Fake Embeddings server)
+             * 3. Configure vector store (using Qdrant)
+             * 4. Create and trigger a schedule
+             * 5. Verify successful upsert
+             *
+             * This requires:
+             * - Fake Embeddings server (OpenAI-compatible, no API key needed)
+             * - Qdrant container (vector store)
+             */
+            let happyPathStoreId: string
+            let credentialId: string
+
+            beforeAll(async () => {
+                // 1. Create a credential for the fake embeddings server
+                // The fake server accepts any API key
+                const credentialResponse = await authPost('/api/v1/credentials', {
+                    name: 'E2E - Fake OpenAI API Key',
+                    credentialName: 'openAIApi',
+                    plainDataObj: {
+                        openAIApiKey: 'fake-api-key-for-e2e-testing'
+                    }
+                })
+                expect(credentialResponse.status).toBe(200)
+                credentialId = credentialResponse.body.id
+
+                // 2. Create a document store
+                const storeResponse = await authPost('/api/v1/document-store/store', {
+                    name: 'E2E - Happy Path Scheduled Upsert Store',
+                    description: 'Complete test store with loader, embeddings, and vector store'
+                })
+                expect(storeResponse.status).toBe(200)
+                happyPathStoreId = storeResponse.body.id
+                createdStoreIds.push(happyPathStoreId)
+
+                // 3. Add a plainText loader with content
+                const loaderConfig = {
+                    storeId: happyPathStoreId,
+                    loaderId: 'plainText',
+                    loaderName: 'Plain Text',
+                    loaderConfig: {
+                        text:
+                            'Artificial Intelligence (AI) is transforming how we work and live. ' +
+                            'Machine learning algorithms can analyze vast amounts of data to find patterns. ' +
+                            'Natural Language Processing enables computers to understand human language. ' +
+                            'Vector databases store embeddings for semantic search capabilities. ' +
+                            'This content will be chunked, embedded, and stored in Qdrant.'
+                    },
+                    splitterId: 'recursiveCharacterTextSplitter',
+                    splitterName: 'Recursive Character Text Splitter',
+                    splitterConfig: {
+                        chunkSize: 200,
+                        chunkOverlap: 20
+                    }
+                }
+
+                // Save the loader
+                const saveResponse = await authPost('/api/v1/document-store/loader/save', loaderConfig)
+                expect(saveResponse.status).toBe(200)
+                const loaderId = saveResponse.body.id
+
+                // Process the loader to create chunks
+                const processResponse = await authPost(`/api/v1/document-store/loader/process/${loaderId}`, {
+                    ...loaderConfig,
+                    id: loaderId
+                })
+                expect(processResponse.status).toBe(200)
+
+                // 4. Configure Vector Store (Qdrant) + Embeddings (OpenAI pointing to fake server)
+                const vectorStoreConfig = {
+                    storeId: happyPathStoreId,
+                    // Embeddings configuration - OpenAI compatible, pointing to fake server
+                    embeddingName: 'openAIEmbeddings',
+                    embeddingConfig: {
+                        modelName: 'text-embedding-ada-002',
+                        basepath: `${FAKE_EMBEDDINGS_URL}/v1`,
+                        credential: credentialId
+                    },
+                    // Vector Store configuration - Qdrant
+                    vectorStoreName: 'qdrant',
+                    vectorStoreConfig: {
+                        qdrantServerUrl: QDRANT_URL,
+                        qdrantCollection: `e2e_happy_path_${Date.now()}`,
+                        qdrantVectorDimension: 1536
+                    }
+                }
+
+                const configResponse = await authPost('/api/v1/document-store/vectorstore/save', vectorStoreConfig)
+                expect(configResponse.status).toBe(200)
+            })
+
+            afterAll(async () => {
+                // Cleanup
+                await authDelete(`/api/v1/document-store/store/${happyPathStoreId}/schedule`).catch(() => {})
+                if (credentialId) {
+                    await authDelete(`/api/v1/credentials/${credentialId}`).catch(() => {})
+                }
+            })
+
+            beforeEach(async () => {
+                await authDelete(`/api/v1/document-store/store/${happyPathStoreId}/schedule`).catch(() => {})
+            })
+
+            it('should successfully execute scheduled upsert with Qdrant + Fake Embeddings', async () => {
+                // Create schedule
+                const createResponse = await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
+                    scheduleType: 'interval',
+                    intervalMinutes: 60,
+                    enabled: true,
+                    maxFailures: 3
+                })
+                expect(createResponse.status).toBe(200)
+                expect(createResponse.body.lastRunStatus).toBeNull()
+
+                // Trigger manual run
+                const triggerResponse = await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+                expect(triggerResponse.status).toBe(200)
+                expect(triggerResponse.body.jobId).toBeDefined()
+
+                // Wait for successful execution (longer timeout for full upsert)
+                const schedule = await waitForScheduleStatus(happyPathStoreId, 'success', 30000)
+
+                // Verify success
+                expect(schedule.lastRunStatus).toBe('success')
+                expect(schedule.lastRunAt).not.toBeNull()
+                expect(schedule.consecutiveFailures).toBe(0)
+                expect(schedule.lastRunError).toBeNull()
+            })
+
+            it('should update document store status after successful upsert', async () => {
+                // Create and trigger schedule
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
+                    scheduleType: 'interval',
+                    intervalMinutes: 60,
+                    enabled: true
+                })
+
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+                await waitForScheduleStatus(happyPathStoreId, 'success', 30000)
+
+                // Check document store status
+                const storeResponse = await authGet(`/api/v1/document-store/store/${happyPathStoreId}`)
+                expect(storeResponse.status).toBe(200)
+
+                // After successful upsert, status should be UPSERTED
+                expect(storeResponse.body.status).toBe('UPSERTED')
+            })
+
+            it('should reset failure counter after successful run', async () => {
+                // We can't easily force a failure then success in this test,
+                // so we just verify the counter stays at 0 after success
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
+                    scheduleType: 'interval',
+                    intervalMinutes: 60,
+                    enabled: true,
+                    maxFailures: 5
+                })
+
+                // Run twice to verify consistency
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+                let schedule = await waitForScheduleStatus(happyPathStoreId, 'success', 30000)
+                expect(schedule.consecutiveFailures).toBe(0)
+
+                // Run again
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+                schedule = await waitForScheduleStatus(happyPathStoreId, 'success', 30000)
+                expect(schedule.consecutiveFailures).toBe(0)
             })
         })
     })

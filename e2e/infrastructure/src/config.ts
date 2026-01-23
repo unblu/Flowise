@@ -5,8 +5,8 @@
 
 // Fixed ports per test suite
 const SUITE_PORTS = {
-    ui: { server: 3002, postgres: 5435, redis: 6381 },
-    api: { server: 3001, postgres: 5434, redis: 6380 }
+    ui: { server: 3002, postgres: 5435, redis: 6381, qdrant: 6335, fakeEmbeddings: 8082 },
+    api: { server: 3001, postgres: 5434, redis: 6380, qdrant: 6334, fakeEmbeddings: 8081 }
 } as const
 
 type TestSuite = keyof typeof SUITE_PORTS
@@ -33,6 +33,16 @@ export const UI_BASE_URL = `http://${SERVER_HOST}:${UI_PORT}`
 export const REDIS_HOST = 'localhost'
 export const REDIS_PORT = suiteConfig.redis
 export const REDIS_URL = `redis://${REDIS_HOST}:${REDIS_PORT}`
+
+// Qdrant Configuration
+export const QDRANT_HOST = 'localhost'
+export const QDRANT_PORT = suiteConfig.qdrant
+export const QDRANT_URL = `http://${QDRANT_HOST}:${QDRANT_PORT}`
+
+// Fake Embeddings Server Configuration
+export const FAKE_EMBEDDINGS_HOST = 'localhost'
+export const FAKE_EMBEDDINGS_PORT = suiteConfig.fakeEmbeddings
+export const FAKE_EMBEDDINGS_URL = `http://${FAKE_EMBEDDINGS_HOST}:${FAKE_EMBEDDINGS_PORT}`
 
 // Test credentials
 export const TEST_ADMIN_NAME = 'Test Admin'

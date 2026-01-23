@@ -6,13 +6,16 @@ import {
     POSTGRES_USERNAME,
     POSTGRES_PASSWORD,
     REDIS_URL,
-    SERVER_PORT
+    QDRANT_URL,
+    SERVER_PORT,
+    FAKE_EMBEDDINGS_URL
 } from './config'
 import { logger } from './logger'
 
 let serverInstance: http.Server | null = null
 let appInstance: any = null
 let redisEnabled = false
+let qdrantEnabled = false
 
 /**
  * Enable Redis for this test run.
@@ -20,6 +23,14 @@ let redisEnabled = false
  */
 export function enableRedis(): void {
     redisEnabled = true
+}
+
+/**
+ * Enable Qdrant for this test run.
+ * Call this BEFORE startTestServer() to enable Qdrant vector store.
+ */
+export function enableQdrant(): void {
+    qdrantEnabled = true
 }
 
 /**
@@ -51,6 +62,15 @@ function configureEnvironment(): void {
         logger.info('Redis disabled')
     }
 
+    // Qdrant configuration (only when enabled)
+    if (qdrantEnabled) {
+        process.env.QDRANT_URL = QDRANT_URL
+        logger.info(`Qdrant enabled: ${QDRANT_URL}`)
+    } else {
+        delete process.env.QDRANT_URL
+        logger.info('Qdrant disabled')
+    }
+
     // Test-specific settings
     process.env.FLOWISE_SECRETKEY_OVERWRITE = 'e2e-test-encryption-key-min-32-chars'
     process.env.LOG_LEVEL = 'error' // Reduce log noise during tests
@@ -58,6 +78,12 @@ function configureEnvironment(): void {
 
     // Disable telemetry in tests
     process.env.DISABLE_FLOWISE_TELEMETRY = 'true'
+
+    // OpenAI SDK base URL - redirects ALL OpenAI API calls to our fake embeddings server
+    // This is the most reliable way to mock OpenAI embeddings, as it bypasses any
+    // LangChain configuration issues with baseURL propagation.
+    process.env.OPENAI_BASE_URL = FAKE_EMBEDDINGS_URL
+    logger.info(`OpenAI SDK configured to use fake embeddings server: ${FAKE_EMBEDDINGS_URL}`)
 }
 
 /**
@@ -134,6 +160,7 @@ export async function stopTestServer(): Promise<void> {
 
     // 3. Reset state for next test run
     redisEnabled = false
+    qdrantEnabled = false
 
     // 4. Wait for all database connections to fully close
     // pg-pool needs time to release idle connections after DataSource.destroy()

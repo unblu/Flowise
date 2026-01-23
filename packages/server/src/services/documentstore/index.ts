@@ -1522,8 +1522,17 @@ const _createEmbeddingsObject = async (
     options: ICommonObject,
     upsertHistory?: Record<string, any>
 ): Promise<any> => {
+    // DEBUG: Log what we're receiving
+    logger.info(`[_createEmbeddingsObject] embeddingName: ${data.embeddingName}`)
+    logger.info(`[_createEmbeddingsObject] embeddingConfig: ${JSON.stringify(data.embeddingConfig)}`)
+
     // prepare embedding node data
     const embeddingComponent = componentNodes[data.embeddingName]
+    if (!embeddingComponent) {
+        logger.error(`[_createEmbeddingsObject] Component not found for: ${data.embeddingName}`)
+        throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, `Embedding component '${data.embeddingName}' not found`)
+    }
+
     const embeddingNodeData: any = {
         inputs: { ...data.embeddingConfig },
         outputs: { output: 'document' },
@@ -1533,9 +1542,13 @@ const _createEmbeddingsObject = async (
         category: embeddingComponent.category,
         inputParams: embeddingComponent.inputs || []
     }
-    if (data.embeddingConfig.credential) {
+    if (data.embeddingConfig?.credential) {
         embeddingNodeData.credential = data.embeddingConfig.credential
     }
+
+    // DEBUG: Log the final node data
+    logger.info(`[_createEmbeddingsObject] embeddingNodeData.inputs: ${JSON.stringify(embeddingNodeData.inputs)}`)
+    logger.info(`[_createEmbeddingsObject] basepath in inputs: ${embeddingNodeData.inputs?.basepath}`)
 
     // save to upsert history
     if (upsertHistory) upsertHistory['flowData'] = saveUpsertFlowData(embeddingNodeData, upsertHistory)
@@ -1543,10 +1556,17 @@ const _createEmbeddingsObject = async (
     // init embedding object
     const EmbeddingNodeClass = (embeddingComponent as any).nodeClass!
     const embeddingNodeInstance = new EmbeddingNodeClass()
+    logger.info(`[_createEmbeddingsObject] Calling init on ${embeddingComponent.name}...`)
     const embeddingObj = await embeddingNodeInstance.init(embeddingNodeData, '', options)
     if (!embeddingObj) {
         throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, `Failed to create EmbeddingObj`)
     }
+
+    // DEBUG: Log the created embedding object details
+    logger.info(`[_createEmbeddingsObject] Created embedding object: ${embeddingObj.constructor?.name}`)
+    logger.info(`[_createEmbeddingsObject] Embedding modelName: ${embeddingObj.modelName}`)
+    logger.info(`[_createEmbeddingsObject] Embedding configuration: ${JSON.stringify(embeddingObj.configuration || {})}`)
+
     return embeddingObj
 }
 
@@ -1584,6 +1604,9 @@ const _createRecordManagerObject = async (
 }
 
 const _createVectorStoreNodeData = (componentNodes: IComponentNodes, data: ICommonObject, embeddingObj: any, recordManagerObj?: any) => {
+    logger.info(`[_createVectorStoreNodeData] vectorStoreName: ${data.vectorStoreName}`)
+    logger.info(`[_createVectorStoreNodeData] vectorStoreConfig: ${JSON.stringify(data.vectorStoreConfig)}`)
+
     const vectorStoreComponent = componentNodes[data.vectorStoreName]
     const vStoreNodeData: any = {
         id: `${vectorStoreComponent.name}_0`,
@@ -1599,6 +1622,7 @@ const _createVectorStoreNodeData = (componentNodes: IComponentNodes, data: IComm
 
     if (embeddingObj) {
         vStoreNodeData.inputs.embeddings = embeddingObj
+        logger.info(`[_createVectorStoreNodeData] Added embeddings object: ${embeddingObj.constructor?.name}, modelName: ${embeddingObj.modelName}`)
     }
 
     if (recordManagerObj) {
@@ -1609,6 +1633,15 @@ const _createVectorStoreNodeData = (componentNodes: IComponentNodes, data: IComm
     const filterInputParams = ['document', 'embeddings', 'recordManager']
     const inputParams = vectorStoreComponent.inputs?.filter((input) => !filterInputParams.includes(input.name))
     vStoreNodeData.inputParams = inputParams
+
+    // DEBUG: Log final vector store node data (without circular refs)
+    const logSafeInputs = { ...vStoreNodeData.inputs }
+    delete logSafeInputs.embeddings
+    delete logSafeInputs.recordManager
+    delete logSafeInputs.document
+    logger.info(`[_createVectorStoreNodeData] Final vStoreNodeData.inputs (safe): ${JSON.stringify(logSafeInputs)}`)
+    logger.info(`[_createVectorStoreNodeData] qdrantVectorDimension in inputs: ${vStoreNodeData.inputs?.qdrantVectorDimension}`)
+
     return vStoreNodeData
 }
 
@@ -1726,6 +1759,13 @@ const upsertDocStore = async (
         // Record Manager
         recordManagerName = JSON.parse(entity.recordManagerConfig || '{}')?.name
         recordManagerConfig = JSON.parse(entity.recordManagerConfig || '{}')?.config
+
+        // DEBUG: Log what we loaded from database
+        logger.info(`[upsertDocStore] Loaded from DB - embeddingName: ${embeddingName}`)
+        logger.info(`[upsertDocStore] Loaded from DB - embeddingConfig: ${JSON.stringify(embeddingConfig)}`)
+        logger.info(`[upsertDocStore] Loaded from DB - vectorStoreName: ${vectorStoreName}`)
+        logger.info(`[upsertDocStore] Loaded from DB - vectorStoreConfig: ${JSON.stringify(vectorStoreConfig)}`)
+        logger.info(`[upsertDocStore] Raw entity.embeddingConfig: ${entity.embeddingConfig}`)
     }
 
     if (createNewDocStore) {
