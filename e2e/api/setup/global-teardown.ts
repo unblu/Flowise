@@ -1,6 +1,8 @@
 import {
     stopTestServer,
-    stopPostgresContainer
+    stopPostgresContainer,
+    stopAllOllamaContainers,
+    USE_OPENAI
 } from 'e2e-infrastructure'
 
 /**
@@ -8,6 +10,7 @@ import {
  *
  * 1. Stops Flowise server
  * 2. Stops PostgreSQL container
+ * 3. Stops Ollama containers (LLM + Embedding) - only if they were started
  */
 export default async function globalTeardown() {
     console.log('\n🛑 Stopping E2E API test infrastructure...\n')
@@ -30,6 +33,10 @@ export default async function globalTeardown() {
     try {
         await stopTestServer()
         await stopPostgresContainer()
+        // Only stop Ollama if it was started (i.e., not using OpenAI)
+        if (!USE_OPENAI) {
+            await stopAllOllamaContainers()
+        }
         console.log('\n✅ E2E API infrastructure stopped.\n')
     } catch (error) {
         console.error('\n❌ Error during teardown:', error)
