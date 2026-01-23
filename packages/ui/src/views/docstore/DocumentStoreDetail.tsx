@@ -39,6 +39,7 @@ import { PermissionIconButton, StyledPermissionButton } from '@/ui-component/but
 import DocumentStoreStatus from '@/views/docstore/DocumentStoreStatus'
 import ConfirmDialog from '@/ui-component/dialog/ConfirmDialog'
 import DocStoreAPIDialog from './DocStoreAPIDialog'
+import ScheduleConfigDialog from './ScheduleConfigDialog'
 
 // API
 import documentsApi from '@/api/documentstore'
@@ -51,7 +52,7 @@ import { getFileName } from '@/utils/genericHelper'
 import useConfirm from '@/hooks/useConfirm'
 
 // icons
-import { IconPlus, IconRefresh, IconX, IconVectorBezier2 } from '@tabler/icons-react'
+import { IconPlus, IconRefresh, IconX, IconVectorBezier2, IconCalendarTime } from '@tabler/icons-react'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import FileDeleteIcon from '@mui/icons-material/Delete'
 import FileEditIcon from '@mui/icons-material/Edit'
@@ -151,6 +152,8 @@ const DocumentStoreDetails = () => {
     const [deleteDocStoreDialogProps, setDeleteDocStoreDialogProps] = useState({})
     const [showDocStoreAPIDialog, setShowDocStoreAPIDialog] = useState(false)
     const [docStoreAPIDialogProps, setDocStoreAPIDialogProps] = useState({})
+    const [showScheduleDialog, setShowScheduleDialog] = useState(false)
+    const [scheduleDialogProps, setScheduleDialogProps] = useState({})
 
     const [anchorEl, setAnchorEl] = useState(null)
     const open = Boolean(anchorEl)
@@ -393,6 +396,17 @@ const DocumentStoreDetails = () => {
         setShowDocStoreAPIDialog(true)
     }
 
+    const onOpenScheduleDialog = () => {
+        setAnchorEl(null)
+        const props = {
+            title: 'Schedule Automatic Upserts',
+            storeId: documentStore.id,
+            storeName: documentStore.name
+        }
+        setScheduleDialogProps(props)
+        setShowScheduleDialog(true)
+    }
+
     const handleClose = () => {
         setAnchorEl(null)
     }
@@ -514,6 +528,17 @@ const DocumentStoreDetails = () => {
                                     >
                                         <RefreshIcon />
                                         Refresh
+                                    </MenuItem>
+                                </Available>
+                                <Available permission={'documentStores:update'}>
+                                    <MenuItem
+                                        disabled={documentStore?.totalChunks <= 0}
+                                        onClick={onOpenScheduleDialog}
+                                        disableRipple
+                                        title='Configure automatic scheduled upserts'
+                                    >
+                                        <IconCalendarTime size={18} style={{ marginRight: 12 }} />
+                                        Schedule
                                     </MenuItem>
                                 </Available>
                                 <Divider sx={{ my: 0.5 }} />
@@ -734,6 +759,17 @@ const DocumentStoreDetails = () => {
                     show={showDocStoreAPIDialog}
                     dialogProps={docStoreAPIDialogProps}
                     onCancel={() => setShowDocStoreAPIDialog(false)}
+                />
+            )}
+            {showScheduleDialog && (
+                <ScheduleConfigDialog
+                    show={showScheduleDialog}
+                    dialogProps={scheduleDialogProps}
+                    onCancel={() => setShowScheduleDialog(false)}
+                    onConfirm={() => {
+                        setShowScheduleDialog(false)
+                        onConfirm()
+                    }}
                 />
             )}
             {isBackdropLoading && <BackdropLoader open={isBackdropLoading} />}

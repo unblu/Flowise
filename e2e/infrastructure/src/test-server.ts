@@ -5,12 +5,22 @@ import {
     POSTGRES_DATABASE,
     POSTGRES_USERNAME,
     POSTGRES_PASSWORD,
+    REDIS_URL,
     SERVER_PORT
 } from './config'
 import { logger } from './logger'
 
 let serverInstance: http.Server | null = null
 let appInstance: any = null
+let redisEnabled = false
+
+/**
+ * Enable Redis for this test run.
+ * Call this BEFORE startTestServer() to enable Redis features.
+ */
+export function enableRedis(): void {
+    redisEnabled = true
+}
 
 /**
  * Configures environment variables for the Flowise server.
@@ -28,6 +38,18 @@ function configureEnvironment(): void {
 
     // Server configuration
     process.env.PORT = String(SERVER_PORT)
+
+    // Redis configuration (only when enabled)
+    if (redisEnabled) {
+        process.env.REDIS_URL = REDIS_URL
+        logger.info(`Redis enabled: ${REDIS_URL}`)
+    } else {
+        // Ensure no Redis connection
+        delete process.env.REDIS_URL
+        delete process.env.REDIS_HOST
+        delete process.env.REDIS_PORT
+        logger.info('Redis disabled')
+    }
 
     // Test-specific settings
     process.env.FLOWISE_SECRETKEY_OVERWRITE = 'e2e-test-encryption-key-min-32-chars'
@@ -110,8 +132,12 @@ export async function stopTestServer(): Promise<void> {
         appInstance = null
     }
 
-    // 3. Small delay to ensure all connections are fully released
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // 3. Reset state for next test run
+    redisEnabled = false
+
+    // 4. Wait for all database connections to fully close
+    // pg-pool needs time to release idle connections after DataSource.destroy()
+    await new Promise((resolve) => setTimeout(resolve, 500))
 
     logger.info('Test server cleanup complete')
 }

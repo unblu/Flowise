@@ -4,6 +4,9 @@ export {
     POSTGRES_DATABASE,
     POSTGRES_USERNAME,
     POSTGRES_PASSWORD,
+    REDIS_HOST,
+    REDIS_PORT,
+    REDIS_URL,
     SERVER_HOST,
     SERVER_PORT,
     SERVER_BASE_URL,
@@ -22,10 +25,19 @@ export {
 } from './postgres-container'
 
 export {
+    startRedisContainer,
+    stopRedisContainer,
+    getRedisContainer,
+    getRedisConfig,
+    type RedisConnectionConfig
+} from './redis-container'
+
+export {
     startTestServer,
     stopTestServer,
     getAppInstance,
-    getDataSource
+    getDataSource,
+    enableRedis
 } from './test-server'
 
 export { cleanDatabase } from './database-cleaner'

@@ -1,13 +1,15 @@
 import {
     stopTestServer,
-    stopPostgresContainer
+    stopPostgresContainer,
+    stopRedisContainer
 } from 'e2e-infrastructure'
 
 /**
  * Jest global teardown - runs once after all tests.
  *
  * 1. Stops Flowise server
- * 2. Stops PostgreSQL container
+ * 2. Stops Redis container
+ * 3. Stops PostgreSQL container
  */
 export default async function globalTeardown() {
     console.log('\n🛑 Stopping E2E API test infrastructure...\n')
@@ -29,6 +31,7 @@ export default async function globalTeardown() {
 
     try {
         await stopTestServer()
+        await stopRedisContainer()
         await stopPostgresContainer()
         console.log('\n✅ E2E API infrastructure stopped.\n')
     } catch (error) {

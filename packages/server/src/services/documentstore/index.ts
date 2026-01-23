@@ -43,6 +43,8 @@ import { ChatFlow } from '../../database/entities/ChatFlow'
 import { DocumentStore } from '../../database/entities/DocumentStore'
 import { DocumentStoreFileChunk } from '../../database/entities/DocumentStoreFileChunk'
 import { UpsertHistory } from '../../database/entities/UpsertHistory'
+import { DocumentStoreSchedule } from '../../database/entities/DocumentStoreSchedule'
+import { DocumentStoreScheduler } from '../../scheduler/DocumentStoreScheduler'
 import { getWorkspaceSearchOptions } from '../../unblu/utils/ControllerServiceUtils'
 import { InternalFlowiseError } from '../../errors/internalFlowiseError'
 import { getErrorMessage } from '../../errors/utils'
@@ -336,6 +338,24 @@ const deleteDocumentStore = async (storeId: string, orgId: string, workspaceId: 
         await appServer.AppDataSource.getRepository(UpsertHistory).delete({
             chatflowid: storeId
         })
+
+        // delete associated schedule if exists
+        const scheduleRepo = appServer.AppDataSource.getRepository(DocumentStoreSchedule)
+        const schedule = await scheduleRepo.findOneBy({ storeId })
+        if (schedule) {
+            // Unregister from BullMQ scheduler if running
+            try {
+                const scheduler = DocumentStoreScheduler.getInstance()
+                if (scheduler.isReady()) {
+                    await scheduler.unregisterSchedule(schedule.id)
+                }
+            } catch (e) {
+                // Scheduler might not be initialized, that's OK
+                logger.debug(`[server]: Could not unregister schedule for store ${storeId}: ${getErrorMessage(e)}`)
+            }
+            await scheduleRepo.delete({ storeId })
+            logger.info(`[server]: Deleted schedule for document store ${storeId}`)
+        }
 
         // now delete the store
         const tbd = await appServer.AppDataSource.getRepository(DocumentStore).delete({

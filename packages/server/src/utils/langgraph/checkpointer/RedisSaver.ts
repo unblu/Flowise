@@ -2,7 +2,7 @@
  * Redis-based Checkpointer for LangGraph
  *
  * Features:
- * - V8 serialization + gzip compression (~80% size reduction)
+ * - Uses JsonPlusSerializer compatible with LangGraph's MemorySaver
  * - TTL support for automatic cleanup
  * - Multi-worker safe (shared state via Redis)
  * - Survives server restarts
@@ -11,64 +11,140 @@
 import { BaseCheckpointSaver, Checkpoint, CheckpointMetadata, CheckpointTuple } from '@langchain/langgraph-checkpoint'
 import { RunnableConfig } from '@langchain/core/runnables'
 import { SerializerProtocol } from '@langchain/langgraph-checkpoint'
+import { load } from '@langchain/core/load'
 import Redis, { RedisOptions } from 'ioredis'
-import v8 from 'v8'
-import { gzip, gunzip } from 'zlib'
-import { promisify } from 'util'
 import logger from '../../logger'
 
-// Promisified async versions of gzip/gunzip - non-blocking!
-const gzipAsync = promisify(gzip)
-const gunzipAsync = promisify(gunzip)
-
 /**
- * V8 + gzip Serializer (Async)
+ * JSON Plus Serializer - Compatible with LangGraph's built-in serialization
  *
- * Uses async gzip/gunzip to avoid blocking the Node.js event loop.
- * ~80% smaller than JSON, uses Node.js built-ins only.
+ * Handles special types that JSON.stringify doesn't support:
+ * - undefined -> {lc: 2, type: "undefined"}
+ * - Set, Map -> {lc: 2, type: "constructor", id: ["Set"|"Map"], args: [...]}
+ * - RegExp, Error -> preserved with constructor info
+ * - LangChain serializable objects -> uses @langchain/core/load
  */
-class V8GzipSerializer implements SerializerProtocol {
+class JsonPlusSerializer implements SerializerProtocol {
+    private _dumps(obj: any): Uint8Array {
+        const encoder = new TextEncoder()
+        return encoder.encode(JSON.stringify(obj, (_, value) => this._default(value)))
+    }
+
+    private _default(obj: any): any {
+        if (obj === undefined) {
+            return { lc: 2, type: 'undefined' }
+        } else if (obj instanceof Set || obj instanceof Map) {
+            return {
+                lc: 2,
+                type: 'constructor',
+                id: [obj.constructor.name],
+                method: null,
+                args: [Array.from(obj)],
+                kwargs: {}
+            }
+        } else if (obj instanceof RegExp) {
+            return {
+                lc: 2,
+                type: 'constructor',
+                id: ['RegExp'],
+                method: null,
+                args: [obj.source, obj.flags],
+                kwargs: {}
+            }
+        } else if (obj instanceof Error) {
+            return {
+                lc: 2,
+                type: 'constructor',
+                id: [obj.constructor.name],
+                method: null,
+                args: [obj.message],
+                kwargs: {}
+            }
+        } else if (obj?.lg_name === 'Send') {
+            return { node: obj.node, args: obj.args }
+        }
+        return obj
+    }
+
     async dumpsTyped(obj: any): Promise<[string, Uint8Array]> {
         if (obj instanceof Uint8Array) {
             return ['bytes', obj]
         }
-        try {
-            const v8Buffer = v8.serialize(obj)
-            // Async gzip - doesn't block the event loop
-            const compressed = await gzipAsync(v8Buffer)
-            return ['v8gzip', compressed]
-        } catch (error) {
-            // Fallback to JSON for non-V8-serializable objects
-            const json = JSON.stringify(obj)
-            const compressed = await gzipAsync(Buffer.from(json, 'utf8'))
-            return ['jsongzip', compressed]
+        return ['json', this._dumps(obj)]
+    }
+
+    private isLangChainSerializedObject(value: any): boolean {
+        return value !== null && value.lc === 1 && value.type === 'constructor' && Array.isArray(value.id)
+    }
+
+    private async _reviver(value: any): Promise<any> {
+        if (value && typeof value === 'object') {
+            if (Array.isArray(value)) {
+                return Promise.all(value.map((item) => this._reviver(item)))
+            }
+
+            const revivedObj: Record<string, any> = {}
+            for (const [k, v] of Object.entries(value)) {
+                revivedObj[k] = await this._reviver(v)
+            }
+
+            // Handle undefined
+            if (revivedObj.lc === 2 && revivedObj.type === 'undefined') {
+                return undefined
+            }
+
+            // Handle constructors (Set, Map, RegExp, Error)
+            if (revivedObj.lc === 2 && revivedObj.type === 'constructor' && Array.isArray(revivedObj.id)) {
+                try {
+                    const constructorName = revivedObj.id[revivedObj.id.length - 1]
+                    let constructor: any
+                    switch (constructorName) {
+                        case 'Set':
+                            constructor = Set
+                            break
+                        case 'Map':
+                            constructor = Map
+                            break
+                        case 'RegExp':
+                            constructor = RegExp
+                            break
+                        case 'Error':
+                            constructor = Error
+                            break
+                        default:
+                            return revivedObj
+                    }
+                    if (revivedObj.method) {
+                        return constructor[revivedObj.method](...(revivedObj.args || []))
+                    }
+                    return new constructor(...(revivedObj.args || []))
+                } catch {
+                    return revivedObj
+                }
+            }
+
+            // Handle LangChain serializable objects
+            if (this.isLangChainSerializedObject(revivedObj)) {
+                return load(JSON.stringify(revivedObj))
+            }
+
+            return revivedObj
         }
+        return value
+    }
+
+    private async _loads(data: string): Promise<any> {
+        const parsed = JSON.parse(data)
+        return this._reviver(parsed)
     }
 
     async loadsTyped(type: string, data: Uint8Array | string): Promise<any> {
         if (type === 'bytes') {
-            return typeof data === 'string' ? Buffer.from(data, 'base64') : data
+            return typeof data === 'string' ? new TextEncoder().encode(data) : data
         }
-
-        const buffer = typeof data === 'string' ? Buffer.from(data, 'base64') : Buffer.from(data)
-
-        if (type === 'v8gzip') {
-            // Async gunzip - doesn't block the event loop
-            const decompressed = await gunzipAsync(buffer)
-            return v8.deserialize(decompressed)
-        }
-
-        if (type === 'jsongzip') {
-            const decompressed = await gunzipAsync(buffer)
-            return JSON.parse(decompressed.toString('utf8'))
-        }
-
-        // Fallback for legacy JSON type
         if (type === 'json') {
-            const str = typeof data === 'string' ? data : Buffer.from(data).toString('utf8')
-            return JSON.parse(str)
+            return this._loads(typeof data === 'string' ? data : new TextDecoder().decode(data))
         }
-
         throw new Error(`Unknown serialization type: ${type}`)
     }
 }
@@ -89,30 +165,90 @@ export class RedisSaver extends BaseCheckpointSaver {
     private redis: Redis
     private keyPrefix: string
     private ttlSeconds: number
+    private lastDisconnectWarning: number = 0
+    private static readonly DISCONNECT_WARNING_INTERVAL_MS = 60000 // Log at most once per minute
+
+    // Static registry to track all instances for cleanup on shutdown
+    private static instances: Set<RedisSaver> = new Set()
+
+    /**
+     * Close all RedisSaver instances. Call this on app shutdown.
+     */
+    static async closeAll(): Promise<void> {
+        const closePromises: Promise<void>[] = []
+        for (const instance of RedisSaver.instances) {
+            closePromises.push(instance.close())
+        }
+        await Promise.allSettled(closePromises)
+        RedisSaver.instances.clear()
+        logger.info(`[RedisSaver] Closed all ${closePromises.length} instances`)
+    }
 
     constructor(options: RedisSaverOptions = {}) {
-        super(new V8GzipSerializer())
+        // Use LangGraph's JsonPlusSerializer for full compatibility with MemorySaver
+        // This correctly handles undefined, Set, Map, RegExp, Error, and LangChain objects
+        super(new JsonPlusSerializer())
 
         this.keyPrefix = options.keyPrefix || 'langgraph:'
         this.ttlSeconds = options.ttlSeconds || 3600
 
         // Create Redis connection using Flowise's configuration pattern
         const redisOptions = options.redisOptions || this.getRedisOptionsFromEnv()
-        this.redis = new Redis(redisOptions)
 
+        // Track connection state for retry strategy
+        let retriesExhausted = false
+
+        // Add retry strategy to avoid flooding logs on connection failure
+        const finalOptions: RedisOptions = {
+            ...redisOptions,
+            retryStrategy: (times: number) => {
+                if (times > 3) {
+                    // Stop retrying after 3 attempts, log once
+                    logger.warn(`[RedisSaver] Redis connection failed after ${times} attempts. Checkpointing disabled.`)
+                    retriesExhausted = true
+                    return null // Stop retrying
+                }
+                // Exponential backoff: 1s, 2s, 4s
+                return Math.min(times * 1000, 4000)
+            },
+            maxRetriesPerRequest: 3, // Allow some retries for transient failures
+            // Note: enableOfflineQueue defaults to true, which queues commands while connecting
+            reconnectOnError: () => false // Don't auto-reconnect on command errors
+        }
+
+        this.redis = new Redis(finalOptions)
+
+        // Track if we've already logged the error to avoid spam
+        let errorLogged = false
         this.redis.on('error', (err) => {
-            logger.error(`[RedisSaver] Redis connection error: ${err.message}`)
+            if (!errorLogged) {
+                logger.error(`[RedisSaver] Redis connection error: ${err.message}`)
+                errorLogged = true
+            }
+            // If retries are exhausted, disconnect to prevent further error spam
+            if (retriesExhausted && this.redis.status !== 'end') {
+                this.redis.disconnect(false) // Don't reconnect
+            }
         })
 
         this.redis.on('connect', () => {
+            errorLogged = false // Reset on successful connection
+            retriesExhausted = false
             logger.debug(`[RedisSaver] Connected to Redis`)
         })
+
+        // Register this instance for cleanup on shutdown
+        RedisSaver.instances.add(this)
     }
 
     private getRedisOptionsFromEnv(): RedisOptions {
         if (process.env.REDIS_URL) {
+            // Parse the Redis URL to extract components
+            const url = new URL(process.env.REDIS_URL)
+            const isSecure = url.protocol === 'rediss:'
+
             let tlsOpts: RedisOptions['tls'] = undefined
-            if (process.env.REDIS_URL.startsWith('rediss://')) {
+            if (isSecure) {
                 tlsOpts = { rejectUnauthorized: false }
             } else if (process.env.REDIS_TLS === 'true') {
                 tlsOpts = {
@@ -122,9 +258,12 @@ export class RedisSaver extends BaseCheckpointSaver {
                 }
             }
             return {
-                host: process.env.REDIS_URL,
-                tls: tlsOpts,
-                lazyConnect: true
+                host: url.hostname,
+                port: parseInt(url.port) || 6379,
+                username: url.username || undefined,
+                password: url.password || undefined,
+                db: url.pathname ? parseInt(url.pathname.slice(1)) || 0 : 0,
+                tls: tlsOpts
             }
         }
 
@@ -142,9 +281,19 @@ export class RedisSaver extends BaseCheckpointSaver {
             port: parseInt(process.env.REDIS_PORT || '6379'),
             username: process.env.REDIS_USERNAME || undefined,
             password: process.env.REDIS_PASSWORD || undefined,
-            tls: tlsOpts,
-            lazyConnect: true
+            tls: tlsOpts
         }
+    }
+
+    /**
+     * Check if Redis connection is usable (not disconnected/failed)
+     * With enableOfflineQueue: true (default), commands are queued while connecting
+     */
+    private isConnected(): boolean {
+        // Allow commands when connecting, connected, or ready
+        // Only block when explicitly disconnected or ended
+        const status = this.redis.status
+        return status !== 'end' && status !== 'close'
     }
 
     /**
@@ -177,6 +326,11 @@ export class RedisSaver extends BaseCheckpointSaver {
             return undefined
         }
 
+        // Gracefully handle disconnected Redis
+        if (!this.isConnected()) {
+            return undefined
+        }
+
         try {
             // If no checkpoint_id specified, get the latest one
             if (!checkpointId) {
@@ -196,11 +350,11 @@ export class RedisSaver extends BaseCheckpointSaver {
             }
 
             // Deserialize checkpoint
-            const checkpointType = data.checkpoint_type?.toString() || 'v8gzip'
+            const checkpointType = data.checkpoint_type?.toString() || 'json'
             const checkpoint = await this.serde.loadsTyped(checkpointType, data.checkpoint)
 
             // Deserialize metadata
-            const metadataType = data.metadata_type?.toString() || 'v8gzip'
+            const metadataType = data.metadata_type?.toString() || 'json'
             const metadata = await this.serde.loadsTyped(metadataType, data.metadata)
 
             // Get parent checkpoint ID
@@ -214,7 +368,7 @@ export class RedisSaver extends BaseCheckpointSaver {
             if (writesData) {
                 for (const [key, value] of Object.entries(writesData)) {
                     const [taskId, channel, writeType] = key.split(':')
-                    const writeValue = await this.serde.loadsTyped(writeType || 'v8gzip', value as Buffer)
+                    const writeValue = await this.serde.loadsTyped(writeType || 'json', value as Buffer)
                     pendingWrites.push([taskId, channel, writeValue])
                 }
             }
@@ -257,6 +411,11 @@ export class RedisSaver extends BaseCheckpointSaver {
         const checkpointNs = config.configurable?.checkpoint_ns ?? ''
 
         if (!threadId) {
+            return
+        }
+
+        // Gracefully handle disconnected Redis
+        if (!this.isConnected()) {
             return
         }
 
@@ -322,6 +481,23 @@ export class RedisSaver extends BaseCheckpointSaver {
             throw new Error('thread_id is required in config.configurable')
         }
 
+        // If Redis is not connected, return config without persisting
+        // This allows LangGraph to continue working without checkpointing
+        if (!this.isConnected()) {
+            const now = Date.now()
+            if (now - this.lastDisconnectWarning > RedisSaver.DISCONNECT_WARNING_INTERVAL_MS) {
+                this.lastDisconnectWarning = now
+                logger.warn(`[RedisSaver] Redis not connected - checkpoints will NOT be persisted (this warning is rate-limited to once per minute)`)
+            }
+            return {
+                configurable: {
+                    thread_id: threadId,
+                    checkpoint_ns: checkpointNs,
+                    checkpoint_id: checkpoint.id
+                }
+            }
+        }
+
         try {
             const checkpointKey = this.getCheckpointKey(threadId, checkpointNs, checkpoint.id)
             const indexKey = this.getThreadIndexKey(threadId, checkpointNs)
@@ -376,6 +552,12 @@ export class RedisSaver extends BaseCheckpointSaver {
             throw new Error('thread_id and checkpoint_id are required in config.configurable')
         }
 
+        // If Redis is not connected, skip writing (already logged in put())
+        if (!this.isConnected()) {
+            logger.debug(`[RedisSaver] Redis not connected - skipping ${writes.length} writes for checkpoint ${checkpointId}`)
+            return
+        }
+
         try {
             const writesKey = this.getWritesKey(threadId, checkpointNs, checkpointId)
             const pipeline = this.redis.pipeline()
@@ -425,7 +607,18 @@ export class RedisSaver extends BaseCheckpointSaver {
      * Close Redis connection
      */
     async close(): Promise<void> {
-        await this.redis.quit()
-        logger.debug(`[RedisSaver] Redis connection closed`)
+        // Remove from registry first
+        RedisSaver.instances.delete(this)
+
+        // Only quit if not already disconnected
+        if (this.redis.status !== 'end') {
+            try {
+                await this.redis.quit()
+                logger.debug(`[RedisSaver] Redis connection closed`)
+            } catch {
+                // Connection might already be closed, just disconnect
+                this.redis.disconnect(false)
+            }
+        }
     }
 }

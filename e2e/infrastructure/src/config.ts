@@ -5,8 +5,8 @@
 
 // Fixed ports per test suite
 const SUITE_PORTS = {
-    ui: { server: 3002, postgres: 5435 },
-    api: { server: 3001, postgres: 5434 }
+    ui: { server: 3002, postgres: 5435, redis: 6381 },
+    api: { server: 3001, postgres: 5434, redis: 6380 }
 } as const
 
 type TestSuite = keyof typeof SUITE_PORTS
@@ -28,6 +28,11 @@ export const SERVER_BASE_URL = `http://${SERVER_HOST}:${SERVER_PORT}`
 // UI Configuration (for Playwright - Vite dev server)
 export const UI_PORT = 8080
 export const UI_BASE_URL = `http://${SERVER_HOST}:${UI_PORT}`
+
+// Redis Configuration
+export const REDIS_HOST = 'localhost'
+export const REDIS_PORT = suiteConfig.redis
+export const REDIS_URL = `redis://${REDIS_HOST}:${REDIS_PORT}`
 
 // Test credentials
 export const TEST_ADMIN_NAME = 'Test Admin'

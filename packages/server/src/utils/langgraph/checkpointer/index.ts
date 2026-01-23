@@ -73,22 +73,32 @@ export async function getCheckpointer(chatflowId: string): Promise<BaseCheckpoin
 /**
  * Clear checkpointer cache (useful for testing or when chatflow is deleted)
  */
-export function clearCheckpointerCache(chatflowId?: string): void {
+export async function clearCheckpointerCache(chatflowId?: string): Promise<void> {
     if (chatflowId) {
         const checkpointer = checkpointerCache.get(chatflowId)
         if (checkpointer && 'close' in checkpointer && typeof checkpointer.close === 'function') {
-            ;(checkpointer as any).close()
+            try {
+                await (checkpointer as any).close()
+            } catch (err) {
+                logger.debug(`[LangGraph] Error closing checkpointer for ${chatflowId}: ${err}`)
+            }
         }
         checkpointerCache.delete(chatflowId)
         logger.info(`[LangGraph] Cleared checkpointer cache for ${chatflowId}`)
     } else {
+        const closePromises: Promise<void>[] = []
         for (const [id, checkpointer] of checkpointerCache.entries()) {
             if ('close' in checkpointer && typeof checkpointer.close === 'function') {
-                ;(checkpointer as any).close()
+                closePromises.push(
+                    (checkpointer as any).close().catch((err: Error) => {
+                        logger.debug(`[LangGraph] Error closing checkpointer for ${id}: ${err}`)
+                    })
+                )
             }
         }
+        await Promise.all(closePromises)
         checkpointerCache.clear()
-        logger.info(`[LangGraph] Cleared all checkpointer caches`)
+        logger.info(`[LangGraph] Cleared all checkpointer caches (${closePromises.length} closed)`)
     }
 }
 
