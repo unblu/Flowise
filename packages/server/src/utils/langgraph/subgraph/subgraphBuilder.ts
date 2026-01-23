@@ -1,9 +1,10 @@
 import { IReactFlowNode } from '../../../Interface'
-import { NativeGraphBuildContext } from '../state/annotation'
+import { NativeGraphBuildContext, AgentStateType } from '../state/annotation'
 import { FlowDataFilter } from '../FlowDataFilter'
 import { SubgraphMetadata } from '../execution/types'
 import { buildNodeMetadataMap } from '../streaming/nodeStatusStreamer'
 import logger from '../../../utils/logger'
+import { BaseMessage } from '@langchain/core/messages'
 
 // Forward declaration - will be set by the builder to avoid circular dependency
 let buildGraphFunction: (context: NativeGraphBuildContext) => Promise<SubgraphBuildResult>
@@ -123,11 +124,40 @@ export async function buildSubgraphForExecuteFlow(
     // See: https://github.com/langchain-ai/langgraph/issues/4796
     const compiledSubgraph = subgraphResult.compiledGraph.compile({ checkpointer: true })
 
+    // Wrap the compiled subgraph so it returns the same format as a regular node
+    // This ensures __nodeOutputs is populated for the ExecuteFlow node,
+    // allowing downstream nodes (like DirectReply) to reference it via {{nodeId}}
+    const executeFlowNodeId = node.id
+    const executeFlowNodeLabel = node.data.label || executeFlowNodeId
+
+    const wrappedSubgraph = async (state: AgentStateType): Promise<Partial<AgentStateType> & { __nodeType: string; __nodeName: string }> => {
+        const result = await compiledSubgraph.invoke(state)
+
+        // Extract the output - use result.output, or derive from last message
+        let subgraphOutput = result.output
+        const resultMessages: BaseMessage[] = result.messages || []
+
+        if (!subgraphOutput && resultMessages.length > 0) {
+            const lastMessage = resultMessages[resultMessages.length - 1]
+            subgraphOutput = { content: lastMessage.content }
+        }
+
+        // Return same format as createNodeFunction in nodeFactory.ts
+        return {
+            messages: resultMessages,
+            state: result.state || {},
+            __nodeOutputs: { [executeFlowNodeId]: { output: subgraphOutput } },
+            __nodeType: 'ExecuteFlow',
+            __nodeName: executeFlowNodeLabel,
+            output: subgraphOutput
+        }
+    }
+
     logger.info(`[LangGraph] Subgraph for ExecuteFlow node ${node.id} built and compiled successfully`)
 
-    // Return the compiled subgraph with metadata (including nested subgraph metadata)
+    // Return the wrapped subgraph with metadata (including nested subgraph metadata)
     return {
-        compiledGraph: compiledSubgraph,
+        compiledGraph: wrappedSubgraph,
         subgraphMetadata: [thisSubgraphMetadata, ...subgraphResult.subgraphMetadata]
     }
 }

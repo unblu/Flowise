@@ -9,6 +9,17 @@ export {
     SERVER_BASE_URL,
     UI_PORT,
     UI_BASE_URL,
+    // LLM Ollama config
+    OLLAMA_HOST,
+    OLLAMA_PORT,
+    OLLAMA_BASE_URL,
+    OLLAMA_MODEL,
+    // Embedding Ollama config
+    OLLAMA_EMBEDDING_HOST,
+    OLLAMA_EMBEDDING_PORT,
+    OLLAMA_EMBEDDING_BASE_URL,
+    OLLAMA_EMBEDDING_MODEL,
+    // Test credentials
     TEST_ADMIN_NAME,
     TEST_ADMIN_EMAIL,
     TEST_ADMIN_PASSWORD
@@ -20,6 +31,29 @@ export {
     getContainer,
     type PostgresConnectionConfig
 } from './postgres-container'
+
+// LLM Ollama container
+export {
+    startOllamaContainer,
+    stopOllamaContainer,
+    getOllamaContainer,
+    getOllamaConfig,
+    isOllamaReady
+} from './ollama-container'
+
+// Embedding Ollama container
+export {
+    startOllamaEmbeddingContainer,
+    stopOllamaEmbeddingContainer,
+    getOllamaEmbeddingContainer,
+    getOllamaEmbeddingConfig,
+    isOllamaEmbeddingReady,
+    // Convenience functions
+    startAllOllamaContainers,
+    stopAllOllamaContainers
+} from './ollama-container'
+
+export type { OllamaConnectionConfig, OllamaContainerType } from './ollama-container'
 
 export {
     startTestServer,
