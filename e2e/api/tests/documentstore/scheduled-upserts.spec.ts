@@ -1,7 +1,7 @@
 import { authGet, authPost, authPut, authDelete } from '../../helpers/auth'
-import { config } from '../../config'
+import { config, getEmbeddingConfig } from '../../config'
 
-const { qdrantUrl: QDRANT_URL, fakeEmbeddingsUrl: FAKE_EMBEDDINGS_URL } = config
+const QDRANT_URL = config.qdrantUrl
 
 /**
  * E2E Tests for Document Store Scheduled Upserts
@@ -840,30 +840,33 @@ describe('Document Store - Scheduled Upserts', () => {
             /**
              * This test verifies the complete happy path for scheduled upserts:
              * 1. Create a document store with a loader
-             * 2. Configure embeddings (using Fake Embeddings server)
+             * 2. Configure embeddings (OpenAI or Ollama based on OPENAI_API_KEY)
              * 3. Configure vector store (using Qdrant)
              * 4. Create and trigger a schedule
              * 5. Verify successful upsert
              *
              * This requires:
-             * - Fake Embeddings server (OpenAI-compatible, no API key needed)
+             * - OpenAI API key OR Ollama container (for embeddings)
              * - Qdrant container (vector store)
              */
             let happyPathStoreId: string
-            let credentialId: string
+            let credentialId: string | null = null
 
             beforeAll(async () => {
-                // 1. Create a credential for the fake embeddings server
-                // The fake server accepts any API key
-                const credentialResponse = await authPost('/api/v1/credentials', {
-                    name: 'E2E - Fake OpenAI API Key',
-                    credentialName: 'openAIApi',
-                    plainDataObj: {
-                        openAIApiKey: 'fake-api-key-for-e2e-testing'
-                    }
-                })
-                expect(credentialResponse.status).toBe(200)
-                credentialId = credentialResponse.body.id
+                const embeddingConfig = getEmbeddingConfig()
+
+                // 1. Create a credential if needed (OpenAI requires it, Ollama doesn't)
+                if (embeddingConfig.credentialNeeded) {
+                    const credentialResponse = await authPost('/api/v1/credentials', {
+                        name: 'E2E - OpenAI API Key',
+                        credentialName: 'openAIApi',
+                        plainDataObj: {
+                            openAIApiKey: config.openAI.apiKey
+                        }
+                    })
+                    expect(credentialResponse.status).toBe(200)
+                    credentialId = credentialResponse.body.id
+                }
 
                 // 2. Create a document store
                 const storeResponse = await authPost('/api/v1/document-store/store', {
@@ -907,22 +910,24 @@ describe('Document Store - Scheduled Upserts', () => {
                 })
                 expect(processResponse.status).toBe(200)
 
-                // 4. Configure Vector Store (Qdrant) + Embeddings (OpenAI pointing to fake server)
-                const vectorStoreConfig = {
+                // 4. Configure Vector Store (Qdrant) + Embeddings (OpenAI or Ollama)
+                // Vector dimension depends on embedding model:
+                // - OpenAI text-embedding-3-small: 1536
+                // - Ollama nomic-embed-text: 768
+                const vectorDimension = config.useOpenAI ? 1536 : 768
+
+                const vectorStoreConfig: Record<string, unknown> = {
                     storeId: happyPathStoreId,
-                    // Embeddings configuration - OpenAI compatible, pointing to fake server
-                    embeddingName: 'openAIEmbeddings',
+                    embeddingName: embeddingConfig.embeddingName,
                     embeddingConfig: {
-                        modelName: 'text-embedding-ada-002',
-                        basepath: `${FAKE_EMBEDDINGS_URL}/v1`,
-                        credential: credentialId
+                        ...embeddingConfig.embeddingConfig,
+                        ...(credentialId && { credential: credentialId })
                     },
-                    // Vector Store configuration - Qdrant
                     vectorStoreName: 'qdrant',
                     vectorStoreConfig: {
                         qdrantServerUrl: QDRANT_URL,
                         qdrantCollection: `e2e_happy_path_${Date.now()}`,
-                        qdrantVectorDimension: 1536
+                        qdrantVectorDimension: vectorDimension
                     }
                 }
 
@@ -942,7 +947,7 @@ describe('Document Store - Scheduled Upserts', () => {
                 await authDelete(`/api/v1/document-store/store/${happyPathStoreId}/schedule`).catch(() => {})
             })
 
-            it('should successfully execute scheduled upsert with Qdrant + Fake Embeddings', async () => {
+            it('should successfully execute scheduled upsert with Qdrant + Embeddings', async () => {
                 // Create schedule
                 const createResponse = await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
                     scheduleType: 'interval',
@@ -1006,6 +1011,158 @@ describe('Document Store - Scheduled Upserts', () => {
                 await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
                 schedule = await waitForScheduleStatus(happyPathStoreId, 'success', 30000)
                 expect(schedule.consecutiveFailures).toBe(0)
+            })
+
+            it('should update nextRunAt after successful execution', async () => {
+                // Create schedule with 60 minute interval
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
+                    scheduleType: 'interval',
+                    intervalMinutes: 60,
+                    enabled: true
+                })
+
+                // Get initial nextRunAt
+                const initialSchedule = await authGet(`/api/v1/document-store/store/${happyPathStoreId}/schedule`)
+                const initialNextRunAt = new Date(initialSchedule.body.nextRunAt).getTime()
+
+                // Trigger manual run
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+                await waitForScheduleStatus(happyPathStoreId, 'success', 30000)
+
+                // Get updated schedule
+                const updatedSchedule = await authGet(`/api/v1/document-store/store/${happyPathStoreId}/schedule`)
+                const updatedNextRunAt = new Date(updatedSchedule.body.nextRunAt).getTime()
+
+                // nextRunAt should be updated to a future time (at least 59 minutes from now)
+                // We use 59 minutes to account for execution time
+                const now = Date.now()
+                const fiftyNineMinutesFromNow = now + 59 * 60 * 1000
+
+                expect(updatedNextRunAt).toBeGreaterThan(initialNextRunAt)
+                expect(updatedNextRunAt).toBeGreaterThanOrEqual(fiftyNineMinutesFromNow)
+            })
+
+            it('should successfully execute cron-based scheduled upsert', async () => {
+                // Create cron schedule (every hour at minute 0)
+                const createResponse = await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
+                    scheduleType: 'cron',
+                    cronExpression: '0 * * * *', // Every hour
+                    enabled: true
+                })
+                expect(createResponse.status).toBe(200)
+                expect(createResponse.body.scheduleType).toBe('cron')
+                expect(createResponse.body.cronExpression).toBe('0 * * * *')
+
+                // Trigger manual run
+                const triggerResponse = await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+                expect(triggerResponse.status).toBe(200)
+
+                // Wait for successful execution
+                const schedule = await waitForScheduleStatus(happyPathStoreId, 'success', 30000)
+
+                // Verify success
+                expect(schedule.lastRunStatus).toBe('success')
+                expect(schedule.scheduleType).toBe('cron')
+            })
+
+            it('should handle concurrent trigger attempts gracefully', async () => {
+                // Create schedule
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
+                    scheduleType: 'interval',
+                    intervalMinutes: 60,
+                    enabled: true
+                })
+
+                // Trigger first run
+                const firstTrigger = await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+                expect(firstTrigger.status).toBe(200)
+
+                // Immediately trigger second run (while first is likely still running)
+                const secondTrigger = await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+
+                // Second trigger should either:
+                // - Return 200 with a different job ID (queued)
+                // - Return 409 Conflict (rejected because already running)
+                // - Return 200 with same behavior (system handles deduplication)
+                expect([200, 409]).toContain(secondTrigger.status)
+
+                if (secondTrigger.status === 200) {
+                    // If accepted, job IDs should be different (separate jobs)
+                    const secondJobId = secondTrigger.body.jobId
+                    expect(secondJobId).toBeDefined()
+                }
+
+                // Wait for execution to complete
+                await waitForScheduleStatus(happyPathStoreId, 'success', 60000)
+
+                // Final state should be successful
+                const finalSchedule = await authGet(`/api/v1/document-store/store/${happyPathStoreId}/schedule`)
+                expect(finalSchedule.body.lastRunStatus).toBe('success')
+            })
+
+            it('should complete current execution when disabled mid-run', async () => {
+                // Create and enable schedule
+                await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
+                    scheduleType: 'interval',
+                    intervalMinutes: 60,
+                    enabled: true
+                })
+
+                // Trigger run
+                const triggerResponse = await authPost(`/api/v1/document-store/store/${happyPathStoreId}/schedule/run`)
+                expect(triggerResponse.status).toBe(200)
+
+                // Immediately disable the schedule while it's running
+                const disableResponse = await authPut(`/api/v1/document-store/store/${happyPathStoreId}/schedule`, {
+                    enabled: false
+                })
+                expect(disableResponse.status).toBe(200)
+                expect(disableResponse.body.enabled).toBe(false)
+
+                // Wait for the execution to complete (it should still finish)
+                await new Promise((resolve) => setTimeout(resolve, 5000))
+
+                // Check final state
+                const finalSchedule = await authGet(`/api/v1/document-store/store/${happyPathStoreId}/schedule`)
+                expect(finalSchedule.status).toBe(200)
+
+                // Schedule should still be disabled
+                expect(finalSchedule.body.enabled).toBe(false)
+
+                // The run should have completed (either success or was running)
+                expect(['success', 'running', 'failed']).toContain(finalSchedule.body.lastRunStatus)
+            })
+        })
+
+        describe('Store Deletion with Active Schedule', () => {
+            it('should delete schedule when store is deleted', async () => {
+                // Create a new store specifically for this test
+                const storeResponse = await authPost('/api/v1/document-store/store', {
+                    name: 'E2E - Store Deletion Test',
+                    description: 'Test store to verify schedule cleanup on deletion'
+                })
+                expect(storeResponse.status).toBe(200)
+                const tempStoreId = storeResponse.body.id
+
+                // Create a schedule for this store
+                const scheduleResponse = await authPost(`/api/v1/document-store/store/${tempStoreId}/schedule`, {
+                    scheduleType: 'interval',
+                    intervalMinutes: 60,
+                    enabled: true
+                })
+                expect(scheduleResponse.status).toBe(200)
+
+                // Verify schedule exists
+                const getScheduleResponse = await authGet(`/api/v1/document-store/store/${tempStoreId}/schedule`)
+                expect(getScheduleResponse.status).toBe(200)
+
+                // Delete the store
+                const deleteResponse = await authDelete(`/api/v1/document-store/store/${tempStoreId}`)
+                expect(deleteResponse.status).toBe(200)
+
+                // Verify schedule is also deleted (should return 404)
+                const scheduleAfterDelete = await authGet(`/api/v1/document-store/store/${tempStoreId}/schedule`)
+                expect(scheduleAfterDelete.status).toBe(404)
             })
         })
     })

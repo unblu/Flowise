@@ -9,12 +9,13 @@
   },
   "dependencies": {
     "@testcontainers/postgresql": "^10.7.0",
+    "flowise": "workspace:*",
     "testcontainers": "^10.7.0",
     "tsx": "^4.7.0",
-    "flowise": "workspace:*",
     "typeorm": "^0.3.6"
   },
   "devDependencies": {
+    "@testcontainers/ollama": "^11.11.0",
     "@types/node": "^22.0.0",
     "typescript": "^5.4.5"
   }

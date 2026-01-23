@@ -8,7 +8,10 @@ import {
     REDIS_URL,
     QDRANT_URL,
     SERVER_PORT,
-    FAKE_EMBEDDINGS_URL
+    USE_OPENAI,
+    OPENAI_API_KEY,
+    OLLAMA_BASE_URL,
+    OLLAMA_EMBEDDING_BASE_URL
 } from './config'
 import { logger } from './logger'
 
@@ -71,6 +74,19 @@ function configureEnvironment(): void {
         logger.info('Qdrant disabled')
     }
 
+    // LLM Provider configuration
+    if (USE_OPENAI) {
+        // OpenAI configuration - use real OpenAI API
+        process.env.OPENAI_API_KEY = OPENAI_API_KEY
+        logger.info('LLM Provider: OpenAI (using OPENAI_API_KEY)')
+    } else {
+        // Ollama configuration - set base URLs for Ollama containers
+        process.env.OLLAMA_BASE_URL = OLLAMA_BASE_URL
+        process.env.OLLAMA_EMBEDDING_BASE_URL = OLLAMA_EMBEDDING_BASE_URL
+        logger.info(`LLM Provider: Ollama at ${OLLAMA_BASE_URL}`)
+        logger.info(`Embedding Provider: Ollama at ${OLLAMA_EMBEDDING_BASE_URL}`)
+    }
+
     // Test-specific settings
     process.env.FLOWISE_SECRETKEY_OVERWRITE = 'e2e-test-encryption-key-min-32-chars'
     process.env.LOG_LEVEL = 'error' // Reduce log noise during tests
@@ -78,12 +94,6 @@ function configureEnvironment(): void {
 
     // Disable telemetry in tests
     process.env.DISABLE_FLOWISE_TELEMETRY = 'true'
-
-    // OpenAI SDK base URL - redirects ALL OpenAI API calls to our fake embeddings server
-    // This is the most reliable way to mock OpenAI embeddings, as it bypasses any
-    // LangChain configuration issues with baseURL propagation.
-    process.env.OPENAI_BASE_URL = FAKE_EMBEDDINGS_URL
-    logger.info(`OpenAI SDK configured to use fake embeddings server: ${FAKE_EMBEDDINGS_URL}`)
 }
 
 /**
@@ -103,7 +113,7 @@ export async function startTestServer(): Promise<void> {
 
     // Dynamic import ensures env vars are set before DataSource initialization
     // Use relative path to avoid workspace symlink resolution issues with Playwright
-    const serverModule = await import('../../../packages/server/dist/index')
+    const serverModule = await import('../../../packages/server/dist/index.js')
     const { App, setInstance } = serverModule
 
     appInstance = new App()

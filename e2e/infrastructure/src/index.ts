@@ -1,27 +1,57 @@
+// =============================================================================
+// Configuration exports
+// =============================================================================
+
 export {
+    // PostgreSQL
     POSTGRES_HOST,
     POSTGRES_PORT,
     POSTGRES_DATABASE,
     POSTGRES_USERNAME,
     POSTGRES_PASSWORD,
+    // Redis
     REDIS_HOST,
     REDIS_PORT,
     REDIS_URL,
+    // Qdrant
     QDRANT_HOST,
     QDRANT_PORT,
     QDRANT_URL,
-    FAKE_EMBEDDINGS_HOST,
-    FAKE_EMBEDDINGS_PORT,
-    FAKE_EMBEDDINGS_URL,
+    // Server
     SERVER_HOST,
     SERVER_PORT,
     SERVER_BASE_URL,
+    // UI
     UI_PORT,
     UI_BASE_URL,
+    // LLM Provider config (OpenAI or Ollama)
+    USE_OPENAI,
+    OPENAI_API_KEY,
+    OPENAI_MODEL,
+    OPENAI_EMBEDDING_MODEL,
+    getLLMConfig,
+    getEmbeddingConfig,
+    type LLMConfig,
+    type EmbeddingConfig,
+    // LLM Ollama config
+    OLLAMA_HOST,
+    OLLAMA_PORT,
+    OLLAMA_BASE_URL,
+    OLLAMA_MODEL,
+    // Embedding Ollama config
+    OLLAMA_EMBEDDING_HOST,
+    OLLAMA_EMBEDDING_PORT,
+    OLLAMA_EMBEDDING_BASE_URL,
+    OLLAMA_EMBEDDING_MODEL,
+    // Test credentials
     TEST_ADMIN_NAME,
     TEST_ADMIN_EMAIL,
     TEST_ADMIN_PASSWORD
 } from './config'
+
+// =============================================================================
+// Container exports
+// =============================================================================
 
 export {
     startPostgresContainer,
@@ -46,12 +76,32 @@ export {
     type QdrantConnectionConfig
 } from './qdrant-container'
 
+// LLM Ollama container
 export {
-    startFakeEmbeddingsServer,
-    stopFakeEmbeddingsServer,
-    getFakeEmbeddingsConfig,
-    type FakeEmbeddingsConfig
-} from './fake-embeddings-server'
+    startOllamaContainer,
+    stopOllamaContainer,
+    getOllamaContainer,
+    getOllamaConfig,
+    isOllamaReady
+} from './ollama-container'
+
+// Embedding Ollama container
+export {
+    startOllamaEmbeddingContainer,
+    stopOllamaEmbeddingContainer,
+    getOllamaEmbeddingContainer,
+    getOllamaEmbeddingConfig,
+    isOllamaEmbeddingReady,
+    // Convenience functions
+    startAllOllamaContainers,
+    stopAllOllamaContainers
+} from './ollama-container'
+
+export type { OllamaConnectionConfig, OllamaContainerType } from './ollama-container'
+
+// =============================================================================
+// Server & Data exports
+// =============================================================================
 
 export {
     startTestServer,
