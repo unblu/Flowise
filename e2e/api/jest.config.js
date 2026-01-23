@@ -4,5 +4,11 @@ module.exports = {
     testMatch: ['**/tests/**/*.spec.ts'],
     globalSetup: '<rootDir>/setup/global-setup.ts',
     globalTeardown: '<rootDir>/setup/global-teardown.ts',
-    testTimeout: 30000
+    // Increased timeout for LLM tests with larger models (qwen2:1.5b)
+    testTimeout: 300000,
+    // Run tests sequentially to avoid race conditions with shared Ollama container
+    maxWorkers: 1,
+    // Ensure proper cleanup
+    forceExit: true,
+    detectOpenHandles: false
 }

@@ -62,6 +62,49 @@ export const UI_PORT = 8080
 export const UI_BASE_URL = `http://${SERVER_HOST}:${UI_PORT}`
 
 // =============================================================================
+// LLM Provider Configuration
+// =============================================================================
+// If OPENAI_API_KEY is set, use OpenAI for faster tests.
+// Otherwise, fall back to Ollama (requires Docker).
+
+/** Check if OpenAI API key is available from environment */
+export const OPENAI_API_KEY = process.env.OPENAI_API_KEY || ''
+/** Whether to use OpenAI instead of Ollama */
+export const USE_OPENAI = Boolean(OPENAI_API_KEY)
+/** OpenAI model for testing - gpt-4o-mini is fast and cheap */
+export const OPENAI_MODEL = 'gpt-4o-mini'
+
+/**
+ * LLM configuration that works with both OpenAI and Ollama.
+ * Tests should use this to configure LLM nodes.
+ */
+export interface LLMConfig {
+    provider: 'chatOpenAI' | 'chatOllama'
+    model: string
+    baseUrl?: string
+    apiKey?: string
+}
+
+/**
+ * Get the LLM configuration for tests.
+ * Uses OpenAI if OPENAI_API_KEY is set, otherwise Ollama.
+ */
+export function getLLMConfig(): LLMConfig {
+    if (USE_OPENAI) {
+        return {
+            provider: 'chatOpenAI',
+            model: OPENAI_MODEL,
+            apiKey: OPENAI_API_KEY
+        }
+    }
+    return {
+        provider: 'chatOllama',
+        model: OLLAMA_MODEL,
+        baseUrl: OLLAMA_BASE_URL
+    }
+}
+
+// =============================================================================
 // Ollama LLM Configuration (chat/completion testing)
 // =============================================================================
 
@@ -71,8 +114,8 @@ export const OLLAMA_HOST = 'localhost'
 export const OLLAMA_PORT = suiteConfig.ollama
 /** Full Ollama LLM base URL for API calls */
 export const OLLAMA_BASE_URL = `http://${OLLAMA_HOST}:${OLLAMA_PORT}`
-/** Ollama LLM model - qwen2:0.5b is very small (352MB) for fast testing */
-export const OLLAMA_MODEL = 'qwen2:0.5b'
+/** Ollama LLM model - qwen2:1.5b provides good balance of size (936MB) and capability for testing */
+export const OLLAMA_MODEL = 'qwen2:1.5b'
 
 // =============================================================================
 // Ollama Embedding Configuration (vector/RAG testing)

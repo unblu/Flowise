@@ -9,6 +9,73 @@ import { BaseMessage } from '@langchain/core/messages'
 // Forward declaration - will be set by the builder to avoid circular dependency
 let buildGraphFunction: (context: NativeGraphBuildContext) => Promise<SubgraphBuildResult>
 
+// System variables that should not be treated as node references
+const SYSTEM_VARIABLES = new Set(['question', 'chat_history', 'state'])
+
+/**
+ * Resolves template variables in an input string.
+ *
+ * Supported patterns:
+ * - {{question}} - User input from parent flow
+ * - {{nodeId}} or {{nodeId.output}} - Node output references
+ * - {{state.variableName}} - State variables
+ */
+function resolveTemplates(
+    input: string,
+    userInput: string,
+    nodeOutputs: Record<string, { output?: unknown }>,
+    stateObj: Record<string, unknown>
+): string {
+    let resolved = input
+
+    // Resolve {{question}}
+    resolved = resolved.replace(/\{\{question\}\}/gi, () => userInput)
+
+    // Resolve {{nodeId}} or {{nodeId.output}}
+    resolved = resolved.replace(/\{\{([a-zA-Z0-9_]+)(?:\.output)?\}\}/g, (match, nodeId) => {
+        if (SYSTEM_VARIABLES.has(nodeId.toLowerCase())) {
+            return match
+        }
+        const output = nodeOutputs[nodeId]?.output
+        return output !== undefined ? String(output) : match
+    })
+
+    // Resolve {{state.variableName}}
+    resolved = resolved.replace(/\{\{state\.([a-zA-Z0-9_]+)\}\}/g, (_, varName) => {
+        const value = stateObj[varName]
+        return value !== undefined ? String(value) : ''
+    })
+
+    return resolved
+}
+
+/**
+ * Extracts string content from a message object.
+ * Handles runtime BaseMessage objects and serialized LangChain format.
+ */
+function extractMessageContent(message: unknown): string | undefined {
+    if (!message || typeof message !== 'object') {
+        return undefined
+    }
+
+    const msg = message as Record<string, unknown>
+
+    // Runtime BaseMessage objects have .content property
+    if ('content' in msg && typeof msg.content === 'string') {
+        return msg.content
+    }
+
+    // Serialized LangChain message format: { lc: 1, kwargs: { content: "..." } }
+    if (msg.lc === 1 && typeof msg.kwargs === 'object' && msg.kwargs !== null) {
+        const kwargs = msg.kwargs as Record<string, unknown>
+        if (typeof kwargs.content === 'string') {
+            return kwargs.content
+        }
+    }
+
+    return undefined
+}
+
 /**
  * Result of building a subgraph
  */
@@ -129,20 +196,47 @@ export async function buildSubgraphForExecuteFlow(
     // allowing downstream nodes (like DirectReply) to reference it via {{nodeId}}
     const executeFlowNodeId = node.id
     const executeFlowNodeLabel = node.data.label || executeFlowNodeId
+    const executeFlowInput = node.data.inputs?.executeFlowInput as string | undefined
 
     const wrappedSubgraph = async (state: AgentStateType): Promise<Partial<AgentStateType> & { __nodeType: string; __nodeName: string }> => {
-        const result = await compiledSubgraph.invoke(state)
+        const parentUserInput = state.__userInput || ''
+        const nodeOutputs = state.__nodeOutputs || {}
+        const stateObj = state.state || {}
 
-        // Extract the output - use result.output, or derive from last message
-        let subgraphOutput = result.output
-        const resultMessages: BaseMessage[] = result.messages || []
-
-        if (!subgraphOutput && resultMessages.length > 0) {
-            const lastMessage = resultMessages[resultMessages.length - 1]
-            subgraphOutput = { content: lastMessage.content }
+        // Build the subgraph input state (explicit copy required for LangGraph state handling)
+        const subgraphState: any = {
+            messages: state.messages || [],
+            state: stateObj,
+            output: state.output,
+            __userInput: parentUserInput,
+            __humanInput: state.__humanInput,
+            __loopCounters: state.__loopCounters || {},
+            __formData: state.__formData || {},
+            __iterationContext: state.__iterationContext,
+            __nodeOutputs: nodeOutputs,
+            input: state.input,
+            chatHistory: state.chatHistory || []
         }
 
-        // Return same format as createNodeFunction in nodeFactory.ts
+        // Resolve template variables in executeFlowInput if configured
+        if (executeFlowInput) {
+            const resolvedInput = resolveTemplates(executeFlowInput, parentUserInput, nodeOutputs, stateObj)
+            subgraphState.__userInput = resolvedInput
+            logger.info(`[LangGraph] ExecuteFlow ${executeFlowNodeId}: resolved input "${executeFlowInput}" -> "${resolvedInput}"`)
+        } else {
+            logger.info(`[LangGraph] ExecuteFlow ${executeFlowNodeId}: using parent __userInput="${parentUserInput}"`)
+        }
+
+        const result = await compiledSubgraph.invoke(subgraphState)
+        const resultMessages: BaseMessage[] = result.messages || []
+
+        // Extract output: try message content extraction, then fallback to last message
+        let subgraphOutput = extractMessageContent(result.output) ?? result.output
+        if (!subgraphOutput && resultMessages.length > 0) {
+            const lastMessage = resultMessages[resultMessages.length - 1]
+            subgraphOutput = typeof lastMessage.content === 'string' ? lastMessage.content : lastMessage.content
+        }
+
         return {
             messages: resultMessages,
             state: result.state || {},

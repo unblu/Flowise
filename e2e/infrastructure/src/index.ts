@@ -9,6 +9,12 @@ export {
     SERVER_BASE_URL,
     UI_PORT,
     UI_BASE_URL,
+    // LLM Provider config (OpenAI or Ollama)
+    USE_OPENAI,
+    OPENAI_API_KEY,
+    OPENAI_MODEL,
+    getLLMConfig,
+    type LLMConfig,
     // LLM Ollama config
     OLLAMA_HOST,
     OLLAMA_PORT,

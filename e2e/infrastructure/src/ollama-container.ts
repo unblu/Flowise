@@ -176,7 +176,7 @@ export function getOllamaConfig(): OllamaConnectionConfig {
 
 /**
  * Starts an Ollama container for LLM testing (chat/completion).
- * Uses qwen2:0.5b (352MB) - very small and fast for testing.
+ * Uses qwen2:1.5b (936MB) - small but capable for intent classification and testing.
  */
 export function startOllamaContainer(): Promise<OllamaConnectionConfig> {
     return startContainer(LLM_CONFIG)
