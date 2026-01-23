@@ -146,17 +146,32 @@ export function createExecuteFlowNode(
     }
 }
 
+export interface LLMNodeOptions {
+    systemPrompt?: string
+    enableMemory?: boolean
+    label?: string
+}
+
+const DEFAULT_LLM_PROMPT = 'You are a helpful assistant. Respond with exactly one word.'
+
 /**
  * Creates an LLM node definition.
+ * Use the options parameter to customize the system prompt, memory, or label.
  */
-export function createLLMNode(id: string, position: Position, config: LLMModelConfig): object {
+export function createLLMNode(
+    id: string,
+    position: Position,
+    config: LLMModelConfig,
+    options: LLMNodeOptions = {}
+): object {
+    const { systemPrompt = DEFAULT_LLM_PROMPT, enableMemory = false, label = 'LLM' } = options
     return {
         id,
         type: 'agentFlow',
         position,
         data: {
             id,
-            label: 'LLM',
+            label,
             name: 'llmAgentflow',
             version: 1.0,
             type: 'LLM',
@@ -166,11 +181,105 @@ export function createLLMNode(id: string, position: Position, config: LLMModelCo
             inputs: {
                 llmModel: config.model,
                 llmModelConfig: config.modelConfig,
-                llmMessages: [{ role: 'system', content: 'You are a helpful assistant. Respond with exactly one word.' }],
-                llmEnableMemory: false,
+                llmMessages: [{ role: 'system', content: systemPrompt }],
+                llmEnableMemory: enableMemory,
+                llmUserMessage: enableMemory ? '{{question}}' : '',
                 llmReturnResponseAs: 'userMessage'
             },
             outputAnchors: [{ id: `${id}-output-llmAgentflow`, label: 'LLM', name: 'llmAgentflow' }]
+        }
+    }
+}
+
+/**
+ * Creates an LLM node definition with custom system prompt.
+ * @deprecated Use createLLMNode with options.systemPrompt instead
+ */
+export function createLLMNodeWithPrompt(
+    id: string,
+    position: Position,
+    config: LLMModelConfig,
+    systemPrompt: string,
+    options: { enableMemory?: boolean; label?: string } = {}
+): object {
+    return createLLMNode(id, position, config, { ...options, systemPrompt })
+}
+
+/**
+ * Creates a Condition node definition.
+ */
+export function createConditionNode(
+    id: string,
+    position: Position,
+    conditions: Array<{ type: string; value1: string; operation: string; value2?: string }>,
+    options: { label?: string } = {}
+): object {
+    const { label = 'Condition' } = options
+    const numOutputs = conditions.length + 1 // conditions + else branch
+    const outputAnchors = Array.from({ length: numOutputs }, (_, i) => ({
+        id: `${id}-output-${i}`,
+        label: `${i}`,
+        name: `${i}`
+    }))
+
+    return {
+        id,
+        type: 'agentFlow',
+        position,
+        data: {
+            id,
+            label,
+            name: 'conditionAgentflow',
+            version: 1.0,
+            type: 'Condition',
+            color: '#FFB938',
+            baseClasses: ['Condition'],
+            category: 'Agent Flows',
+            inputs: { conditions },
+            outputAnchors
+        }
+    }
+}
+
+/**
+ * Creates a ConditionAgent node definition (LLM-based routing).
+ */
+export function createConditionAgentNode(
+    id: string,
+    position: Position,
+    config: LLMModelConfig,
+    scenarios: Array<{ scenario: string }>,
+    options: { instructions?: string; input?: string; label?: string } = {}
+): object {
+    const { instructions = 'Classify the user intent.', input = '{{question}}', label = 'Condition Agent' } = options
+    const numOutputs = scenarios.length + 1 // scenarios + else branch
+    const outputAnchors = Array.from({ length: numOutputs }, (_, i) => ({
+        id: `${id}-output-${i}`,
+        label: `${i}`,
+        name: `${i}`
+    }))
+
+    return {
+        id,
+        type: 'agentFlow',
+        position,
+        data: {
+            id,
+            label,
+            name: 'conditionAgentAgentflow',
+            version: 1.1,
+            type: 'ConditionAgent',
+            color: '#ff8fab',
+            baseClasses: ['ConditionAgent'],
+            category: 'Agent Flows',
+            inputs: {
+                conditionAgentModel: config.model,
+                conditionAgentModelConfig: config.modelConfig,
+                conditionAgentInstructions: instructions,
+                conditionAgentInput: input,
+                conditionAgentScenarios: scenarios
+            },
+            outputAnchors
         }
     }
 }
@@ -263,9 +372,70 @@ export async function deleteFlows(flowIds: string[]): Promise<void> {
     }
 }
 
+/**
+ * Creates a flow tracker for test cleanup.
+ * Returns a track function and the list of tracked IDs.
+ */
+export function createFlowTracker(): { track: (id: string) => string; flowIds: string[] } {
+    const flowIds: string[] = []
+    return {
+        track: (id: string) => {
+            flowIds.push(id)
+            return id
+        },
+        flowIds
+    }
+}
+
+/**
+ * Logs a prediction response for debugging.
+ */
+export function logResponse(label: string, response: { status: number; body?: { text?: string; message?: string } }): void {
+    console.log(`${label}:`, {
+        status: response.status,
+        text: response.body?.text?.substring(0, 200),
+        error: response.body?.message
+    })
+}
+
 // =============================================================================
 // Pre-built Flow Templates
 // =============================================================================
+
+/**
+ * Creates a simple subflow with Start -> DirectReply (static message)
+ */
+export async function createStaticReplySubflow(name: string, message: string): Promise<string> {
+    const flowData: FlowData = {
+        nodes: [
+            createStartNode('startAgentflow_0', { x: 100, y: 100 }),
+            createDirectReplyNode('directReplyAgentflow_0', { x: 350, y: 100 }, message)
+        ],
+        edges: [
+            createEdge('startAgentflow_0', 'startAgentflow_0-output-startAgentflow', 'directReplyAgentflow_0', 'edge-start-to-reply')
+        ]
+    }
+    return createAgentFlow(name, flowData)
+}
+
+/**
+ * Creates a subflow with Start -> LLM (custom prompt) -> DirectReply
+ */
+export async function createSubflowWithLLMPrompt(name: string, systemPrompt: string): Promise<string> {
+    const config = getLLMConfig()
+    const flowData: FlowData = {
+        nodes: [
+            createStartNode('startAgentflow_0', { x: 100, y: 100 }),
+            createLLMNode('llmAgentflow_0', { x: 350, y: 100 }, config, { systemPrompt, enableMemory: true }),
+            createDirectReplyNode('directReplyAgentflow_0', { x: 600, y: 100 }, '{{llmAgentflow_0}}')
+        ],
+        edges: [
+            createEdge('startAgentflow_0', 'startAgentflow_0-output-startAgentflow', 'llmAgentflow_0', 'edge-start-to-llm'),
+            createEdge('llmAgentflow_0', 'llmAgentflow_0-output-llmAgentflow', 'directReplyAgentflow_0', 'edge-llm-to-reply')
+        ]
+    }
+    return createAgentFlow(name, flowData)
+}
 
 /**
  * Creates a subflow with Start -> LLM -> DirectReply
