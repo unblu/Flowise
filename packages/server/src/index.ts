@@ -35,6 +35,7 @@ import { Prometheus } from './metrics/Prometheus'
 import { OpenTelemetry } from './metrics/OpenTelemetry'
 import { QueueManager } from './queue/QueueManager'
 import { RedisEventSubscriber } from './queue/RedisEventSubscriber'
+import { DocumentStoreScheduler } from './scheduler/DocumentStoreScheduler'
 import 'global-agent/bootstrap'
 import { UsageCacheManager } from './UsageCacheManager'
 import { Workspace } from './unblu/database/entities/workspace.entity'
@@ -43,6 +44,7 @@ import { GeneralRole, Role } from './unblu/database/entities/role.entity'
 import { migrateApiKeysFromJsonToDb } from './utils/apiKey'
 import { ExpressAdapter } from '@bull-board/express'
 import { initI18n } from './i18n'
+import { clearCheckpointerCache } from './utils/langgraph/checkpointer'
 
 declare global {
     namespace Express {
@@ -154,6 +156,11 @@ export class App {
                 await this.redisSubscriber.connect()
                 logger.info('🔗 [server]: Redis event subscriber connected successfully')
             }
+
+            // Initialize Document Store Scheduler (independent of MODE=queue, requires REDIS_URL)
+            // The scheduler creates its own Redis connection and worker
+            const scheduler = DocumentStoreScheduler.getInstance()
+            await scheduler.initialize(this.AppDataSource, this.usageCacheManager)
 
             // TODO: Remove this by end of 2025
             if (this.identityManager) {
@@ -390,6 +397,18 @@ export class App {
                 removePromises.push(this.redisSubscriber.disconnect())
             }
             await Promise.all(removePromises)
+
+            // Close all LangGraph checkpointers (RedisSaver instances)
+            await clearCheckpointerCache()
+
+            // Close DocumentStoreScheduler (BullMQ Queue/Worker connections)
+            try {
+                const scheduler = DocumentStoreScheduler.getInstance()
+                await scheduler.shutdown()
+                logger.info('📅 [server]: DocumentStoreScheduler shut down')
+            } catch (err) {
+                logger.debug(`[server]: DocumentStoreScheduler shutdown error (may not have been initialized): ${err}`)
+            }
 
             // Close database connection pool
             if (this.AppDataSource?.isInitialized) {

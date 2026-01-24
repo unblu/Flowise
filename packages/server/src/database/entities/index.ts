@@ -7,6 +7,7 @@ import { Assistant } from './Assistant'
 import { Variable } from './Variable'
 import { DocumentStore } from './DocumentStore'
 import { DocumentStoreFileChunk } from './DocumentStoreFileChunk'
+import { DocumentStoreSchedule } from './DocumentStoreSchedule'
 import { Lead } from './Lead'
 import { UpsertHistory } from './UpsertHistory'
 import { Dataset } from './Dataset'
@@ -36,6 +37,7 @@ export const entities = {
     UpsertHistory,
     DocumentStore,
     DocumentStoreFileChunk,
+    DocumentStoreSchedule,
     Lead,
     Dataset,
     DatasetRow,

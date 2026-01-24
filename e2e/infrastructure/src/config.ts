@@ -2,15 +2,16 @@
  * E2E Test Configuration
  *
  * This module provides configuration constants for E2E tests, including database,
- * server, UI, and Ollama container settings. Each test suite (UI or API) uses
- * fixed ports to enable parallel execution without conflicts.
+ * server, UI, Redis, Qdrant, and LLM (OpenAI/Ollama) settings. Each test suite (UI or API)
+ * uses fixed ports to enable parallel execution without conflicts.
  *
  * Port Allocation Strategy:
- * - UI suite: Higher port numbers (3002, 5435, 11435, 11437)
- * - API suite: Lower port numbers (3001, 5434, 11434, 11436)
+ * - UI suite: Higher port numbers (3002, 5435, 6381, 6335, 11435, 11437)
+ * - API suite: Lower port numbers (3001, 5434, 6380, 6334, 11434, 11436)
  *
  * Environment Variables:
  * - E2E_TEST_SUITE: Set to 'ui' or 'api' to select the test suite (default: 'ui')
+ * - OPENAI_API_KEY: If set, OpenAI is used for LLM tests (faster). Otherwise, Ollama.
  */
 
 /**
@@ -18,8 +19,8 @@
  * Ports are carefully chosen to avoid conflicts with common development ports.
  */
 const SUITE_PORTS = {
-    ui: { server: 3002, postgres: 5435, ollama: 11435, ollamaEmbedding: 11437 },
-    api: { server: 3001, postgres: 5434, ollama: 11434, ollamaEmbedding: 11436 }
+    ui: { server: 3002, postgres: 5435, redis: 6381, qdrant: 6335, ollama: 11435, ollamaEmbedding: 11437 },
+    api: { server: 3001, postgres: 5434, redis: 6380, qdrant: 6334, ollama: 11434, ollamaEmbedding: 11436 }
 } as const
 
 type TestSuite = keyof typeof SUITE_PORTS
@@ -62,6 +63,28 @@ export const UI_PORT = 8080
 export const UI_BASE_URL = `http://${SERVER_HOST}:${UI_PORT}`
 
 // =============================================================================
+// Redis Configuration (for BullMQ scheduled jobs)
+// =============================================================================
+
+/** Redis host (always localhost for test containers) */
+export const REDIS_HOST = 'localhost'
+/** Redis port (varies by test suite) */
+export const REDIS_PORT = suiteConfig.redis
+/** Full Redis URL for connection */
+export const REDIS_URL = `redis://${REDIS_HOST}:${REDIS_PORT}`
+
+// =============================================================================
+// Qdrant Configuration (for vector store)
+// =============================================================================
+
+/** Qdrant host (always localhost for test containers) */
+export const QDRANT_HOST = 'localhost'
+/** Qdrant port (varies by test suite) */
+export const QDRANT_PORT = suiteConfig.qdrant
+/** Full Qdrant URL for connection */
+export const QDRANT_URL = `http://${QDRANT_HOST}:${QDRANT_PORT}`
+
+// =============================================================================
 // LLM Provider Configuration
 // =============================================================================
 // If OPENAI_API_KEY is set, use OpenAI for faster tests.
@@ -73,6 +96,8 @@ export const OPENAI_API_KEY = process.env.OPENAI_API_KEY || ''
 export const USE_OPENAI = Boolean(OPENAI_API_KEY)
 /** OpenAI model for testing - gpt-4o-mini is fast and cheap */
 export const OPENAI_MODEL = 'gpt-4o-mini'
+/** OpenAI embedding model */
+export const OPENAI_EMBEDDING_MODEL = 'text-embedding-3-small'
 
 /**
  * LLM configuration that works with both OpenAI and Ollama.
@@ -101,6 +126,36 @@ export function getLLMConfig(): LLMConfig {
         provider: 'chatOllama',
         model: OLLAMA_MODEL,
         baseUrl: OLLAMA_BASE_URL
+    }
+}
+
+/**
+ * Embedding configuration that works with both OpenAI and Ollama.
+ * Tests should use this to configure embedding nodes.
+ */
+export interface EmbeddingConfig {
+    provider: 'openAIEmbeddings' | 'ollamaEmbeddings'
+    model: string
+    baseUrl?: string
+    apiKey?: string
+}
+
+/**
+ * Get the Embedding configuration for tests.
+ * Uses OpenAI if OPENAI_API_KEY is set, otherwise Ollama.
+ */
+export function getEmbeddingConfig(): EmbeddingConfig {
+    if (USE_OPENAI) {
+        return {
+            provider: 'openAIEmbeddings',
+            model: OPENAI_EMBEDDING_MODEL,
+            apiKey: OPENAI_API_KEY
+        }
+    }
+    return {
+        provider: 'ollamaEmbeddings',
+        model: OLLAMA_EMBEDDING_MODEL,
+        baseUrl: OLLAMA_EMBEDDING_BASE_URL
     }
 }
 

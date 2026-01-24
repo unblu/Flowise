@@ -3,18 +3,25 @@ import { authPost, authDelete } from './auth'
 /**
  * Shared utilities for creating AgentFlow test flows.
  *
- * This module provides reusable flow builders and configuration helpers
- * for E2E tests involving LLM, Agent, and ExecuteFlow nodes.
+ * Provides reusable flow builders and configuration helpers for E2E tests
+ * involving LLM, Agent, and ExecuteFlow nodes.
+ *
+ * NOTE: This file defines its own LLM configuration constants instead of
+ * importing from e2e-infrastructure. This avoids ESM compatibility issues
+ * with Jest when testcontainers dependencies are pulled in transitively.
+ * The values must stay in sync with e2e-infrastructure/src/config.ts.
  */
 
 // =============================================================================
-// LLM Provider Configuration
+// LLM Provider Configuration (mirrors e2e-infrastructure/src/config.ts)
 // =============================================================================
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || ''
 export const USE_OPENAI = Boolean(OPENAI_API_KEY)
 
-const OLLAMA_BASE_URL = 'http://localhost:11434'
+const SUITE_PORTS = { api: 11434, ui: 11435 } as const
+const testSuite = (process.env.E2E_TEST_SUITE || 'ui') as keyof typeof SUITE_PORTS
+const OLLAMA_BASE_URL = `http://localhost:${SUITE_PORTS[testSuite]}`
 const OLLAMA_MODEL = 'qwen2:1.5b'
 const OPENAI_MODEL = 'gpt-4o-mini'
 
@@ -189,20 +196,6 @@ export function createLLMNode(
             outputAnchors: [{ id: `${id}-output-llmAgentflow`, label: 'LLM', name: 'llmAgentflow' }]
         }
     }
-}
-
-/**
- * Creates an LLM node definition with custom system prompt.
- * @deprecated Use createLLMNode with options.systemPrompt instead
- */
-export function createLLMNodeWithPrompt(
-    id: string,
-    position: Position,
-    config: LLMModelConfig,
-    systemPrompt: string,
-    options: { enableMemory?: boolean; label?: string } = {}
-): object {
-    return createLLMNode(id, position, config, { ...options, systemPrompt })
 }
 
 /**

@@ -24,6 +24,12 @@ interface UpsertQueueOptions {
     componentNodes: IComponentNodes
 }
 
+/**
+ * UpsertQueue handles various document/vector store operations in queue mode.
+ *
+ * Note: Scheduled document store upserts are handled by DocumentStoreScheduler,
+ * which has its own dedicated queue and worker (independent of MODE=queue).
+ */
 export class UpsertQueue extends BaseQueue {
     private componentNodes: IComponentNodes
     private telemetry: Telemetry
@@ -51,8 +57,14 @@ export class UpsertQueue extends BaseQueue {
     }
 
     async processJob(
-        data: IExecuteFlowParams | IExecuteDocStoreUpsert | IExecuteProcessLoader | IExecuteVectorStoreInsert | IExecutePreviewLoader
+        data:
+            | IExecuteFlowParams
+            | IExecuteDocStoreUpsert
+            | IExecuteProcessLoader
+            | IExecuteVectorStoreInsert
+            | IExecutePreviewLoader
     ) {
+        // Inject common dependencies into job data
         if (this.appDataSource) data.appDataSource = this.appDataSource
         if (this.telemetry) data.telemetry = this.telemetry
         if (this.cachePool) data.cachePool = this.cachePool

@@ -1,20 +1,38 @@
+// =============================================================================
+// Configuration exports
+// =============================================================================
+
 export {
+    // PostgreSQL
     POSTGRES_HOST,
     POSTGRES_PORT,
     POSTGRES_DATABASE,
     POSTGRES_USERNAME,
     POSTGRES_PASSWORD,
+    // Redis
+    REDIS_HOST,
+    REDIS_PORT,
+    REDIS_URL,
+    // Qdrant
+    QDRANT_HOST,
+    QDRANT_PORT,
+    QDRANT_URL,
+    // Server
     SERVER_HOST,
     SERVER_PORT,
     SERVER_BASE_URL,
+    // UI
     UI_PORT,
     UI_BASE_URL,
     // LLM Provider config (OpenAI or Ollama)
     USE_OPENAI,
     OPENAI_API_KEY,
     OPENAI_MODEL,
+    OPENAI_EMBEDDING_MODEL,
     getLLMConfig,
+    getEmbeddingConfig,
     type LLMConfig,
+    type EmbeddingConfig,
     // LLM Ollama config
     OLLAMA_HOST,
     OLLAMA_PORT,
@@ -31,12 +49,32 @@ export {
     TEST_ADMIN_PASSWORD
 } from './config'
 
+// =============================================================================
+// Container exports
+// =============================================================================
+
 export {
     startPostgresContainer,
     stopPostgresContainer,
     getContainer,
     type PostgresConnectionConfig
 } from './postgres-container'
+
+export {
+    startRedisContainer,
+    stopRedisContainer,
+    getRedisContainer,
+    getRedisConfig,
+    type RedisConnectionConfig
+} from './redis-container'
+
+export {
+    startQdrantContainer,
+    stopQdrantContainer,
+    getQdrantContainer,
+    getQdrantConfig,
+    type QdrantConnectionConfig
+} from './qdrant-container'
 
 // LLM Ollama container
 export {
@@ -61,11 +99,17 @@ export {
 
 export type { OllamaConnectionConfig, OllamaContainerType } from './ollama-container'
 
+// =============================================================================
+// Server & Data exports
+// =============================================================================
+
 export {
     startTestServer,
     stopTestServer,
     getAppInstance,
-    getDataSource
+    getDataSource,
+    enableRedis,
+    enableQdrant
 } from './test-server'
 
 export { cleanDatabase } from './database-cleaner'

@@ -226,13 +226,15 @@ class Qdrant_VectorStores implements INode {
                 }
             }
 
+            const vectorSize = qdrantVectorDimension ? parseInt(qdrantVectorDimension, 10) : 1536
+
             const dbConfig: QdrantLibArgs = {
                 client,
                 url: qdrantServerUrl,
                 collectionName,
                 collectionConfig: {
                     vectors: {
-                        size: qdrantVectorDimension ? parseInt(qdrantVectorDimension, 10) : 1536,
+                        size: vectorSize,
                         distance: qdrantSimilarity ?? 'Cosine'
                     }
                 },

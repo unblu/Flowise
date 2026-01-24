@@ -1,12 +1,15 @@
 import { NextFunction, Request, Response } from 'express'
 import { StatusCodes } from 'http-status-codes'
 import documentStoreService from '../../services/documentstore'
+import schedulerService from '../../services/scheduler'
 import { DocumentStore } from '../../database/entities/DocumentStore'
 import { InternalFlowiseError } from '../../errors/internalFlowiseError'
 import { DocumentStoreDTO } from '../../Interface'
+import { DocumentStoreScheduleDTO, ICreateScheduleRequest, IUpdateScheduleRequest } from '../../Interface.DocumentStoreSchedule'
 import { getRunningExpressApp } from '../../utils/getRunningExpressApp'
 import { FLOWISE_COUNTER_STATUS, FLOWISE_METRIC_COUNTERS } from '../../Interface.Metrics'
 import { getPageAndLimitParams } from '../../utils/pagination'
+import { DocumentStoreScheduler } from '../../scheduler/DocumentStoreScheduler'
 
 const createDocumentStore = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -642,6 +645,186 @@ const getDocStoreConfigs = async (req: Request, res: Response, next: NextFunctio
     }
 }
 
+// ==================== Schedule Endpoints ====================
+
+/**
+ * Get schedule for a document store
+ */
+const getSchedule = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const storeId = req.params.id
+        if (!storeId) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                'Error: documentStoreController.getSchedule - storeId not provided!'
+            )
+        }
+
+        const workspaceId = req.user?.activeWorkspaceId
+        const schedule = await schedulerService.getScheduleByStoreId(storeId, workspaceId)
+
+        if (!schedule) {
+            throw new InternalFlowiseError(StatusCodes.NOT_FOUND, `Schedule not found for document store ${storeId}`)
+        }
+
+        return res.json(DocumentStoreScheduleDTO.fromEntity(schedule))
+    } catch (error) {
+        next(error)
+    }
+}
+
+/**
+ * Create a new schedule for a document store
+ */
+const createSchedule = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const storeId = req.params.id
+        if (!storeId) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                'Error: documentStoreController.createSchedule - storeId not provided!'
+            )
+        }
+
+        if (typeof req.body === 'undefined') {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                'Error: documentStoreController.createSchedule - body not provided!'
+            )
+        }
+
+        const workspaceId = req.user?.activeWorkspaceId
+        if (!workspaceId) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                'Error: documentStoreController.createSchedule - workspaceId not provided!'
+            )
+        }
+
+        const config: ICreateScheduleRequest = req.body
+        const schedule = await schedulerService.createSchedule(storeId, config, workspaceId)
+
+        // Register with BullMQ scheduler if enabled
+        const scheduler = DocumentStoreScheduler.getInstance()
+        if (scheduler.isReady() && schedule.enabled) {
+            await scheduler.registerSchedule(schedule)
+        }
+
+        return res.json(DocumentStoreScheduleDTO.fromEntity(schedule))
+    } catch (error) {
+        next(error)
+    }
+}
+
+/**
+ * Update an existing schedule
+ */
+const updateSchedule = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const storeId = req.params.id
+        if (!storeId) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                'Error: documentStoreController.updateSchedule - storeId not provided!'
+            )
+        }
+
+        if (typeof req.body === 'undefined') {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                'Error: documentStoreController.updateSchedule - body not provided!'
+            )
+        }
+
+        const workspaceId = req.user?.activeWorkspaceId
+        const config: IUpdateScheduleRequest = req.body
+        const schedule = await schedulerService.updateSchedule(storeId, config, workspaceId)
+
+        // Update BullMQ scheduler
+        const scheduler = DocumentStoreScheduler.getInstance()
+        if (scheduler.isReady()) {
+            await scheduler.updateSchedule(schedule)
+        }
+
+        return res.json(DocumentStoreScheduleDTO.fromEntity(schedule))
+    } catch (error) {
+        next(error)
+    }
+}
+
+/**
+ * Delete a schedule
+ */
+const deleteSchedule = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const storeId = req.params.id
+        if (!storeId) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                'Error: documentStoreController.deleteSchedule - storeId not provided!'
+            )
+        }
+
+        const workspaceId = req.user?.activeWorkspaceId
+
+        // Get schedule first for unregistering
+        const existingSchedule = await schedulerService.getScheduleByStoreId(storeId, workspaceId)
+
+        await schedulerService.deleteSchedule(storeId, workspaceId)
+
+        // Unregister from BullMQ scheduler
+        if (existingSchedule) {
+            const scheduler = DocumentStoreScheduler.getInstance()
+            if (scheduler.isReady()) {
+                await scheduler.unregisterSchedule(existingSchedule.id)
+            }
+        }
+
+        return res.json({ success: true, message: 'Schedule deleted successfully' })
+    } catch (error) {
+        next(error)
+    }
+}
+
+/**
+ * Manually trigger a schedule to run immediately
+ */
+const triggerSchedule = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const storeId = req.params.id
+        if (!storeId) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                'Error: documentStoreController.triggerSchedule - storeId not provided!'
+            )
+        }
+
+        const workspaceId = req.user?.activeWorkspaceId
+        const schedule = await schedulerService.getScheduleByStoreId(storeId, workspaceId)
+
+        if (!schedule) {
+            throw new InternalFlowiseError(StatusCodes.NOT_FOUND, `Schedule not found for document store ${storeId}`)
+        }
+
+        const scheduler = DocumentStoreScheduler.getInstance()
+        if (!scheduler.isReady()) {
+            throw new InternalFlowiseError(
+                StatusCodes.SERVICE_UNAVAILABLE,
+                'Scheduled upserts require queue mode (Redis). Please enable queue mode to use this feature.'
+            )
+        }
+
+        const jobId = await scheduler.triggerScheduleNow(schedule)
+
+        return res.json({
+            jobId,
+            message: `Scheduled upsert triggered for document store ${storeId}`
+        })
+    } catch (error) {
+        next(error)
+    }
+}
+
 export default {
     deleteDocumentStore,
     createDocumentStore,
@@ -667,5 +850,11 @@ export default {
     refreshDocStoreMiddleware,
     saveProcessingLoader,
     generateDocStoreToolDesc,
-    getDocStoreConfigs
+    getDocStoreConfigs,
+    // Schedule endpoints
+    getSchedule,
+    createSchedule,
+    updateSchedule,
+    deleteSchedule,
+    triggerSchedule
 }

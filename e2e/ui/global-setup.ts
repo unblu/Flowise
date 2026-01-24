@@ -1,6 +1,7 @@
 import { FullConfig } from '@playwright/test'
 import {
     startPostgresContainer,
+    startRedisContainer,
     startTestServer,
     setupTestData,
     getDataSource,
@@ -11,10 +12,11 @@ import {
  * Global setup that runs once before all Playwright tests.
  *
  * 1. Starts PostgreSQL container via Testcontainers
- * 2. Starts Flowise server with PostgreSQL connection
- * 3. Creates test data (organization, user, workspace)
+ * 2. Starts Redis container via Testcontainers (for BullMQ)
+ * 3. Starts Flowise server with PostgreSQL + Redis connection
+ * 4. Creates test data (organization, user, workspace)
  *
- * Note: UI tests use default ports (Server 3000, PostgreSQL 5433).
+ * Note: UI tests use ports (Server 3002, PostgreSQL 5435, Redis 6381).
  */
 async function globalSetup(config: FullConfig) {
     console.log('\n🚀 Starting E2E test infrastructure...\n')
@@ -23,10 +25,13 @@ async function globalSetup(config: FullConfig) {
         // 1. Start PostgreSQL container
         await startPostgresContainer()
 
-        // 2. Start Flowise server (connects to PostgreSQL)
+        // 2. Start Redis container (for BullMQ scheduled jobs)
+        await startRedisContainer()
+
+        // 3. Start Flowise server (connects to PostgreSQL + Redis)
         await startTestServer()
 
-        // 3. Setup test data
+        // 4. Setup test data
         const dataSource = getDataSource()
         if (dataSource) {
             await setupTestData(dataSource)

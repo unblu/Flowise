@@ -1,10 +1,16 @@
 import {
     startPostgresContainer,
+    startRedisContainer,
+    startQdrantContainer,
     startAllOllamaContainers,
     startTestServer,
     setupTestData,
     getDataSource,
+    enableRedis,
+    enableQdrant,
     SERVER_BASE_URL,
+    REDIS_URL,
+    QDRANT_URL,
     OLLAMA_BASE_URL,
     OLLAMA_MODEL,
     OLLAMA_EMBEDDING_BASE_URL,
@@ -16,16 +22,19 @@ import {
 /**
  * Jest global setup - runs once before all tests.
  *
- * 1. Starts PostgreSQL container via Testcontainers
- * 2. Starts Ollama containers (LLM + Embedding) for AI tests (if not using OpenAI)
- * 3. Starts Flowise server with PostgreSQL connection
- * 4. Creates test data (organization, user, workspace)
+ * Infrastructure started:
+ * 1. PostgreSQL container via Testcontainers
+ * 2. Redis container via Testcontainers (for BullMQ scheduled jobs)
+ * 3. Qdrant container via Testcontainers (for vector store)
+ * 4. LLM provider: OpenAI (if OPENAI_API_KEY set) or Ollama containers
+ * 5. Flowise server with all connections configured
+ * 6. Test data (organization, user, workspace)
  *
  * Note: E2E_TEST_SUITE=api is set in package.json test script
- * to ensure API-specific ports (Server 3001, PostgreSQL 5434, Ollama 11434/11436).
+ * to ensure API-specific ports (Server 3001, PostgreSQL 5434, Redis 6380, Qdrant 6334, Ollama 11434/11436).
  *
  * LLM Provider: If OPENAI_API_KEY is set, OpenAI is used for faster tests.
- * Otherwise, Ollama containers are started.
+ * Otherwise, Ollama containers are started (requires Docker).
  */
 export default async function globalSetup() {
     console.log('\n🚀 Starting E2E API test infrastructure...\n')
@@ -34,24 +43,27 @@ export default async function globalSetup() {
         // 1. Start PostgreSQL container
         await startPostgresContainer()
 
-        // 2. Start Ollama containers only if not using OpenAI
+        // 2. Start Redis container (for BullMQ scheduled jobs)
+        await startRedisContainer()
+
+        // 3. Start Qdrant container (for vector store)
+        await startQdrantContainer()
+
+        // 4. Start LLM provider (OpenAI or Ollama)
         if (USE_OPENAI) {
-            console.log(`Using OpenAI for LLM tests (model: ${OPENAI_MODEL})`)
-            console.log(`  ✓ OPENAI_API_KEY detected - skipping Ollama containers`)
+            console.log(`✓ Using OpenAI (model: ${OPENAI_MODEL}) - skipping Ollama containers`)
         } else {
-            console.log(`Using Ollama for LLM tests (no OPENAI_API_KEY found)`)
-            console.log(`Starting Ollama containers...`)
-            console.log(`  - LLM model: ${OLLAMA_MODEL}`)
-            console.log(`  - Embedding model: ${OLLAMA_EMBEDDING_MODEL}`)
+            console.log(`Starting Ollama containers (LLM: ${OLLAMA_MODEL}, Embedding: ${OLLAMA_EMBEDDING_MODEL})`)
             await startAllOllamaContainers()
-            console.log(`Ollama LLM ready at ${OLLAMA_BASE_URL}`)
-            console.log(`Ollama Embedding ready at ${OLLAMA_EMBEDDING_BASE_URL}`)
+            console.log(`✓ Ollama ready at ${OLLAMA_BASE_URL} and ${OLLAMA_EMBEDDING_BASE_URL}`)
         }
 
-        // 3. Start Flowise server (connects to PostgreSQL)
+        // 5. Enable Redis + Qdrant and start Flowise server
+        enableRedis()
+        enableQdrant()
         await startTestServer()
 
-        // 4. Setup test data
+        // 6. Setup test data
         const dataSource = getDataSource()
         if (dataSource) {
             await setupTestData(dataSource)
@@ -59,7 +71,15 @@ export default async function globalSetup() {
             throw new Error('DataSource not available after server start')
         }
 
-        console.log(`\n✅ E2E API infrastructure ready at ${SERVER_BASE_URL}\n`)
+        const llmInfo = USE_OPENAI
+            ? `OpenAI (${OPENAI_MODEL})`
+            : `Ollama (LLM: ${OLLAMA_MODEL}, Embedding: ${OLLAMA_EMBEDDING_MODEL})`
+
+        console.log(`\n✅ E2E API infrastructure ready:`)
+        console.log(`   - Flowise: ${SERVER_BASE_URL}`)
+        console.log(`   - Redis: ${REDIS_URL}`)
+        console.log(`   - Qdrant: ${QDRANT_URL}`)
+        console.log(`   - LLM: ${llmInfo}\n`)
     } catch (error) {
         console.error('\n❌ Failed to setup E2E API infrastructure:', error)
         throw error

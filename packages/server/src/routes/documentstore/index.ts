@@ -81,4 +81,16 @@ router.post('/vectorstore/update', checkPermission('documentStores:upsert-config
 // generate docstore tool description
 router.post('/generate-tool-desc/:id', documentStoreController.generateDocStoreToolDesc)
 
+/** Document Store Schedule Routes */
+// Get schedule for a store
+router.get('/store/:id/schedule', checkAnyPermission('documentStores:view,documentStores:update'), documentStoreController.getSchedule)
+// Create schedule for a store
+router.post('/store/:id/schedule', checkPermission('documentStores:update'), documentStoreController.createSchedule)
+// Update schedule for a store
+router.put('/store/:id/schedule', checkPermission('documentStores:update'), documentStoreController.updateSchedule)
+// Delete schedule for a store
+router.delete('/store/:id/schedule', checkPermission('documentStores:update'), documentStoreController.deleteSchedule)
+// Manually trigger schedule (run now)
+router.post('/store/:id/schedule/run', checkPermission('documentStores:update'), documentStoreController.triggerSchedule)
+
 export default router

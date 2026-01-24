@@ -30,6 +30,13 @@ const getRecordManagerProviders = () => client.get('/document-store/components/r
 
 const generateDocStoreToolDesc = (storeId, body) => client.post('/document-store/generate-tool-desc/' + storeId, body)
 
+// Schedule API functions
+const getSchedule = (storeId) => client.get(`/document-store/store/${storeId}/schedule`)
+const createSchedule = (storeId, body) => client.post(`/document-store/store/${storeId}/schedule`, body)
+const updateSchedule = (storeId, body) => client.put(`/document-store/store/${storeId}/schedule`, body)
+const deleteSchedule = (storeId) => client.delete(`/document-store/store/${storeId}/schedule`)
+const triggerSchedule = (storeId) => client.post(`/document-store/store/${storeId}/schedule/run`)
+
 export default {
     getAllDocumentStores,
     getSpecificDocumentStore,
@@ -54,5 +61,11 @@ export default {
     saveProcessingLoader,
     refreshLoader,
     generateDocStoreToolDesc,
-    getDocumentStoreConfig
+    getDocumentStoreConfig,
+    // Schedule functions
+    getSchedule,
+    createSchedule,
+    updateSchedule,
+    deleteSchedule,
+    triggerSchedule
 }

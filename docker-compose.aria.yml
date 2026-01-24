@@ -1,0 +1,94 @@
+version: '3.8'
+
+# Docker Compose for Aria Development
+# Contains all external dependencies needed for development:
+# - Redis (for BullMQ scheduled jobs and queue mode)
+# - PostgreSQL (production-like database)
+# - Qdrant (vector store)
+#
+# Usage:
+#   docker-compose -f docker-compose.aria.yml up -d           # Start all services
+#   docker-compose -f docker-compose.aria.yml up -d redis     # Start only Redis
+#   docker-compose -f docker-compose.aria.yml down            # Stop all services
+#   docker-compose -f docker-compose.aria.yml logs -f redis   # View Redis logs
+#
+# Start the server with:
+#   MODE=queue pnpm dev                                       # SQLite + Redis
+#   MODE=queue DATABASE_TYPE=postgres ... pnpm dev            # PostgreSQL + Redis
+
+services:
+  # Redis - Required for BullMQ (Scheduled Jobs, Queue Mode)
+  redis:
+    image: redis:7-alpine
+    container_name: aria-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  # PostgreSQL - Production-like Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: aria-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: aria
+      POSTGRES_PASSWORD: aria
+      POSTGRES_DB: aria
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aria"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Qdrant - Vector Store
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: aria-qdrant
+    ports:
+      - "6333:6333"   # REST API
+      - "6334:6334"   # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__GRPC_PORT: 6334
+
+  # Redis Commander - Optional Redis Web UI
+  # Access at http://localhost:8081
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: aria-redis-commander
+    ports:
+      - "8081:8081"
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    depends_on:
+      - redis
+    restart: unless-stopped
+    profiles:
+      - tools
+
+volumes:
+  redis_data:
+    name: aria-redis-data
+  postgres_data:
+    name: aria-postgres-data
+  qdrant_data:
+    name: aria-qdrant-data
