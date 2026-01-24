@@ -194,18 +194,12 @@ export class RedisSaver extends BaseCheckpointSaver {
 
         // Create Redis connection using Flowise's configuration pattern
         const redisOptions = options.redisOptions || this.getRedisOptionsFromEnv()
-        if (typeof redisOptions === 'string') {
-            this.redis = new Redis(redisOptions)
-        } else {
-            this.redis = new Redis(redisOptions)
-        }
 
         // Track connection state for retry strategy
         let retriesExhausted = false
 
-        // Add retry strategy to avoid flooding logs on connection failure
-        const finalOptions: RedisOptions = {
-            ...redisOptions,
+        // Common retry options
+        const retryOptions: RedisOptions = {
             retryStrategy: (times: number) => {
                 if (times > 3) {
                     // Stop retrying after 3 attempts, log once
@@ -221,7 +215,12 @@ export class RedisSaver extends BaseCheckpointSaver {
             reconnectOnError: () => false // Don't auto-reconnect on command errors
         }
 
-        this.redis = new Redis(finalOptions)
+        // Handle URL string vs options object
+        if (typeof redisOptions === 'string') {
+            this.redis = new Redis(redisOptions, retryOptions)
+        } else {
+            this.redis = new Redis({ ...redisOptions, ...retryOptions })
+        }
 
         // Track if we've already logged the error to avoid spam
         let errorLogged = false
