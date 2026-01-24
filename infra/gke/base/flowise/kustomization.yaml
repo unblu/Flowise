@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - configmap.yaml
+  - secrets.yaml
   - redis-pvc.yaml
   - redis-service.yaml
   - redis-deployment.yaml
@@ -12,5 +13,3 @@ resources:
   - flowise-api-service.yaml
   - flowise-worker-deployment.yaml
   - flowise-worker-service.yaml
-
-namespace: flowise

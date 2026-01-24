@@ -1,0 +1,126 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: demo-upcoming-flowise
+
+configMapGenerator:
+  - name: workload-identity-config
+    behavior: create
+    literals:
+      - project_id=unblu-demo-environments.iam.gserviceaccount.com
+
+resources:
+  - ../../base
+
+images:
+  - name: flowiseai/flowise
+    # TODO: replace within pipeline
+    newName: registry.gitlab.uops.cloud/unblu/main/software-components/public-components/aria-orchestrator/api/main-84d32f9a
+  - name: flowiseai/flowise-worker
+    # TODO: replace within pipeline
+    newName: registry.gitlab.uops.cloud/unblu/main/software-components/public-components/aria-orchestrator/worker/main-84d32f9a
+
+replicas:
+  - name: flowise-api
+    count: 1
+  - name: flowise-worker
+    count: 2
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: workload-identity-config
+      fieldPath: data.project_id
+    targets:
+      - select:
+          kind: ServiceAccount
+          name: flowise-api
+        fieldPaths:
+          - metadata.annotations.[iam.gke.io/gcp-service-account]
+        options:
+          delimiter: '@'
+          index: 1
+      - select:
+          kind: ServiceAccount
+          name: flowise-worker
+        fieldPaths:
+          - metadata.annotations.[iam.gke.io/gcp-service-account]
+        options:
+          delimiter: '@'
+          index: 1
+patches:
+  - target:
+      kind: Ingress
+      name: flowise-ingress
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
+        value: "redirect-https@file"
+      - op: replace
+        path: /spec/rules/0/host
+        value: "flowise-upcoming.demo.unblu.com"
+  # TODO: rotate and patch within Gitlab pipeline
+  - target:
+      kind: Secret
+      name: flowise-secrets
+    patch: |-
+      - op: replace
+        path: /stringData/DATABASE_PASSWORD
+        value: "vZoDL`c9FIlyq93#H*CM-OAX"
+      - op: replace
+        path: /stringData/FLOWISE_SECRETKEY_OVERWRITE
+        value: "mySecretKey123"
+      - op: replace
+        path: /stringData/JWT_AUTH_TOKEN_SECRET
+        value: "jwtSecret123"
+      - op: replace
+        path: /stringData/JWT_REFRESH_TOKEN_SECRET
+        value: "jwtRefreshSecret123"
+      - op: replace
+        path: /stringData/EXPRESS_SESSION_SECRET
+        value: "sessionSecret123"
+      - op: replace
+        path: /stringData/UNBLU_JWT_SECRET
+        value: "change_me_later"
+  - target:
+      kind: ConfigMap
+      name: flowise-config
+    patch: |-
+      - op: replace
+        path: /data/DATABASE_HOST
+        value: "172.30.96.21"
+      - op: replace
+        path: /data/DATABASE_USER
+        value: "postgres"
+      - op: replace
+        path: /data/GOOGLE_CLOUD_STORAGE_BUCKET_NAME
+        value: "demo-upcoming-flowise-data"
+      - op: replace
+        path: /data/GOOGLE_CLOUD_STORAGE_PROJ_ID
+        value: "unblu-demo-environments"
+      - op: replace
+        path: /data/UNBLU_AUTH_ENABLED
+        value: "false"
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: flowise-api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: "2Gi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: "500m"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: "3Gi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: "1000m"
+
+labels:
+  - pairs:
+      environment: demo-upcoming
+      tier: demo

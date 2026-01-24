@@ -6,9 +6,10 @@ namespace: flowise
 configMapGenerator:
   - name: workload-identity-config
     behavior: create
+    literals:
+      - project_id=unblu-dev-environments.iam.gserviceaccount.com
 
 resources:
-  - ../../../gke/dev/flowise
   - ../../base
 
 images:
@@ -76,6 +77,9 @@ patches:
       - op: replace
         path: /stringData/EXPRESS_SESSION_SECRET
         value: "sessionSecret123"
+      - op: replace
+        path: /stringData/UNBLU_JWT_SECRET
+        value: "change_me_later"
   - target:
       kind: ConfigMap
       name: flowise-config
@@ -86,6 +90,12 @@ patches:
       - op: replace
         path: /data/DATABASE_USER
         value: "postgres"
+      - op: replace
+        path: /data/GOOGLE_CLOUD_STORAGE_BUCKET_NAME
+        value: "flowise-dev-env-data"
+      - op: replace
+        path: /data/GOOGLE_CLOUD_STORAGE_PROJ_ID
+        value: "unblu-dev-environments"
   - target:
       group: apps
       version: v1

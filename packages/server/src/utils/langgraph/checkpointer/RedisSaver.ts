@@ -194,6 +194,11 @@ export class RedisSaver extends BaseCheckpointSaver {
 
         // Create Redis connection using Flowise's configuration pattern
         const redisOptions = options.redisOptions || this.getRedisOptionsFromEnv()
+        if (typeof redisOptions === 'string') {
+            this.redis = new Redis(redisOptions)
+        } else {
+            this.redis = new Redis(redisOptions)
+        }
 
         // Track connection state for retry strategy
         let retriesExhausted = false
@@ -241,30 +246,11 @@ export class RedisSaver extends BaseCheckpointSaver {
         RedisSaver.instances.add(this)
     }
 
-    private getRedisOptionsFromEnv(): RedisOptions {
+    private getRedisOptionsFromEnv(): RedisOptions | string {
         if (process.env.REDIS_URL) {
-            // Parse the Redis URL to extract components
-            const url = new URL(process.env.REDIS_URL)
-            const isSecure = url.protocol === 'rediss:'
-
-            let tlsOpts: RedisOptions['tls'] = undefined
-            if (isSecure) {
-                tlsOpts = { rejectUnauthorized: false }
-            } else if (process.env.REDIS_TLS === 'true') {
-                tlsOpts = {
-                    cert: process.env.REDIS_CERT ? Buffer.from(process.env.REDIS_CERT, 'base64') : undefined,
-                    key: process.env.REDIS_KEY ? Buffer.from(process.env.REDIS_KEY, 'base64') : undefined,
-                    ca: process.env.REDIS_CA ? Buffer.from(process.env.REDIS_CA, 'base64') : undefined
-                }
-            }
-            return {
-                host: url.hostname,
-                port: parseInt(url.port) || 6379,
-                username: url.username || undefined,
-                password: url.password || undefined,
-                db: url.pathname ? parseInt(url.pathname.slice(1)) || 0 : 0,
-                tls: tlsOpts
-            }
+            // ioredis accepts URL strings directly - return the URL
+            // TLS is handled automatically for rediss:// URLs
+            return process.env.REDIS_URL
         }
 
         let tlsOpts: RedisOptions['tls'] = undefined
@@ -515,7 +501,7 @@ export class RedisSaver extends BaseCheckpointSaver {
                 checkpoint_type: checkpointType,
                 metadata: Buffer.from(serializedMetadata),
                 metadata_type: metadataType,
-                ...(parentCheckpointId && { parent_checkpoint_id: parentCheckpointId })
+                ...(parentCheckpointId ? { parent_checkpoint_id: parentCheckpointId } : {})
             })
 
             // Set TTL
