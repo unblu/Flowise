@@ -96,3 +96,92 @@ LSP hover in src/utils/helper.ts line 25, column 10
 
 - [boostvolt/claude-code-lsps](https://github.com/boostvolt/claude-code-lsps) - Plugin Marketplace with LSP servers
 - [Claude Code Plugins Reference](https://code.claude.com/docs/en/plugins-reference) - Official documentation
+
+---
+
+## 🧪 E2E Tests
+
+### Overview
+
+The E2E test suite uses **Testcontainers** to spin up isolated infrastructure (PostgreSQL, Redis, Qdrant, Ollama) and runs tests against a real Flowise server instance.
+
+There are two test suites:
+- **UI Tests** (`e2e/ui`): Playwright-based browser tests
+- **API Tests** (`e2e/api`): Jest-based API endpoint tests
+
+### Prerequisites
+
+- **Docker**: Required for Testcontainers (PostgreSQL, Redis, Qdrant, Ollama)
+- **Node.js**: >= 18.x
+- **pnpm**: Package manager
+
+### LLM Provider Configuration
+
+E2E tests support two LLM providers:
+
+| Provider | When Used | Speed | Requirements |
+|----------|-----------|-------|--------------|
+| **OpenAI** | If `OPENAI_API_KEY` is set | ⚡ Fast | API key with credits |
+| **Ollama** | Fallback (no API key) | 🐢 Slower | Docker (auto-started) |
+
+```bash
+# Use OpenAI (recommended for faster tests)
+export OPENAI_API_KEY=sk-...
+
+# Or let it use Ollama (no setup needed, just Docker)
+unset OPENAI_API_KEY
+```
+
+### Running E2E Tests
+
+#### Quick Start
+
+```bash
+# Build first (required)
+pnpm build
+
+# Run all API tests (both with and without Redis)
+pnpm e2e:api
+
+# Run all UI tests (Playwright)
+pnpm e2e
+```
+
+#### API Test Configurations
+
+| Command | Description | Infrastructure |
+|---------|-------------|----------------|
+| `pnpm e2e:api` | Run all API tests | PostgreSQL → Redis → Qdrant → LLM |
+| `pnpm e2e:api:redis` | Tests requiring Redis | PostgreSQL + Redis + Qdrant + LLM |
+| `pnpm e2e:api:no-redis` | Tests without Redis | PostgreSQL + LLM only |
+
+#### UI Test Configurations
+
+| Command | Description |
+|---------|-------------|
+| `pnpm e2e` | Run all UI tests headless |
+| `pnpm e2e:ui` | Run with Playwright UI |
+| `pnpm e2e:headed` | Run in headed browser mode |
+| `pnpm e2e:debug` | Run with Playwright debugger |
+
+### Port Allocation
+
+Each test suite uses dedicated ports to allow parallel execution:
+
+| Service | API Suite | UI Suite |
+|---------|-----------|----------|
+| Flowise Server | 3001 | 3002 |
+| PostgreSQL | 5434 | 5435 |
+| Redis | 6380 | 6381 |
+| Qdrant | 6334 | 6335 |
+| Ollama (LLM) | 11434 | 11435 |
+| Ollama (Embedding) | 11436 | 11437 |
+
+### Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| Port already in use | Check for orphaned containers: `docker ps` and stop them |
+| Ollama timeout | First run downloads models (~2GB). Be patient or use OpenAI |
+| ESM/Jest errors | Don't import from `e2e-infrastructure` in test files (use local config) |
+| Tests hang | Ensure Docker daemon is running |
