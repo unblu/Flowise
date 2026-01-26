@@ -107,6 +107,12 @@ describe('Unblu Conversation Tools - E2E with OpenAPI Mock', () => {
             expand?: string[]
             metadata?: Record<string, string>
             configuration?: Record<string, string>
+            // Additional parameters for specific actions
+            topic?: string
+            recipientType?: string
+            recipientId?: string
+            personId?: string
+            hidden?: boolean
         }
     ): object {
         const toolConfig: Record<string, any> = {
@@ -126,6 +132,21 @@ describe('Unblu Conversation Tools - E2E with OpenAPI Mock', () => {
         }
         if (options.configuration) {
             toolConfig.configuration = JSON.stringify(options.configuration)
+        }
+        if (options.topic) {
+            toolConfig.topic = options.topic
+        }
+        if (options.recipientType) {
+            toolConfig.recipientType = options.recipientType
+        }
+        if (options.recipientId) {
+            toolConfig.recipientId = options.recipientId
+        }
+        if (options.personId) {
+            toolConfig.personId = options.personId
+        }
+        if (options.hidden !== undefined) {
+            toolConfig.hidden = options.hidden
         }
 
         return createToolNode(id, position, {
@@ -313,6 +334,132 @@ describe('Unblu Conversation Tools - E2E with OpenAPI Mock', () => {
 
             const response = await authPost(`/api/v1/prediction/${flowId}`, {
                 question: 'Update conversation configuration',
+                streaming: false
+            })
+
+            expect(response.status).toBe(200)
+        }, 60000)
+
+        it('should execute setTopic action', async () => {
+            const credentialId = await createUnbluCredential('E2E - Set Topic Test')
+
+            const flowData: FlowData = {
+                nodes: [
+                    createDialogBotStartNode('start_0', { x: 100, y: 100 }),
+                    createUnbluConversationToolNode('tool_0', { x: 350, y: 100 }, credentialId, {
+                        conversationActions: ['setTopic'],
+                        conversationId: 'test-conv-topic-123',
+                        topic: 'E2E Test Topic - Customer Support Inquiry'
+                    }),
+                    createTextMessageNode('textMessage_0', { x: 600, y: 100 }, {
+                        text: 'Topic updated'
+                    })
+                ],
+                edges: [
+                    createEdge('start_0', 'start_0-output-unbluBotStartAgentflow', 'tool_0', 'edge-1'),
+                    createEdge('tool_0', 'tool_0-output-toolAgentflow', 'textMessage_0', 'edge-2')
+                ]
+            }
+
+            const flowId = track(await createAgentFlow('E2E - Unblu SetTopic', flowData))
+
+            const response = await authPost(`/api/v1/prediction/${flowId}`, {
+                question: 'Set the conversation topic',
+                streaming: false
+            })
+
+            expect(response.status).toBe(200)
+        }, 60000)
+
+        it('should execute setRecipient action', async () => {
+            const credentialId = await createUnbluCredential('E2E - Set Recipient Test')
+
+            const flowData: FlowData = {
+                nodes: [
+                    createDialogBotStartNode('start_0', { x: 100, y: 100 }),
+                    createUnbluConversationToolNode('tool_0', { x: 350, y: 100 }, credentialId, {
+                        conversationActions: ['setRecipient'],
+                        conversationId: 'test-conv-recipient-123',
+                        recipientType: 'TEAM',
+                        recipientId: 'support-team-id-456'
+                    }),
+                    createTextMessageNode('textMessage_0', { x: 600, y: 100 }, {
+                        text: 'Recipient set'
+                    })
+                ],
+                edges: [
+                    createEdge('start_0', 'start_0-output-unbluBotStartAgentflow', 'tool_0', 'edge-1'),
+                    createEdge('tool_0', 'tool_0-output-toolAgentflow', 'textMessage_0', 'edge-2')
+                ]
+            }
+
+            const flowId = track(await createAgentFlow('E2E - Unblu SetRecipient', flowData))
+
+            const response = await authPost(`/api/v1/prediction/${flowId}`, {
+                question: 'Set the conversation recipient',
+                streaming: false
+            })
+
+            expect(response.status).toBe(200)
+        }, 60000)
+
+        it('should execute setAssignedAgent action', async () => {
+            const credentialId = await createUnbluCredential('E2E - Set Assigned Agent Test')
+
+            const flowData: FlowData = {
+                nodes: [
+                    createDialogBotStartNode('start_0', { x: 100, y: 100 }),
+                    createUnbluConversationToolNode('tool_0', { x: 350, y: 100 }, credentialId, {
+                        conversationActions: ['setAssignedAgent'],
+                        conversationId: 'test-conv-agent-123',
+                        personId: 'agent-person-id-789'
+                    }),
+                    createTextMessageNode('textMessage_0', { x: 600, y: 100 }, {
+                        text: 'Agent assigned'
+                    })
+                ],
+                edges: [
+                    createEdge('start_0', 'start_0-output-unbluBotStartAgentflow', 'tool_0', 'edge-1'),
+                    createEdge('tool_0', 'tool_0-output-toolAgentflow', 'textMessage_0', 'edge-2')
+                ]
+            }
+
+            const flowId = track(await createAgentFlow('E2E - Unblu SetAssignedAgent', flowData))
+
+            const response = await authPost(`/api/v1/prediction/${flowId}`, {
+                question: 'Assign an agent to the conversation',
+                streaming: false
+            })
+
+            expect(response.status).toBe(200)
+        }, 60000)
+
+        it('should execute addParticipant action', async () => {
+            const credentialId = await createUnbluCredential('E2E - Add Participant Test')
+
+            const flowData: FlowData = {
+                nodes: [
+                    createDialogBotStartNode('start_0', { x: 100, y: 100 }),
+                    createUnbluConversationToolNode('tool_0', { x: 350, y: 100 }, credentialId, {
+                        conversationActions: ['addParticipant'],
+                        conversationId: 'test-conv-participant-123',
+                        personId: 'new-participant-id-101',
+                        hidden: false
+                    }),
+                    createTextMessageNode('textMessage_0', { x: 600, y: 100 }, {
+                        text: 'Participant added'
+                    })
+                ],
+                edges: [
+                    createEdge('start_0', 'start_0-output-unbluBotStartAgentflow', 'tool_0', 'edge-1'),
+                    createEdge('tool_0', 'tool_0-output-toolAgentflow', 'textMessage_0', 'edge-2')
+                ]
+            }
+
+            const flowId = track(await createAgentFlow('E2E - Unblu AddParticipant', flowData))
+
+            const response = await authPost(`/api/v1/prediction/${flowId}`, {
+                question: 'Add a participant to the conversation',
                 streaming: false
             })
 
