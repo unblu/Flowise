@@ -58,8 +58,12 @@ export function getStartNodeConfig(flowData: IReactFlowObject): StartNodeConfig 
  * - Array format: [{"key": "x", "value": "y"}, ...]
  * - Object format: {"x": "y", ...}
  *
+ * IMPORTANT: Null and undefined values are filtered out to prevent
+ * LangChain/LangGraph serialization issues. If you need to "clear" a value,
+ * use an empty string instead of null.
+ *
  * @param overrideConfig - The override configuration from the API request
- * @returns Parsed state object
+ * @returns Parsed state object (with null/undefined values filtered out)
  */
 export function parseStartStateOverride(overrideConfig?: Record<string, any>): Record<string, any> {
     if (!overrideConfig?.startState) {
@@ -68,23 +72,17 @@ export function parseStartStateOverride(overrideConfig?: Record<string, any>): R
 
     const startState = overrideConfig.startState
 
-    // Array Format: [{"key": "foo", "value": "bar"}]
-    if (Array.isArray(startState)) {
-        const result: Record<string, any> = {}
-        for (const item of startState) {
-            if (item.key && item.value !== undefined) {
-                result[item.key] = item.value
-            }
-        }
-        return result
-    }
+    // Normalize to object format
+    // Array Format: [{"key": "foo", "value": "bar"}] -> {"foo": "bar"}
+    // Object Format: {"foo": "bar"} -> {"foo": "bar"}
+    const entries: [string, any][] = Array.isArray(startState)
+        ? startState.filter((item) => item.key).map((item) => [item.key, item.value])
+        : typeof startState === 'object' && startState !== null
+          ? Object.entries(startState)
+          : []
 
-    // Object Format: {"foo": "bar"}
-    if (typeof startState === 'object' && startState !== null) {
-        return { ...startState }
-    }
-
-    return {}
+    // Filter out null and undefined values to prevent LangGraph serialization issues
+    return Object.fromEntries(entries.filter(([, value]) => value !== undefined && value !== null))
 }
 
 /**

@@ -1,4 +1,4 @@
-import { authPost, authDelete } from '../../helpers/auth'
+import { authPost, authDelete } from '../../../helpers/auth'
 
 /**
  * Comprehensive E2E tests for Unblu TextMessage Node.
