@@ -8,6 +8,8 @@ import {
     getDataSource,
     enableRedis,
     enableQdrant,
+    startUnbluMockServer,
+    startHttpBinMockServer,
     SERVER_BASE_URL,
     REDIS_URL,
     QDRANT_URL,
@@ -16,7 +18,9 @@ import {
     OLLAMA_EMBEDDING_BASE_URL,
     OLLAMA_EMBEDDING_MODEL,
     USE_OPENAI,
-    OPENAI_MODEL
+    OPENAI_MODEL,
+    UNBLU_MOCK_BASE_URL,
+    HTTPBIN_MOCK_BASE_URL
 } from 'e2e-infrastructure'
 
 /**
@@ -27,11 +31,12 @@ import {
  * 2. Redis container via Testcontainers (for BullMQ scheduled jobs)
  * 3. Qdrant container via Testcontainers (for vector store)
  * 4. LLM provider: OpenAI (if OPENAI_API_KEY set) or Ollama containers
- * 5. Flowise server with all connections configured
- * 6. Test data (organization, user, workspace)
+ * 5. Unblu Mock Server (Prism + Proxy) for Unblu API testing
+ * 6. Flowise server with all connections configured
+ * 7. Test data (organization, user, workspace)
  *
  * Note: E2E_TEST_SUITE=api is set in package.json test script
- * to ensure API-specific ports (Server 3001, PostgreSQL 5434, Redis 6380, Qdrant 6334, Ollama 11434/11436).
+ * to ensure API-specific ports (Server 3001, PostgreSQL 5434, Redis 6380, Qdrant 6334, Ollama 11434/11436, Unblu 4010/4011).
  *
  * LLM Provider: If OPENAI_API_KEY is set, OpenAI is used for faster tests.
  * Otherwise, Ollama containers are started (requires Docker).
@@ -58,12 +63,16 @@ export default async function globalSetup() {
             console.log(`✓ Ollama ready at ${OLLAMA_BASE_URL} and ${OLLAMA_EMBEDDING_BASE_URL}`)
         }
 
-        // 5. Enable Redis + Qdrant and start Flowise server
+        // 5. Start Mock Servers
+        await startUnbluMockServer()
+        await startHttpBinMockServer()
+
+        // 6. Enable Redis + Qdrant and start Flowise server
         enableRedis()
         enableQdrant()
         await startTestServer()
 
-        // 6. Setup test data
+        // 7. Setup test data
         const dataSource = getDataSource()
         if (dataSource) {
             await setupTestData(dataSource)
@@ -79,6 +88,8 @@ export default async function globalSetup() {
         console.log(`   - Flowise: ${SERVER_BASE_URL}`)
         console.log(`   - Redis: ${REDIS_URL}`)
         console.log(`   - Qdrant: ${QDRANT_URL}`)
+        console.log(`   - Unblu Mock: ${UNBLU_MOCK_BASE_URL}`)
+        console.log(`   - HTTPBin Mock: ${HTTPBIN_MOCK_BASE_URL}`)
         console.log(`   - LLM: ${llmInfo}\n`)
     } catch (error) {
         console.error('\n❌ Failed to setup E2E API infrastructure:', error)

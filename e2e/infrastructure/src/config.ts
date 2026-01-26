@@ -19,8 +19,8 @@
  * Ports are carefully chosen to avoid conflicts with common development ports.
  */
 const SUITE_PORTS = {
-    ui: { server: 3002, postgres: 5435, redis: 6381, qdrant: 6335, ollama: 11435, ollamaEmbedding: 11437 },
-    api: { server: 3001, postgres: 5434, redis: 6380, qdrant: 6334, ollama: 11434, ollamaEmbedding: 11436 }
+    ui: { server: 3002, postgres: 5435, redis: 6381, qdrant: 6335, ollama: 11435, ollamaEmbedding: 11437, unbluMock: 4012, unbluPrism: 4013, httpBinMock: 4021 },
+    api: { server: 3001, postgres: 5434, redis: 6380, qdrant: 6334, ollama: 11434, ollamaEmbedding: 11436, unbluMock: 4010, unbluPrism: 4011, httpBinMock: 4020 }
 } as const
 
 type TestSuite = keyof typeof SUITE_PORTS
@@ -184,6 +184,32 @@ export const OLLAMA_EMBEDDING_PORT = suiteConfig.ollamaEmbedding
 export const OLLAMA_EMBEDDING_BASE_URL = `http://${OLLAMA_EMBEDDING_HOST}:${OLLAMA_EMBEDDING_PORT}`
 /** Ollama Embedding model - nomic-embed-text is small (274MB) with high-quality embeddings */
 export const OLLAMA_EMBEDDING_MODEL = 'nomic-embed-text'
+
+// =============================================================================
+// Unblu Mock Server Configuration (OpenAPI-based mock)
+// =============================================================================
+
+/** Unblu Mock Server host (always localhost) */
+export const UNBLU_MOCK_HOST = 'localhost'
+/** Unblu Mock Server port - external proxy port (varies by test suite) */
+export const UNBLU_MOCK_PORT = suiteConfig.unbluMock
+/** Unblu Mock Server internal Prism port (varies by test suite) */
+export const UNBLU_PRISM_PORT = suiteConfig.unbluPrism
+/** Full Unblu Mock Server base URL - use this as unbluBaseUrl in credentials */
+export const UNBLU_MOCK_BASE_URL = `http://${UNBLU_MOCK_HOST}:${UNBLU_MOCK_PORT}`
+/** Path to Unblu OpenAPI specification */
+export const UNBLU_OPENAPI_SPEC_PATH = '../../../api-reference/unblu-openapi.yaml'
+
+// =============================================================================
+// HTTPBin Mock Server Configuration (local replacement for httpbin.org)
+// =============================================================================
+
+/** HTTPBin Mock Server host (always localhost) */
+export const HTTPBIN_MOCK_HOST = 'localhost'
+/** HTTPBin Mock Server port (varies by test suite) */
+export const HTTPBIN_MOCK_PORT = suiteConfig.httpBinMock
+/** Full HTTPBin Mock Server base URL - use this instead of httpbin.org */
+export const HTTPBIN_MOCK_BASE_URL = `http://${HTTPBIN_MOCK_HOST}:${HTTPBIN_MOCK_PORT}`
 
 // =============================================================================
 // Test Credentials

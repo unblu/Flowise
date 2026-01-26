@@ -4,6 +4,8 @@ import {
     stopRedisContainer,
     stopQdrantContainer,
     stopAllOllamaContainers,
+    stopUnbluMockServer,
+    stopHttpBinMockServer,
     USE_OPENAI
 } from 'e2e-infrastructure'
 
@@ -12,10 +14,11 @@ import {
  *
  * Cleanup order (reverse of startup):
  * 1. Stops Flowise server
- * 2. Stops Ollama containers (if they were started)
- * 3. Stops Qdrant container
- * 4. Stops Redis container
- * 5. Stops PostgreSQL container
+ * 2. Stops Unblu Mock Server
+ * 3. Stops Ollama containers (if they were started)
+ * 4. Stops Qdrant container
+ * 5. Stops Redis container
+ * 6. Stops PostgreSQL container
  */
 export default async function globalTeardown() {
     console.log('\n🛑 Stopping E2E API test infrastructure...\n')
@@ -39,18 +42,22 @@ export default async function globalTeardown() {
         // 1. Stop Flowise server first
         await stopTestServer()
 
-        // 2. Stop Ollama containers (only if they were started)
+        // 2. Stop Mock Servers
+        await stopUnbluMockServer()
+        await stopHttpBinMockServer()
+
+        // 3. Stop Ollama containers (only if they were started)
         if (!USE_OPENAI) {
             await stopAllOllamaContainers()
         }
 
-        // 3. Stop Qdrant container
+        // 4. Stop Qdrant container
         await stopQdrantContainer()
 
-        // 4. Stop Redis container
+        // 5. Stop Redis container
         await stopRedisContainer()
 
-        // 5. Stop PostgreSQL container
+        // 6. Stop PostgreSQL container
         await stopPostgresContainer()
 
         console.log('\n✅ E2E API infrastructure stopped.\n')

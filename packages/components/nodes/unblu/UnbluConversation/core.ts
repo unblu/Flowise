@@ -22,7 +22,13 @@ const CreateConversationSchema = z.object({
 })
 
 const GetConversationSchema = z.object({
-    conversationId: z.string().describe('ID of the conversation to retrieve')
+    conversationId: z.string().describe('ID of the conversation to retrieve'),
+    expand: z
+        .array(z.enum(['metadata', 'configuration', 'text']))
+        .optional()
+        .describe(
+            'Optional array of fields to expand in the response. Use ["metadata"] to get $_version for updateMetadata, or ["configuration"] for updateConfiguration.'
+        )
 })
 
 const ListConversationsSchema = z.object({
@@ -66,6 +72,45 @@ const SetRecipientSchema = z.object({
         .describe('Type of recipient to set (PERSON, TEAM, NAMED_AREA, or ACCOUNT)'),
     recipientId: z.string().describe('ID of the recipient entity (person, team, named area, or account)')
 })
+
+const UpdateMetadataSchema = z.object({
+    conversationId: z.string().describe('ID of the conversation'),
+    metadata: z
+        .record(z.string())
+        .describe(
+            'JSON object with metadata key-value pairs. Must include $_version from a prior read with expand=metadata. Example: {"$_version": "abc123", "customKey": "customValue"}'
+        )
+})
+
+const UpdateConfigurationSchema = z.object({
+    conversationId: z.string().describe('ID of the conversation'),
+    configuration: z
+        .record(z.string())
+        .describe(
+            'JSON object with configuration key-value pairs. Must include $_version from a prior read with expand=configuration. Example: {"$_version": "abc123", "com.unblu.conversation.feature.callEnabled": "true"}'
+        )
+})
+
+// Helper to parse and validate versioned JSON objects (metadata/configuration)
+type ParseResult = { success: true; data: Record<string, any> } | { success: false; error: string }
+
+function parseVersionedObject(value: any, fieldName: string): ParseResult {
+    let parsed = value
+    if (typeof value === 'string') {
+        try {
+            parsed = JSON.parse(value)
+        } catch {
+            return { success: false, error: `${fieldName} must be a valid JSON object` }
+        }
+    }
+    if (!parsed) {
+        return { success: false, error: `${fieldName} object is required` }
+    }
+    if (!parsed.$_version) {
+        return { success: false, error: `${fieldName} must include $_version from a prior read with expand=${fieldName.toLowerCase()}` }
+    }
+    return { success: true, data: parsed }
+}
 
 // Base class for Unblu tools
 class BaseUnbluTool extends DynamicStructuredTool {
@@ -164,7 +209,8 @@ class GetConversationTool extends BaseUnbluTool {
     constructor(args: any) {
         super({
             name: 'get_unblu_conversation',
-            description: 'Get details of a specific Unblu conversation by its ID.',
+            description:
+                'Get details of a specific Unblu conversation by its ID. Use expand parameter to include metadata or configuration with their $_version for updates.',
             schema: GetConversationSchema,
             baseUrl: '',
             method: 'GET',
@@ -184,8 +230,15 @@ class GetConversationTool extends BaseUnbluTool {
         }
 
         try {
+            // Build endpoint with optional expand query parameter
+            let endpoint = `conversations/${conversationId}/read`
+            if (params.expand && Array.isArray(params.expand) && params.expand.length > 0) {
+                const expandQuery = params.expand.join(',')
+                endpoint += `?expand=${encodeURIComponent(expandQuery)}`
+            }
+
             return await this.makeUnbluRequest({
-                endpoint: `conversations/${conversationId}/read`,
+                endpoint,
                 method: 'GET',
                 params
             })
@@ -548,51 +601,121 @@ class SetRecipientTool extends BaseUnbluTool {
     }
 }
 
+// Update Metadata Tool
+class UpdateMetadataTool extends BaseUnbluTool {
+    defaultParams: any
+
+    constructor(args: any) {
+        super({
+            name: 'update_unblu_conversation_metadata',
+            description:
+                'Update the metadata for an Unblu conversation. Metadata is a key-value map for storing custom data. Requires $_version from a prior read with expand=metadata for optimistic locking.',
+            schema: UpdateMetadataSchema,
+            baseUrl: '',
+            method: 'POST',
+            headers: {},
+            apiSecret: args.apiSecret,
+            unbluBaseUrl: args.baseUrl
+        })
+        this.defaultParams = args.defaultParams || {}
+    }
+
+    async _call(arg: any): Promise<string> {
+        const params = { ...this.defaultParams, ...arg }
+        const { conversationId } = params
+
+        if (!conversationId) {
+            return formatToolError('Error: Conversation ID is required', params)
+        }
+
+        const parseResult = parseVersionedObject(params.metadata, 'Metadata')
+        if (!parseResult.success) {
+            return formatToolError(`Error: ${parseResult.error}`, params)
+        }
+
+        try {
+            return await this.makeUnbluRequest({
+                endpoint: `conversations/${conversationId}/updateMetadata`,
+                method: 'POST',
+                body: parseResult.data,
+                params
+            })
+        } catch (error) {
+            return formatToolError(`Error updating metadata: ${error}`, params)
+        }
+    }
+}
+
+// Update Configuration Tool
+class UpdateConfigurationTool extends BaseUnbluTool {
+    defaultParams: any
+
+    constructor(args: any) {
+        super({
+            name: 'update_unblu_conversation_configuration',
+            description:
+                'Update the configuration for an Unblu conversation. Configuration controls conversation features like callEnabled, textChatEnabled, etc. Requires $_version from a prior read with expand=configuration for optimistic locking.',
+            schema: UpdateConfigurationSchema,
+            baseUrl: '',
+            method: 'POST',
+            headers: {},
+            apiSecret: args.apiSecret,
+            unbluBaseUrl: args.baseUrl
+        })
+        this.defaultParams = args.defaultParams || {}
+    }
+
+    async _call(arg: any): Promise<string> {
+        const params = { ...this.defaultParams, ...arg }
+        const { conversationId } = params
+
+        if (!conversationId) {
+            return formatToolError('Error: Conversation ID is required', params)
+        }
+
+        const parseResult = parseVersionedObject(params.configuration, 'Configuration')
+        if (!parseResult.success) {
+            return formatToolError(`Error: ${parseResult.error}`, params)
+        }
+
+        try {
+            return await this.makeUnbluRequest({
+                endpoint: `conversations/${conversationId}/updateConfiguration`,
+                method: 'POST',
+                body: parseResult.data,
+                params
+            })
+        } catch (error) {
+            return formatToolError(`Error updating configuration: ${error}`, params)
+        }
+    }
+}
+
+// Action to Tool class mapping
+const ACTION_TOOL_MAP: Record<string, new (config: any) => DynamicStructuredTool> = {
+    createConversation: CreateConversationTool,
+    getConversation: GetConversationTool,
+    listConversations: ListConversationsTool,
+    endConversation: EndConversationTool,
+    addParticipant: AddParticipantTool,
+    setAssignedAgent: SetAssignedAgentTool,
+    setTopic: SetTopicTool,
+    sendBotMessage: SendBotMessageTool,
+    setRecipient: SetRecipientTool,
+    updateMetadata: UpdateMetadataTool,
+    updateConfiguration: UpdateConfigurationTool
+}
+
 // Factory function to create tools based on selected actions
-export const createUnbluConversationTools = (args?: UnbluRequestParameters): DynamicStructuredTool[] => {
-    const tools: DynamicStructuredTool[] = []
-    const actions = args?.actions || []
-    const apiSecret = args?.apiSecret || ''
-    const baseUrl = args?.baseUrl || ''
-    const defaultParams = args?.defaultParams || {}
-
-    const toolConfig = { apiSecret, baseUrl, defaultParams }
-
-    if (actions.includes('createConversation')) {
-        tools.push(new CreateConversationTool(toolConfig))
+export function createUnbluConversationTools(args?: UnbluRequestParameters): DynamicStructuredTool[] {
+    const actions = args?.actions ?? []
+    const toolConfig = {
+        apiSecret: args?.apiSecret ?? '',
+        baseUrl: args?.baseUrl ?? '',
+        defaultParams: args?.defaultParams ?? {}
     }
 
-    if (actions.includes('getConversation')) {
-        tools.push(new GetConversationTool(toolConfig))
-    }
-
-    if (actions.includes('listConversations')) {
-        tools.push(new ListConversationsTool(toolConfig))
-    }
-
-    if (actions.includes('endConversation')) {
-        tools.push(new EndConversationTool(toolConfig))
-    }
-
-    if (actions.includes('addParticipant')) {
-        tools.push(new AddParticipantTool(toolConfig))
-    }
-
-    if (actions.includes('setAssignedAgent')) {
-        tools.push(new SetAssignedAgentTool(toolConfig))
-    }
-
-    if (actions.includes('setTopic')) {
-        tools.push(new SetTopicTool(toolConfig))
-    }
-
-    if (actions.includes('sendBotMessage')) {
-        tools.push(new SendBotMessageTool(toolConfig))
-    }
-
-    if (actions.includes('setRecipient')) {
-        tools.push(new SetRecipientTool(toolConfig))
-    }
-
-    return tools
+    return actions
+        .filter((action) => action in ACTION_TOOL_MAP)
+        .map((action) => new ACTION_TOOL_MAP[action](toolConfig))
 }

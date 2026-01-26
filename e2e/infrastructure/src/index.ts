@@ -46,7 +46,17 @@ export {
     // Test credentials
     TEST_ADMIN_NAME,
     TEST_ADMIN_EMAIL,
-    TEST_ADMIN_PASSWORD
+    TEST_ADMIN_PASSWORD,
+    // Unblu Mock Server
+    UNBLU_MOCK_HOST,
+    UNBLU_MOCK_PORT,
+    UNBLU_PRISM_PORT,
+    UNBLU_MOCK_BASE_URL,
+    UNBLU_OPENAPI_SPEC_PATH,
+    // HTTPBin Mock Server
+    HTTPBIN_MOCK_HOST,
+    HTTPBIN_MOCK_PORT,
+    HTTPBIN_MOCK_BASE_URL
 } from './config'
 
 // =============================================================================
@@ -121,3 +131,27 @@ export {
 } from './test-data'
 
 export { logger } from './logger'
+
+// =============================================================================
+// Unblu Mock Server exports
+// =============================================================================
+
+export {
+    startUnbluMockServer,
+    stopUnbluMockServer,
+    getUnbluMockServerUrl,
+    isUnbluMockServerRunning,
+    getUnbluMockConfig,
+    type UnbluMockConfig
+} from './unblu-mock-server'
+
+// =============================================================================
+// HTTPBin Mock Server exports (local replacement for httpbin.org)
+// =============================================================================
+
+export {
+    startHttpBinMockServer,
+    stopHttpBinMockServer,
+    getHttpBinMockUrl,
+    isHttpBinMockRunning
+} from './httpbin-mock-server'

@@ -45,7 +45,9 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                     { label: 'Set Assigned Agent', name: 'setAssignedAgent' },
                     { label: 'Set Topic', name: 'setTopic' },
                     { label: 'Send Bot Message', name: 'sendBotMessage' },
-                    { label: 'Set Recipient', name: 'setRecipient' }
+                    { label: 'Set Recipient', name: 'setRecipient' },
+                    { label: 'Update Metadata', name: 'updateMetadata' },
+                    { label: 'Update Configuration', name: 'updateConfiguration' }
                 ]
             },
             // Conversation ID - used by multiple actions
@@ -62,7 +64,9 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                         'setAssignedAgent',
                         'setTopic',
                         'sendBotMessage',
-                        'setRecipient'
+                        'setRecipient',
+                        'updateMetadata',
+                        'updateConfiguration'
                     ]
                 },
                 additionalParams: true,
@@ -99,6 +103,22 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 type: 'string',
                 description: 'Custom visitor data to attach to the conversation',
                 show: { conversationActions: ['createConversation'] },
+                additionalParams: true,
+                optional: true
+            },
+            // Get Conversation Parameters
+            {
+                label: 'Expand Fields',
+                name: 'expand',
+                type: 'multiOptions',
+                description:
+                    'Fields to expand in the response. Use "metadata" or "configuration" to get $_version needed for updates.',
+                options: [
+                    { label: 'Metadata', name: 'metadata' },
+                    { label: 'Configuration', name: 'configuration' },
+                    { label: 'Text', name: 'text' }
+                ],
+                show: { conversationActions: ['getConversation'] },
                 additionalParams: true,
                 optional: true
             },
@@ -204,6 +224,28 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 show: { conversationActions: ['setRecipient'] },
                 additionalParams: true,
                 optional: true
+            },
+            // Update Metadata Parameters
+            {
+                label: 'Metadata',
+                name: 'metadata',
+                type: 'json',
+                description:
+                    'JSON object with metadata key-value pairs to update. Must include $_version from a prior read with expand=metadata. Example: {"$_version": "abc123", "customKey": "customValue"}',
+                show: { conversationActions: ['updateMetadata'] },
+                additionalParams: true,
+                optional: true
+            },
+            // Update Configuration Parameters
+            {
+                label: 'Configuration',
+                name: 'configuration',
+                type: 'json',
+                description:
+                    'JSON object with configuration key-value pairs to update. Must include $_version from a prior read with expand=configuration. Example: {"$_version": "abc123", "com.unblu.conversation.feature.callEnabled": "true"}',
+                show: { conversationActions: ['updateConfiguration'] },
+                additionalParams: true,
+                optional: true
             }
         ]
     }
@@ -232,23 +274,40 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
     }
 
     transformNodeInputsToToolArgs(nodeData: INodeData): Record<string, any> {
+        const inputs = nodeData.inputs ?? {}
         const defaultParams: Record<string, any> = {}
 
-        if (nodeData.inputs?.conversationId) defaultParams.conversationId = nodeData.inputs.conversationId
-        if (nodeData.inputs?.conversationTemplateId)
-            defaultParams.conversationTemplateId = nodeData.inputs.conversationTemplateId
-        if (nodeData.inputs?.initialEngagementType)
-            defaultParams.initialEngagementType = nodeData.inputs.initialEngagementType
-        if (nodeData.inputs?.visitorData) defaultParams.visitorData = nodeData.inputs.visitorData
-        if (nodeData.inputs?.maxResults) defaultParams.maxResults = nodeData.inputs.maxResults
-        if (nodeData.inputs?.stateFilter) defaultParams.stateFilter = nodeData.inputs.stateFilter
-        if (nodeData.inputs?.personId) defaultParams.personId = nodeData.inputs.personId
-        if (nodeData.inputs?.hidden !== undefined) defaultParams.hidden = nodeData.inputs.hidden
-        if (nodeData.inputs?.topic) defaultParams.topic = nodeData.inputs.topic
-        if (nodeData.inputs?.senderPersonId) defaultParams.senderPersonId = nodeData.inputs.senderPersonId
-        if (nodeData.inputs?.messageText) defaultParams.messageText = nodeData.inputs.messageText
-        if (nodeData.inputs?.recipientType) defaultParams.recipientType = nodeData.inputs.recipientType
-        if (nodeData.inputs?.recipientId) defaultParams.recipientId = nodeData.inputs.recipientId
+        // Simple string/number/object fields that copy directly if present
+        const directFields = [
+            'conversationId',
+            'conversationTemplateId',
+            'initialEngagementType',
+            'visitorData',
+            'maxResults',
+            'stateFilter',
+            'personId',
+            'topic',
+            'senderPersonId',
+            'messageText',
+            'recipientType',
+            'recipientId',
+            'metadata',
+            'configuration'
+        ]
+
+        for (const field of directFields) {
+            if (inputs[field] !== undefined && inputs[field] !== '') {
+                defaultParams[field] = inputs[field]
+            }
+        }
+
+        // Special handling for fields that need transformation
+        if (inputs.expand) {
+            defaultParams.expand = convertMultiOptionsToStringArray(inputs.expand)
+        }
+        if (inputs.hidden !== undefined) {
+            defaultParams.hidden = inputs.hidden
+        }
 
         return defaultParams
     }

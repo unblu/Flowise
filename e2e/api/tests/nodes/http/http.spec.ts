@@ -1,4 +1,5 @@
 import { authPost, authDelete } from '../../../helpers/auth'
+import { getHttpBinMockUrl } from '../../../helpers/httpbin'
 import {
     createDialogBotStartNode,
     createHTTPNode,
@@ -13,10 +14,19 @@ import {
  * Tests the HTTP request node with different methods,
  * headers, query params, and body types.
  *
+ * Uses a local HTTPBin mock server instead of httpbin.org for stability.
+ *
  * @see packages/components/nodes/agentflow/HTTP/HTTP.ts
  */
 describe('HTTP Node', () => {
     const flowIds: string[] = []
+    let httpBinUrl: string
+
+    beforeAll(() => {
+        // Get the local HTTPBin mock server URL (started by global-setup)
+        httpBinUrl = getHttpBinMockUrl()
+        console.log(`Using HTTPBin mock at: ${httpBinUrl}`)
+    })
 
     const track = (id: string) => {
         flowIds.push(id)
@@ -54,7 +64,7 @@ describe('HTTP Node', () => {
                     createDialogBotStartNode('start_0', { x: 100, y: 100 }),
                     createHTTPNode('http_0', { x: 350, y: 100 }, {
                         method: 'GET',
-                        url: 'https://httpbin.org/get',
+                        url: `${httpBinUrl}/get`,
                         responseType: 'json'
                     }),
                     createTextMessageNode('textMessage_0', { x: 600, y: 100 }, {
@@ -83,7 +93,7 @@ describe('HTTP Node', () => {
                     createDialogBotStartNode('start_0', { x: 100, y: 100 }),
                     createHTTPNode('http_0', { x: 350, y: 100 }, {
                         method: 'GET',
-                        url: 'https://httpbin.org/get',
+                        url: `${httpBinUrl}/get`,
                         queryParams: [
                             { key: 'param1', value: 'value1' },
                             { key: 'param2', value: 'value2' }
@@ -122,7 +132,7 @@ describe('HTTP Node', () => {
                     createDialogBotStartNode('start_0', { x: 100, y: 100 }),
                     createHTTPNode('http_0', { x: 350, y: 100 }, {
                         method: 'POST',
-                        url: 'https://httpbin.org/post',
+                        url: `${httpBinUrl}/post`,
                         bodyType: 'json',
                         body: JSON.stringify({ message: 'Hello from E2E test' }),
                         responseType: 'json'
@@ -159,7 +169,7 @@ describe('HTTP Node', () => {
                     createDialogBotStartNode('start_0', { x: 100, y: 100 }),
                     createHTTPNode('http_0', { x: 350, y: 100 }, {
                         method: 'GET',
-                        url: 'https://httpbin.org/headers',
+                        url: `${httpBinUrl}/headers`,
                         headers: [
                             { key: 'X-Custom-Header', value: 'test-value' }
                         ],
@@ -197,7 +207,7 @@ describe('HTTP Node', () => {
                     createDialogBotStartNode('start_0', { x: 100, y: 100 }),
                     createHTTPNode('http_0', { x: 350, y: 100 }, {
                         method: 'GET',
-                        url: 'https://httpbin.org/html',
+                        url: `${httpBinUrl}/html`,
                         responseType: 'text'
                     }),
                     createTextMessageNode('textMessage_0', { x: 600, y: 100 }, {
@@ -236,7 +246,7 @@ describe('HTTP Node', () => {
                     }),
                     createHTTPNode('http_0', { x: 350, y: 100 }, {
                         method: 'GET',
-                        url: 'https://httpbin.org/{{$flow.state.endpoint}}',
+                        url: `${httpBinUrl}/{{$flow.state.endpoint}}`,
                         responseType: 'json'
                     }),
                     createTextMessageNode('textMessage_0', { x: 600, y: 100 }, {
