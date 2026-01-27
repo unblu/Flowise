@@ -1,6 +1,6 @@
 # Docker build and push template
 .docker_build:
-  stage: publish
+  stage: build
   image: docker:${DOCKER_VERSION}
   services:
     - docker:${DOCKER_VERSION}-dind
@@ -13,12 +13,9 @@
 
 # Base template for publish jobs
 .publish_base:
-  stage: publish
+  stage: build
   when: manual
   extends: .docker_build
-  needs:
-    - job: "test vitest"
-      artifacts: true
   script:
     - cd $DOCKER_BUILD_DIR
     - IMAGE_NAME="$CI_REGISTRY_IMAGE/flowise-${COMPONENT}:$IMAGE_TAG" bash "build-${COMPONENT}.sh"
