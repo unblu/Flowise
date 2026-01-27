@@ -178,11 +178,14 @@ export async function buildSubgraphForExecuteFlow(
     )
 
     // Create metadata for this subgraph
+    // sourceFlowId is the flow where THIS ExecuteFlow node exists (not the subgraph it invokes)
+    // This is needed to distinguish between ExecuteFlow nodes with the same ID at different depths
     const thisSubgraphMetadata: SubgraphMetadata = {
         executeFlowNodeId: node.id,
         subgraphFlowId: selectedFlowId,
         subgraphFlowName: selectedFlow.name,
-        nodeMetadataMap
+        nodeMetadataMap,
+        sourceFlowId: context.chatflowId
     }
 
     // Compile the subgraph with checkpointer: true

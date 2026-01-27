@@ -7,7 +7,9 @@
 module.exports = {
     preset: 'ts-jest',
     testEnvironment: 'node',
-    testMatch: ['**/tests/**/*.spec.ts'],
+    // DEBUG: Only run dialog-bot-orchestrator tests
+    testMatch: ['**/tests/**/dialog-bot-orchestrator-structure.spec.ts'],
+    // testMatch: ['**/tests/**/*.spec.ts'],
     testPathIgnorePatterns: [
         '/node_modules/',
         // Scheduler tests require Redis

@@ -57,6 +57,12 @@ export interface SubgraphMetadata {
     subgraphFlowName: string
     /** Node metadata for nodes within this subgraph */
     nodeMetadataMap: NodeMetadataMap
+    /**
+     * The chatflowId of the flow where this ExecuteFlow node exists.
+     * This is needed to distinguish between ExecuteFlow nodes with the same ID
+     * at different nesting levels.
+     */
+    sourceFlowId: string
 }
 
 /**

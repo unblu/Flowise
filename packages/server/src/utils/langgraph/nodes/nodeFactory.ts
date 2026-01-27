@@ -11,6 +11,7 @@ import { Variable } from '../../../database/entities/Variable'
 import { getGlobalVariable } from '../../index'
 import { convertChatHistoryToText } from 'flowise-components'
 import { getWorkspaceSearchOptions } from '../../../unblu/utils/ControllerServiceUtils'
+import { parseNodeId } from '../flattening'
 
 /**
  * Converts HTML to plain text/markdown using TurndownService
@@ -505,6 +506,18 @@ export async function createNodeFunction(
     const nodeId = node.id
     const nodeLabel = node.data.label
 
+    // Handle special __executeFlowInputTransformer nodes
+    // These are virtual nodes created by FlowFlattener to resolve executeFlowInput templates
+    if (nodeName === '__executeFlowInputTransformer') {
+        return createInputTransformerFunction(node, context)
+    }
+
+    // Handle special __executeFlowOutputCollector nodes
+    // These are virtual nodes that aggregate subflow output under the ExecuteFlow ID
+    if (nodeName === '__executeFlowOutputCollector') {
+        return createOutputCollectorFunction(node, context)
+    }
+
     // Get the component metadata from componentNodes (loaded by NodesPool at startup)
     const component = context.componentNodes[nodeName]
     if (!component) {
@@ -677,6 +690,184 @@ export async function createNodeFunction(
             lgLog.exec.nodeError(nodeId, nodeName, nodeLabel || nodeId, error, duration, logCtx)
             throw error
         }
+    }
+}
+
+/**
+ * Creates a function for __executeFlowInputTransformer virtual nodes
+ *
+ * This function resolves executeFlowInput templates and updates __userInput
+ * for the following subflow nodes. It's a pass-through for state with only
+ * the __userInput field modified.
+ *
+ * Supported template patterns:
+ * - {{question}} - User input from parent flow
+ * - {{nodeId}} or {{nodeId.output}} - Node output references
+ * - {{state.variableName}} - State variables
+ *
+ * @param node - The input transformer node definition
+ * @param context - The graph build context
+ * @returns An async function that transforms __userInput
+ */
+async function createInputTransformerFunction(
+    node: IReactFlowNode,
+    context: NativeGraphBuildContext
+): Promise<(state: AgentStateType, config?: RunnableConfig) => Promise<Partial<AgentStateType>>> {
+    const nodeId = node.id
+    const executeFlowInput = node.data.inputs?.executeFlowInput as string
+    const executeFlowNodeId = node.data.inputs?.executeFlowNodeId as string
+
+    return async (state: AgentStateType, config?: RunnableConfig): Promise<Partial<AgentStateType>> => {
+        const logCtx: LogContext = {
+            threadId: config?.configurable?.thread_id as string,
+            chatflowId: context.chatflowId
+        }
+
+        logger.debug(`[LangGraph] InputTransformer ${nodeId}: resolving template "${executeFlowInput}"`)
+
+        // Get parent flow's values for template resolution
+        const parentUserInput = (state as any).__userInput || ''
+        const nodeOutputs = (state as any).__nodeOutputs || {}
+        const stateObj = state.state || {}
+
+        // Resolve the template
+        let resolvedInput = executeFlowInput
+
+        // Resolve {{question}}
+        resolvedInput = resolvedInput.replace(/\{\{question\}\}/gi, () => parentUserInput)
+
+        // Resolve {{nodeId}} or {{nodeId.output}} - node output references
+        resolvedInput = resolvedInput.replace(/\{\{([a-zA-Z0-9_:]+)(?:\.output)?\}\}/g, (match, refNodeId) => {
+            // Skip system variables
+            if (['question', 'chat_history', 'state'].includes(refNodeId.toLowerCase())) {
+                return match
+            }
+            const output = nodeOutputs[refNodeId]?.output
+            return output !== undefined ? String(output) : match
+        })
+
+        // Resolve {{state.variableName}}
+        resolvedInput = resolvedInput.replace(/\{\{state\.([a-zA-Z0-9_]+)\}\}/g, (_, varName) => {
+            const value = stateObj[varName]
+            return value !== undefined ? String(value) : ''
+        })
+
+        logger.info(`[LangGraph] InputTransformer ${nodeId}: resolved "${executeFlowInput}" -> "${resolvedInput}"`)
+
+        // Return state update with new __userInput
+        // The subflow nodes will use this resolved input
+        // Cast to any to include internal tracking fields (__nodeType, __nodeName)
+        return {
+            __userInput: resolvedInput,
+            // Pass through other state fields unchanged (reducers will merge)
+            messages: [],
+            state: {},
+            __nodeOutputs: {},
+            __nodeType: '__executeFlowInputTransformer',
+            __nodeName: `InputTransformer(${executeFlowNodeId})`
+        } as any
+    }
+}
+
+/**
+ * Creates a function for __executeFlowOutputCollector virtual nodes
+ *
+ * This function aggregates the output from subflow terminal nodes and stores
+ * it under the ExecuteFlow node ID. This allows parent flows to reference
+ * the subflow output via {{executeFlowAgentflow_0}}.
+ *
+ * IMPORTANT: Due to nested flattening, the collector's node ID may be prefixed
+ * (e.g., executeFlowAgentflow_5$executeFlowAgentflow_0), but sibling nodes
+ * reference it with the original ID ({{executeFlowAgentflow_0}}). We store
+ * output under BOTH IDs to handle this.
+ *
+ * @param node - The output collector node definition
+ * @param context - The graph build context
+ * @returns An async function that collects and forwards output
+ */
+async function createOutputCollectorFunction(
+    node: IReactFlowNode,
+    context: NativeGraphBuildContext
+): Promise<(state: AgentStateType, config?: RunnableConfig) => Promise<Partial<AgentStateType>>> {
+    const nodeId = node.id // May be prefixed: executeFlowAgentflow_5$executeFlowAgentflow_0
+    const executeFlowNodeId = node.data.inputs?.executeFlowNodeId as string // Original: executeFlowAgentflow_0
+
+    return async (state: AgentStateType, config?: RunnableConfig): Promise<Partial<AgentStateType>> => {
+        const logCtx: LogContext = {
+            threadId: config?.configurable?.thread_id as string,
+            chatflowId: context.chatflowId
+        }
+
+        logger.debug(`[LangGraph] OutputCollector ${nodeId}: collecting output from subflow children`)
+
+        // Get the outputs from all nodes
+        const nodeOutputs = (state as any).__nodeOutputs || {}
+
+        // Find outputs from child nodes of this ExecuteFlow by prefix matching
+        // The collector's nodeId is the ExecuteFlow ID (possibly prefixed).
+        // Child nodes have IDs like: {nodeId}$childNodeId
+        // We look for the most recent output from any child node
+        const childPrefix = nodeId + '$'
+        let collectedOutput: any = null
+        let foundChildId: string | undefined
+
+        for (const [outputNodeId, data] of Object.entries(nodeOutputs)) {
+            // Check if this is a direct child (one level deeper)
+            if (outputNodeId.startsWith(childPrefix)) {
+                const childPart = outputNodeId.slice(childPrefix.length)
+                // Only collect from direct children (no further $ separator)
+                // Unless they are output collectors themselves (which pass through)
+                if (!childPart.includes('$') || childPart.endsWith('$')) {
+                    if ((data as any)?.output !== undefined) {
+                        collectedOutput = (data as any).output
+                        foundChildId = outputNodeId
+                    }
+                }
+            }
+        }
+
+        // If no direct child found, look for any descendant (nested case)
+        if (collectedOutput === null) {
+            for (const [outputNodeId, data] of Object.entries(nodeOutputs)) {
+                if (outputNodeId.startsWith(childPrefix) && (data as any)?.output !== undefined) {
+                    collectedOutput = (data as any).output
+                    foundChildId = outputNodeId
+                }
+            }
+        }
+
+        // Fallback: use the state's output
+        if (collectedOutput === null) {
+            collectedOutput = state.output
+            logger.debug(`[LangGraph] OutputCollector ${nodeId}: using state.output as fallback`)
+        } else {
+            logger.debug(`[LangGraph] OutputCollector ${nodeId}: collected output from ${foundChildId}`)
+        }
+
+        logger.info(`[LangGraph] OutputCollector ${nodeId}: collected output from subflow`)
+
+        // Build output map - store under BOTH the current ID and original ExecuteFlow ID
+        // This ensures that:
+        // 1. The standard mechanism stores under nodeId (e.g., executeFlowAgentflow_5$executeFlowAgentflow_0)
+        // 2. Sibling nodes can reference {{executeFlowAgentflow_0}} and find the output
+        const outputMap: Record<string, any> = {
+            [nodeId]: { output: collectedOutput }
+        }
+
+        // If nodeId is prefixed (different from executeFlowNodeId), also store under original ID
+        // This allows {{executeFlowAgentflow_0}} references to work from sibling nodes
+        if (nodeId !== executeFlowNodeId) {
+            outputMap[executeFlowNodeId] = { output: collectedOutput }
+        }
+
+        return {
+            messages: [],
+            state: {},
+            output: collectedOutput,
+            __nodeOutputs: outputMap,
+            __nodeType: '__executeFlowOutputCollector',
+            __nodeName: `OutputCollector(${executeFlowNodeId})`
+        } as any
     }
 }
 

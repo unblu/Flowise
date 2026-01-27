@@ -100,6 +100,8 @@ export class NativeLangGraphExecutor {
 
             // ALWAYS create streamer to collect executedData (even without SSE)
             // The streamer will only stream to SSE if sseStreamer is provided
+            console.log(`[DEBUG nativeExecutor] Creating NodeStatusStreamer with ${subgraphMetadata.length} subgraph metadata entries`)
+            subgraphMetadata.forEach(m => console.log(`  - executeFlowNodeId: ${m.executeFlowNodeId}`))
             const streamer = new NodeStatusStreamer(sseStreamer, actualChatId, nodeMetadataMap, subgraphMetadata)
 
             // Build runtime options to pass to nodes
