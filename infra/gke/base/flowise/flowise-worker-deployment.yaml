@@ -23,7 +23,7 @@ spec:
         command: ['sh', '-c', 'until nc -z flowise-api-service 3000; do echo waiting for flowise api; sleep 2; done;']
       containers:
       - name: flowise-worker
-        image: flowiseai/flowise-worker
+        image: flowise/worker
         imagePullPolicy: Always
         ports:
         - containerPort: 5566

@@ -12,14 +12,6 @@ configMapGenerator:
 resources:
   - ../../base
 
-images:
-  - name: flowiseai/flowise
-    # TODO: replace within pipeline
-    newName: registry.gitlab.uops.cloud/unblu/main/software-components/public-components/aria-orchestrator/api/main-84d32f9a
-  - name: flowiseai/flowise-worker
-    # TODO: replace within pipeline
-    newName: registry.gitlab.uops.cloud/unblu/main/software-components/public-components/aria-orchestrator/worker/main-84d32f9a
-
 replicas:
   - name: flowise-api
     count: 1
