@@ -171,17 +171,20 @@ class ListUsersTool extends BaseUnbluAgentTool {
         const params = { ...this.defaultParams, ...arg }
         try {
             const body: any = {
-                $type: 'UserQuery',
+                $_type: 'UserQuery',
                 pageSize: params.maxResults || 50
             }
 
             if (params.teamId) {
                 body.searchFilters = [
                     {
-                        $type: 'TeamIdUserSearchFilter',
+                        $_type: 'TeamIdUserSearchFilter',
                         field: 'TEAM_ID',
-                        operator: 'EQUALS',
-                        value: params.teamId
+                        operator: {
+                            $_type: 'EqualsIdOperator',
+                            type: 'EQUALS',
+                            value: params.teamId
+                        }
                     }
                 ]
             }

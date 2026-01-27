@@ -72,7 +72,8 @@ async function startPrism(openApiPath: string, port: number): Promise<void> {
                 '--host',
                 UNBLU_MOCK_HOST,
                 '-d', // Dynamic mode for better examples
-                '--cors'
+                '--cors',
+                '--errors' // Enable strict validation - reject requests that don't match OpenAPI schema
             ],
             {
                 cwd: path.resolve(__dirname, '..'),

@@ -18,7 +18,6 @@ const ReadNamedAreaSchema = z.object({
 const SearchNamedAreasSchema = z.object({
     name: z.string().optional().describe('Filter by name (contains match)'),
     siteId: z.string().optional().describe('Filter by site ID (exact match)'),
-    type: z.enum(['META_TAG', 'DOMAIN']).optional().describe('Filter by named area type (META_TAG or DOMAIN)'),
     limit: z.number().optional().default(50).describe('Maximum number of results to return'),
     offset: z.number().optional().default(0).describe('Pagination offset for results')
 })
@@ -128,7 +127,7 @@ class SearchNamedAreasTool extends BaseUnbluNamedAreaTool {
 
         try {
             const body: any = {
-                $type: 'NamedAreaQuery',
+                $_type: 'NamedAreaQuery',
                 pageSize: params.limit || 50,
                 offset: params.offset || 0
             }
@@ -138,30 +137,26 @@ class SearchNamedAreasTool extends BaseUnbluNamedAreaTool {
             // Add name filter if provided (contains match)
             if (params.name) {
                 searchFilters.push({
-                    $type: 'NameNamedAreaSearchFilter',
+                    $_type: 'NameNamedAreaSearchFilter',
                     field: 'NAME',
-                    operator: 'CONTAINS',
-                    value: params.name
+                    operator: {
+                        $_type: 'ContainsStringOperator',
+                        type: 'CONTAINS',
+                        value: params.name
+                    }
                 })
             }
 
             // Add site ID filter if provided (exact match)
             if (params.siteId) {
                 searchFilters.push({
-                    $type: 'SiteIdNamedAreaSearchFilter',
+                    $_type: 'SiteIdNamedAreaSearchFilter',
                     field: 'SITE_ID',
-                    operator: 'EQUALS',
-                    value: params.siteId
-                })
-            }
-
-            // Add type filter if provided
-            if (params.type) {
-                searchFilters.push({
-                    $type: 'TypeNamedAreaSearchFilter',
-                    field: 'TYPE',
-                    operator: 'EQUALS',
-                    value: params.type
+                    operator: {
+                        $_type: 'EqualsIdOperator',
+                        type: 'EQUALS',
+                        value: params.siteId
+                    }
                 })
             }
 

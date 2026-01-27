@@ -71,21 +71,6 @@ class UnbluNamedArea_Tools extends BaseUnbluToolNode {
                 optional: true
             },
             {
-                label: 'Type',
-                name: 'type',
-                type: 'options',
-                description: 'Filter named areas by type',
-                options: [
-                    { label: 'All Types', name: '' },
-                    { label: 'Meta Tag', name: 'META_TAG' },
-                    { label: 'Domain', name: 'DOMAIN' }
-                ],
-                default: '',
-                show: { namedAreaActions: ['searchNamedAreas'] },
-                additionalParams: true,
-                optional: true
-            },
-            {
                 label: 'Limit',
                 name: 'limit',
                 type: 'number',
