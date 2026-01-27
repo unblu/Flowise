@@ -26,6 +26,7 @@ class UnbluBotStart_Agentflow implements INode {
     // Predefined Unblu flow state variables
     static readonly UNBLU_STATE_VARIABLES = [
         // Conversation base info
+        { key: 'conversation_id', value: '' },
         { key: 'conversation_state', value: '' },
         { key: 'conversation_contextPersonId', value: '' },
         { key: 'conversation_assigneePersonId', value: '' },

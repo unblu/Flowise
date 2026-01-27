@@ -344,9 +344,10 @@ export function unbluBotStartServiceTest() {
         })
 
         describe('Unblu State Variables Structure', () => {
-            // Expected Unblu state variables (26 total)
+            // Expected Unblu state variables (27 total)
             const expectedUnbluVariables = [
-                // Conversation base info (11)
+                // Conversation base info (12)
+                'conversation_id',
                 'conversation_state',
                 'conversation_contextPersonId',
                 'conversation_assigneePersonId',
@@ -377,8 +378,8 @@ export function unbluBotStartServiceTest() {
                 'conversation_assigneePerson_sourceData'
             ]
 
-            it('should have 26 predefined Unblu state variables', () => {
-                expect(expectedUnbluVariables).toHaveLength(26)
+            it('should have 27 predefined Unblu state variables', () => {
+                expect(expectedUnbluVariables).toHaveLength(27)
             })
 
             it('should be able to store all Unblu variables in execution', async () => {
