@@ -20,4 +20,7 @@ router.delete(['/', '/:id'], checkPermission('chatflows:delete'), chatflowsContr
 // CHECK FOR CHANGE
 router.get('/has-changed/:id/:lastUpdatedDateTime', chatflowsController.checkIfChatflowHasChanged)
 
+// GET FLATTENED FLOW (for debugging ExecuteFlow nodes)
+router.get('/:id/flattened', checkAnyPermission('chatflows:view,chatflows:update,agentflows:view,agentflows:update'), chatflowsController.getFlattenedChatflow)
+
 export default router

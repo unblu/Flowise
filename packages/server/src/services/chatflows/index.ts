@@ -433,6 +433,65 @@ const checkIfChatflowHasChanged = async (chatflowId: string, lastUpdatedDateTime
     }
 }
 
+/**
+ * Get the flattened flow data for a chatflow (expands all ExecuteFlow nodes)
+ * This is useful for debugging and understanding how nested subflows are executed
+ */
+const getFlattenedChatflow = async (chatflowId: string): Promise<any> => {
+    try {
+        const appServer = getRunningExpressApp()
+        const chatflow = await appServer.AppDataSource.getRepository(ChatFlow).findOneBy({
+            id: chatflowId
+        })
+        if (!chatflow) {
+            throw new InternalFlowiseError(StatusCodes.NOT_FOUND, `Chatflow ${chatflowId} not found`)
+        }
+
+        // Only AGENTFLOW type supports flattening (ExecuteFlow nodes)
+        if (chatflow.type !== 'AGENTFLOW') {
+            return {
+                flowData: JSON.parse(chatflow.flowData),
+                subgraphMetadata: [],
+                message: 'Flow is not an AgentflowV2, no flattening needed'
+            }
+        }
+
+        const flowData: IReactFlowObject = JSON.parse(chatflow.flowData)
+
+        // Import FlowFlattener dynamically to avoid circular dependencies
+        const { FlowFlattener } = await import('../../utils/langgraph/flattening/FlowFlattener')
+        const { FlowDataFilter } = await import('../../utils/langgraph/FlowDataFilter')
+
+        // Filter UI-only nodes first
+        const flowDataFilter = new FlowDataFilter()
+        const filterResult = flowDataFilter.filterUIOnlyNodes(flowData)
+
+        // Create FlowFlattener instance
+        const flowFlattener = new FlowFlattener(
+            appServer.AppDataSource,
+            appServer.AppDataSource.options.entities
+        )
+
+        // Flatten the flow
+        const flattenResult = await flowFlattener.flatten(
+            filterResult.flowData,
+            chatflowId
+        )
+
+        return {
+            originalFlowData: flowData,
+            flattenedFlowData: flattenResult.flowData,
+            subgraphMetadata: flattenResult.subgraphMetadata,
+            filteredNodeIds: filterResult.filteredNodeIds
+        }
+    } catch (error) {
+        throw new InternalFlowiseError(
+            StatusCodes.INTERNAL_SERVER_ERROR,
+            `Error: chatflowsService.getFlattenedChatflow - ${getErrorMessage(error)}`
+        )
+    }
+}
+
 export default {
     checkIfChatflowIsValidForStreaming,
     checkIfChatflowIsValidForUploads,
@@ -445,5 +504,6 @@ export default {
     updateChatflow,
     getSinglePublicChatbotConfig,
     checkIfChatflowHasChanged,
-    getAllChatflowsCountByOrganization
+    getAllChatflowsCountByOrganization,
+    getFlattenedChatflow
 }
