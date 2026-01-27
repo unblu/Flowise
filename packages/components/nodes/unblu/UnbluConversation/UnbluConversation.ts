@@ -70,7 +70,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                     ]
                 },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Create Conversation Parameters
             {
@@ -80,7 +81,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 description: 'ID of the conversation template to use',
                 show: { conversationActions: ['createConversation'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             {
                 label: 'Initial Engagement Type',
@@ -104,7 +106,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 description: 'Custom visitor data to attach to the conversation',
                 show: { conversationActions: ['createConversation'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Get Conversation Parameters
             {
@@ -157,7 +160,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 description: 'Person ID of the agent to add or assign',
                 show: { conversationActions: ['addParticipant', 'setAssignedAgent'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             {
                 label: 'Hidden',
@@ -177,7 +181,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 description: 'Topic/subject for the conversation',
                 show: { conversationActions: ['setTopic'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Send Bot Message Parameters
             {
@@ -187,7 +192,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 description: 'Person ID of the bot sending the message',
                 show: { conversationActions: ['sendBotMessage'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             {
                 label: 'Message Text',
@@ -197,7 +203,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 rows: 4,
                 show: { conversationActions: ['sendBotMessage'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Set Recipient Parameters
             {
@@ -223,7 +230,8 @@ class UnbluConversation_Tools extends BaseUnbluToolNode {
                 description: 'ID of the recipient entity (person, team, named area, or account)',
                 show: { conversationActions: ['setRecipient'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Update Metadata Parameters
             {
