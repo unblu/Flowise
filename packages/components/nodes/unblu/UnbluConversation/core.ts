@@ -178,7 +178,7 @@ class CreateConversationTool extends BaseUnbluTool {
         const params = { ...this.defaultParams, ...arg }
         try {
             const body: any = {
-                $type: 'ConversationCreationData'
+                $_type: 'ConversationCreationData'
             }
             if (params.conversationTemplateId) {
                 body.conversationTemplateId = params.conversationTemplateId
@@ -270,17 +270,20 @@ class ListConversationsTool extends BaseUnbluTool {
         const params = { ...this.defaultParams, ...arg }
         try {
             const body: any = {
-                $type: 'ConversationQuery',
+                $_type: 'ConversationQuery',
                 pageSize: params.maxResults || 50
             }
 
             if (params.stateFilter) {
                 body.searchFilters = [
                     {
-                        $type: 'StateConversationSearchFilter',
+                        $_type: 'StateConversationSearchFilter',
                         field: 'STATE',
-                        operator: 'EQUALS',
-                        value: params.stateFilter
+                        operator: {
+                            $_type: 'EqualsConversationStateOperator',
+                            type: 'EQUALS',
+                            value: params.stateFilter
+                        }
                     }
                 ]
             }
@@ -368,7 +371,6 @@ class AddParticipantTool extends BaseUnbluTool {
 
         try {
             const body = {
-                $type: 'ConversationParticipationData',
                 personId: personId,
                 hidden: params.hidden || false
             }
@@ -417,7 +419,6 @@ class SetAssignedAgentTool extends BaseUnbluTool {
 
         try {
             const body = {
-                $type: 'PersonIdData',
                 personId: personId
             }
 
@@ -465,8 +466,7 @@ class SetTopicTool extends BaseUnbluTool {
 
         try {
             const body = {
-                $type: 'StringData',
-                value: topic
+                topic: topic
             }
 
             return await this.makeUnbluRequest({
@@ -517,11 +517,11 @@ class SendBotMessageTool extends BaseUnbluTool {
 
         try {
             const body = {
-                $type: 'BotPostMessage',
+                $_type: 'BotPostMessage',
                 conversationId: conversationId,
                 senderPersonId: senderPersonId,
                 messageData: {
-                    $type: 'TextPostMessageData',
+                    $_type: 'TextPostMessageData',
                     type: 'TEXT',
                     text: text,
                     textType: 'SIMPLE_TEXT'
@@ -585,7 +585,7 @@ class SetRecipientTool extends BaseUnbluTool {
             }
 
             const body = {
-                $type: typeMap[recipientType],
+                $_type: typeMap[recipientType],
                 id: recipientId
             }
 
