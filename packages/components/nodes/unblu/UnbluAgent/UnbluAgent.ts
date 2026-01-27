@@ -51,7 +51,8 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
                 description: 'ID of the user/agent',
                 show: { agentActions: ['getUser'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Username - used by getUserByUsername
             {
@@ -61,7 +62,8 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
                 description: 'Username of the agent',
                 show: { agentActions: ['getUserByUsername'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // List Users Parameters
             {
@@ -81,7 +83,8 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
                 description: 'Filter users by team ID',
                 show: { agentActions: ['listUsers'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Add Person Labels Parameters
             {
@@ -91,7 +94,8 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
                 description: 'ID of the person to add labels to',
                 show: { agentActions: ['addPersonLabels'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             {
                 label: 'Label IDs',
@@ -100,7 +104,8 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
                 description: 'Comma-separated list of label IDs to add to the person',
                 show: { agentActions: ['addPersonLabels'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             }
         ]
     }
