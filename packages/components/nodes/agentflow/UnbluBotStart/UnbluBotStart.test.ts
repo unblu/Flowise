@@ -38,6 +38,7 @@ describe('UnbluBotStart_Agentflow', () => {
             const variables = UnbluBotStart_Agentflow.getUnbluStateVariables()
             const keys = variables.map((v: { key: string }) => v.key)
 
+            expect(keys).toContain('conversation_id')
             expect(keys).toContain('conversation_state')
             expect(keys).toContain('conversation_contextPersonId')
             expect(keys).toContain('conversation_assigneePersonId')
@@ -78,9 +79,9 @@ describe('UnbluBotStart_Agentflow', () => {
             expect(keys).toContain('conversation_assigneePerson_sourceData')
         })
 
-        it('should have exactly 26 predefined variables', () => {
+        it('should have exactly 27 predefined variables', () => {
             const variables = UnbluBotStart_Agentflow.getUnbluStateVariables()
-            expect(variables).toHaveLength(26)
+            expect(variables).toHaveLength(27)
         })
 
         it('should have empty default values', () => {

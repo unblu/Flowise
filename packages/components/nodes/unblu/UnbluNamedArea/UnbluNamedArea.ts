@@ -49,7 +49,8 @@ class UnbluNamedArea_Tools extends BaseUnbluToolNode {
                 description: 'ID of the named area to retrieve',
                 show: { namedAreaActions: ['readNamedArea'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Search Parameters
             {
@@ -59,7 +60,8 @@ class UnbluNamedArea_Tools extends BaseUnbluToolNode {
                 description: 'Filter named areas by name (contains match)',
                 show: { namedAreaActions: ['searchNamedAreas'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             {
                 label: 'Site ID',
@@ -68,7 +70,8 @@ class UnbluNamedArea_Tools extends BaseUnbluToolNode {
                 description: 'Filter named areas by site ID (exact match)',
                 show: { namedAreaActions: ['searchNamedAreas'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             {
                 label: 'Limit',

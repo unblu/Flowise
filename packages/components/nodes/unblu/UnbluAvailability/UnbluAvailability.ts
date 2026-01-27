@@ -46,7 +46,8 @@ class UnbluAvailability_Tools extends BaseUnbluToolNode {
                 description: 'If specified, the availability will be returned for the specified user only',
                 show: { availabilityActions: ['getAgentAvailability'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Locale - optional filter
             {
@@ -58,7 +59,8 @@ class UnbluAvailability_Tools extends BaseUnbluToolNode {
                 placeholder: 'en-US',
                 show: { availabilityActions: ['getAgentAvailability'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Named Area Site ID - optional filter
             {
@@ -69,7 +71,8 @@ class UnbluAvailability_Tools extends BaseUnbluToolNode {
                     'The site ID (meta tag or domain) of the named area to check the availability for. If omitted, checks availability of agents who did not filter the queue by named area.',
                 show: { availabilityActions: ['getAgentAvailability'] },
                 additionalParams: true,
-                optional: true
+                optional: true,
+                acceptVariable: true
             },
             // Ignore Override - optional
             {
