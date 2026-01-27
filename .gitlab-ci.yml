@@ -11,11 +11,6 @@ include:
     ref: main
     file: /kubernetes/deploy.yml
 
-stages:
-  - test
-  - publish
-  - deploy
-
 variables:
   DOCKER_VERSION: "27.3.1"
   DOCKER_BUILD_DIR: $CI_PROJECT_DIR/docker/ubi
@@ -26,11 +21,15 @@ test vitest:
 
 publish api:
   extends: .publish_base
+  stage: build
+  needs: []
   variables:
     COMPONENT: "api"
 
 publish worker:
   extends: .publish_base
+  stage: build
+  needs: []
   variables:
     COMPONENT: "worker"
 
@@ -42,7 +41,7 @@ publish worker:
 
 build gke dev:
   extends: [".kustomize build"]
-  stage: publish
+  stage: build
   variables:
     <<: *gke-dev-vars
   before_script:
