@@ -12,12 +12,6 @@ configMapGenerator:
 resources:
   - ../../base
 
-images:
-  - name: flowiseai/flowise
-    newName: flowiseai/flowise
-  - name: flowiseai/flowise-worker
-    newName: flowiseai/flowise-worker
-
 replicas:
   - name: flowise-api
     count: 1

@@ -21,6 +21,6 @@
       artifacts: true
   script:
     - cd $DOCKER_BUILD_DIR
-    - IMAGE_NAME="$CI_REGISTRY_IMAGE/${COMPONENT}/$IMAGE_TAG" bash "build-${COMPONENT}.sh"
-    - docker push "$CI_REGISTRY_IMAGE/${COMPONENT}/$IMAGE_TAG"
+    - IMAGE_NAME="$CI_REGISTRY_IMAGE/flowise-${COMPONENT}:$IMAGE_TAG" bash "build-${COMPONENT}.sh"
+    - docker push "$CI_REGISTRY_IMAGE/flowise-${COMPONENT}:$IMAGE_TAG"
 

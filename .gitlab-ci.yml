@@ -48,8 +48,8 @@ build gke dev:
   before_script:
     - cd ${UNBLU_INFRA_PATH}
     - kustomize edit set namespace ${NAMESPACE}
-    - kustomize edit set image flowiseai/flowise=${CI_REGISTRY_IMAGE}/api/${IMAGE_TAG}
-    - kustomize edit set image flowiseai/flowise-worker=${CI_REGISTRY_IMAGE}/worker/${IMAGE_TAG}
+    - kustomize edit set image flowise/api=${CI_REGISTRY_IMAGE}/flowise-api:${IMAGE_TAG}
+    - kustomize edit set image flowise/worker=${CI_REGISTRY_IMAGE}/flowise-worker:${IMAGE_TAG}
   script:
     - cd ${CI_PROJECT_DIR}
     - kustomize build ${UNBLU_INFRA_PATH} > resources.yaml
