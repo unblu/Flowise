@@ -1053,7 +1053,7 @@ export const redirectWhenUnauthorized = ({ error, redirectTo }) => {
     // If the URL is relative (starts with /), prepend the basename to ensure we stay within the app/iframe context
     if (targetUrl && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
         const basename = getBasename()
-        if (basename) {
+        if (basename && !targetUrl.startsWith(basename)) {
             // Avoid double slashes
             const cleanBasename = basename.endsWith('/') ? basename.slice(0, -1) : basename
             targetUrl = `${cleanBasename}${targetUrl}`

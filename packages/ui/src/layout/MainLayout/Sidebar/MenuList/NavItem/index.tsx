@@ -9,7 +9,6 @@ import { Avatar, Chip, ListItemButton, ListItemIcon, ListItemText, Typography, u
 
 // project imports
 import { MENU_OPEN, SET_MENU } from '@/store/actions'
-import { getBasename } from '@/config'
 
 // assets
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord'
@@ -42,7 +41,9 @@ const NavItem = ({ item, level, navType, onClick, onUploadFile }) => {
 
     let listItemProps = {
         component: forwardRef(function ListItemPropsComponent(props, ref) {
-            return <Link ref={ref} {...props} to={`${getBasename()}${item.url}`} target={itemTarget} />
+            // Note: Do NOT manually prepend basename here - BrowserRouter already handles it
+            // when basename is passed to <BrowserRouter basename={...}>
+            return <Link ref={ref} {...props} to={item.url} target={itemTarget} />
         })
     }
     if (item?.external) {
