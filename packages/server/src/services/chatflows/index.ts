@@ -13,7 +13,7 @@ import { getWorkspaceSearchOptions } from '../../unblu/utils/ControllerServiceUt
 import { InternalFlowiseError } from '../../errors/internalFlowiseError'
 import { getErrorMessage } from '../../errors/utils'
 import documentStoreService from '../../services/documentstore'
-import { constructGraphs, getAppVersion, getEndingNodes, getTelemetryFlowObj, isFlowValidForStream } from '../../utils'
+import { constructGraphs, databaseEntities, getAppVersion, getEndingNodes, getTelemetryFlowObj, isFlowValidForStream } from '../../utils'
 import { containsBase64File, updateFlowDataWithFilePaths } from '../../utils/fileRepository'
 import { getRunningExpressApp } from '../../utils/getRunningExpressApp'
 import { utilGetUploadsConfig } from '../../utils/getUploadsConfig'
@@ -469,7 +469,7 @@ const getFlattenedChatflow = async (chatflowId: string): Promise<any> => {
         // Create FlowFlattener instance
         const flowFlattener = new FlowFlattener(
             appServer.AppDataSource,
-            appServer.AppDataSource.options.entities
+            databaseEntities
         )
 
         // Flatten the flow
