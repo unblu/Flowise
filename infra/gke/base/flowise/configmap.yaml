@@ -10,6 +10,7 @@ data:
   DATABASE_PORT: "5432"
   DATABASE_NAME: "flowise"
   DATABASE_USER: "flowise"
+  DATABASE_SSL: "true"
   MODE: "queue"
   QUEUE_NAME: "flowise-queue"
   REDIS_URL: "redis://redis-service:6379"
@@ -22,4 +23,5 @@ data:
   UNBLU_JWT_VERIFY_SIGNATURE: "false"
   PROXY_API_PATH_REWRITE: "true"
   PROXY_ASSET_PATH_REWRITE: "true"
-
+  # Temporary fix for Postgres client connection with SSL enabled on DB
+  NODE_TLS_REJECT_UNAUTHORIZED: "0"
