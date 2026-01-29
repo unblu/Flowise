@@ -1,5 +1,6 @@
 import { CommonType, ICommonObject, ICondition, INode, INodeData, INodeOutputsValue, INodeParams } from '../../../src/Interface'
 import removeMarkdown from 'remove-markdown'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class Condition_Agentflow implements INode {
     label: string
@@ -269,6 +270,8 @@ class Condition_Agentflow implements INode {
      * Note: The routing logic uses output.conditions to determine which path to take
      */
     async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         // Get state from LangGraph input
         const inputState = typeof input === 'object' && input?.state ? input.state : {}
 
@@ -349,6 +352,7 @@ class Condition_Agentflow implements INode {
         return {
             state: inputState,
             output: { conditions },
+            __nodeMetadata: tracker.finish(),
             // Additional fields for UI Execution display (backwards compatible)
             input: { conditions: _conditions }
         }

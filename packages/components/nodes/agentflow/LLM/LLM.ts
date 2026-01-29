@@ -4,7 +4,8 @@ import { AIMessage, AIMessageChunk, BaseMessageLike, MessageContentText } from '
 import { DEFAULT_SUMMARIZER_TEMPLATE } from '../prompt'
 import { z } from 'zod'
 import { AnalyticHandler } from '../../../src/handler'
-import { ILLMMessage, IStructuredOutput } from '../Interface.Agentflow'
+import { ILLMMessage, IStructuredOutput, INodeExecutionMetadata } from '../Interface.Agentflow'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 import {
     getPastChatHistoryImageMessages,
     getUniqueImageMessages,
@@ -345,6 +346,9 @@ class LLM_Agentflow implements INode {
      * - output: Response content and metadata
      */
     async run(nodeData: INodeData, input: string | Record<string, any>, options: ICommonObject): Promise<any> {
+        // Initialize metadata tracker at the start of execution
+        const tracker = createNodeMetadataTracker()
+
         let llmIds: ICommonObject | undefined
         let analyticHandlers = options.analyticHandlers as AnalyticHandler
 
@@ -478,8 +482,9 @@ class LLM_Agentflow implements INode {
                 llmIds = await analyticHandlers.onLLMStart(llmLabel, messages, options.parentTraceIds)
             }
 
-            // Track execution time
-            const startTime = Date.now()
+            // Set model info for metadata tracking
+            const llmLabel = options?.componentNodes?.[model]?.label || model
+            tracker.setModel(llmLabel)
 
             const sseStreamer: IServerSideEventStreamer | undefined = options.sseStreamer
 
@@ -503,9 +508,13 @@ class LLM_Agentflow implements INode {
                 }
             }
 
-            // Calculate execution time
-            const endTime = Date.now()
-            const timeDelta = endTime - startTime
+            // Capture token usage and tool calls from response
+            if (response.usage_metadata) {
+                tracker.addTokenUsage(response.usage_metadata)
+            }
+            if (response.tool_calls && response.tool_calls.length > 0) {
+                tracker.addToolCalls(response.tool_calls)
+            }
 
             // Update flow state if needed
             let newState = { ...state }
@@ -529,7 +538,10 @@ class LLM_Agentflow implements INode {
             } else {
                 finalResponse = JSON.stringify(response, null, 2)
             }
-            const output = this.prepareOutputObject(response, finalResponse, startTime, endTime, timeDelta, isStructuredOutput)
+
+            // Finish tracking and build output (metadata returned separately)
+            const metadata = tracker.finish()
+            const output = this.prepareOutputObject(response, finalResponse, isStructuredOutput)
 
             // End analytics tracking
             if (analyticHandlers && llmIds) {
@@ -590,6 +602,7 @@ class LLM_Agentflow implements INode {
                 messages: responseMessages,
                 state: newState,
                 output,
+                __nodeMetadata: metadata,
                 // Additional fields for UI Execution display (backwards compatible)
                 input: {
                     messages: messagesWithFileReferences,
@@ -868,31 +881,15 @@ class LLM_Agentflow implements INode {
     }
 
     /**
-     * Prepares the output object with response and metadata
+     * Prepares the output object with response (metadata is returned separately as __nodeMetadata)
      */
     private prepareOutputObject(
         response: AIMessageChunk,
         finalResponse: string,
-        startTime: number,
-        endTime: number,
-        timeDelta: number,
         isStructuredOutput: boolean
     ): any {
         const output: any = {
-            content: finalResponse,
-            timeMetadata: {
-                start: startTime,
-                end: endTime,
-                delta: timeDelta
-            }
-        }
-
-        if (response.tool_calls) {
-            output.calledTools = response.tool_calls
-        }
-
-        if (response.usage_metadata) {
-            output.usageMetadata = response.usage_metadata
+            content: finalResponse
         }
 
         if (isStructuredOutput && typeof response === 'object') {

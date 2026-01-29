@@ -516,6 +516,7 @@ export const executeFlow = async ({
         const nativeContext: NativeGraphBuildContext = {
             flowData: filteredFlowData,
             chatflowId: chatflow.id,
+            chatflowName: chatflow.name,
             appDataSource,
             databaseEntities,
             componentNodes,

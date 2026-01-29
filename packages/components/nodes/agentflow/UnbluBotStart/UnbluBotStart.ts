@@ -1,5 +1,6 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { HumanMessage } from '@langchain/core/messages'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 /**
  * Unblu Bot Start Node
@@ -218,6 +219,8 @@ class UnbluBotStart_Agentflow implements INode {
      * Note: State persistence is ALWAYS enabled for Unblu Bot
      */
     async run(nodeData: INodeData, input: string | Record<string, any>, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const _additionalFlowState = nodeData.inputs?.startState as string
         const startInputType = nodeData.inputs?.startInputType as string
         const startEphemeralMemory = nodeData.inputs?.startEphemeralMemory as boolean
@@ -315,7 +318,10 @@ class UnbluBotStart_Agentflow implements INode {
         return {
             messages,
             state: flowState,
-            output: outputData,
+            output: {
+                ...outputData
+            },
+            __nodeMetadata: tracker.finish(),
             // Form data for LangGraph state persistence (enables $form.xxx on resume)
             __formData: formDataForState,
             // Additional fields for UI Execution display (backwards compatible)

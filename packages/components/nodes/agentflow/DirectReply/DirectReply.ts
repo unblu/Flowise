@@ -1,5 +1,6 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { AIMessage } from '@langchain/core/messages'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class DirectReply_Agentflow implements INode {
     label: string
@@ -49,6 +50,8 @@ class DirectReply_Agentflow implements INode {
      * - output: The reply message content
      */
     async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const directReplyMessage = nodeData.inputs?.directReplyMessage as string
 
         // Get state from LangGraph input
@@ -61,6 +64,7 @@ class DirectReply_Agentflow implements INode {
             output: {
                 content: directReplyMessage
             },
+            __nodeMetadata: tracker.finish(),
             // Additional fields for UI Execution display (backwards compatible)
             input: {}
         }

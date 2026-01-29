@@ -24,6 +24,12 @@ const generateAgentflow = (body) => client.post(`/agentflowv2-generator/generate
 
 const getFlattenedChatflow = (id) => client.get(`/chatflows/${id}/flattened`)
 
+// Observability Traces API
+const getChatflowTraces = (id) => client.get(`/chatflows/${id}/traces`)
+const getSessionTraces = (id, sessionId) => client.get(`/chatflows/${id}/traces/${sessionId}`)
+const clearChatflowTraces = (id) => client.delete(`/chatflows/${id}/traces`)
+const clearSessionTraces = (id, sessionId) => client.delete(`/chatflows/${id}/traces/${sessionId}`)
+
 export default {
     getAllChatflows,
     getAllAgentflows,
@@ -36,5 +42,10 @@ export default {
     getAllowChatflowUploads,
     getHasChatflowChanged,
     generateAgentflow,
-    getFlattenedChatflow
+    getFlattenedChatflow,
+    // Observability Traces
+    getChatflowTraces,
+    getSessionTraces,
+    clearChatflowTraces,
+    clearSessionTraces
 }

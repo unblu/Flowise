@@ -137,14 +137,6 @@ export class FlowFlattener {
 
         logger.info(`[FlowFlattener] Flattening complete: ${flattenedNodes.length} nodes, ${flattenedEdges.length} edges, ${allSubgraphMetadata.length} subgraphs`)
 
-        // DEBUG: Log all flattened node IDs
-        console.log(`\n[DEBUG FlowFlattener] ========== FLATTEN COMPLETE ==========`)
-        console.log(`[DEBUG FlowFlattener] Flattened nodes (${flattenedNodes.length}):`)
-        flattenedNodes.forEach(n => console.log(`  - ${n.id} (${n.data.name})`))
-        console.log(`[DEBUG FlowFlattener] Subgraph metadata (${allSubgraphMetadata.length}):`)
-        allSubgraphMetadata.forEach(m => console.log(`  - executeFlowNodeId: ${m.executeFlowNodeId}, subgraphFlowId: ${m.subgraphFlowId}`))
-        console.log(`[DEBUG FlowFlattener] ==============================================\n`)
-
         return {
             flowData: {
                 nodes: flattenedNodes,

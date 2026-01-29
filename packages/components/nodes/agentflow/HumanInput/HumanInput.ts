@@ -8,12 +8,12 @@ import {
     INodeData,
     INodeOptionsValue,
     INodeOutputsValue,
-    INodeParams,
-    IServerSideEventStreamer
+    INodeParams
 } from '../../../src/Interface'
-import { AIMessage, AIMessageChunk, BaseMessageLike, HumanMessage } from '@langchain/core/messages'
+import { AIMessage, BaseMessageLike, HumanMessage } from '@langchain/core/messages'
 import { DEFAULT_HUMAN_INPUT_DESCRIPTION, DEFAULT_HUMAN_INPUT_DESCRIPTION_HTML } from '../prompt'
 import { getStateFromInput, getMessagesFromInput } from '../utils'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class HumanInput_Agentflow implements INode {
     label: string
@@ -203,6 +203,8 @@ class HumanInput_Agentflow implements INode {
      * is only streamed once (on first execution), not on resume.
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const humanInputEnableFeedback = nodeData.inputs?.humanInputEnableFeedback as boolean
 
         // Extract state and messages from LangGraph input
@@ -213,9 +215,6 @@ class HumanInput_Agentflow implements INode {
         const pastChatHistory = (options.pastChatHistory as BaseMessageLike[]) ?? []
         const allMessages = [...pastChatHistory, ...runtimeMessages]
 
-        const chatId = options.chatId as string
-        const isStreamable = options.sseStreamer !== undefined
-
         // Generate the description FIRST (before interrupt)
         // This is idempotent - generating the same description twice is fine
         const humanInputDescription = await this.generateDescription(nodeData, allMessages, options)
@@ -223,10 +222,11 @@ class HumanInput_Agentflow implements INode {
         // Build the interrupt payload
         // The description is passed in the payload so the interruptHandler can stream it
         // We do NOT stream here because this code runs again on resume
+        // Use effectiveNodeId if available (includes subgraph prefix for flattened graphs)
         const interruptPayload = {
             description: humanInputDescription,
             enableFeedback: humanInputEnableFeedback,
-            nodeId: nodeData.id,
+            nodeId: options.effectiveNodeId || nodeData.id,
             // Include nodeOutput for UI display when interrupt occurs
             // This is used by interruptHandler to stream proper node result to the UI
             nodeOutput: {
@@ -283,6 +283,7 @@ class HumanInput_Agentflow implements INode {
                 matchedIndex: humanInput?.type === 'proceed' ? 0 : 1,
                 content: humanInputDescription
             },
+            __nodeMetadata: tracker.finish(),
             // Additional fields for UI Execution display (backwards compatible)
             input: { messages: [...pastChatHistory, ...runtimeMessages], humanInputEnableFeedback },
             chatHistory: [{ role: 'assistant', content: humanInputDescription }]

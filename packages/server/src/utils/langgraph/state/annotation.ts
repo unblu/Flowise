@@ -98,6 +98,8 @@ export type AgentStateType = typeof AgentState.State
 export interface NativeGraphBuildContext {
     flowData: IReactFlowObject
     chatflowId: string
+    /** Human-readable name of the chatflow (for observability/logging) */
+    chatflowName?: string
     appDataSource: any
     databaseEntities: any
     componentNodes: any

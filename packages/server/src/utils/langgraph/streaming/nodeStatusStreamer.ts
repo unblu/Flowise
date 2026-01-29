@@ -138,12 +138,8 @@ export class NodeStatusStreamer {
      *                    (e.g., ['executeFlow_0'] for nodes in that subgraph)
      */
     streamNodeStatus(nodeId: string, status: ExecutionState, nodeResult?: any, error?: string, namespace?: string[]): void {
-        // DEBUG
-        console.log(`[DEBUG NodeStreamer] streamNodeStatus called: nodeId=${nodeId}, status=${status}, namespace=${JSON.stringify(namespace)}`)
-
         // Skip internal LangGraph nodes (like __interrupt__)
         if (nodeId.startsWith('__')) {
-            console.log(`[DEBUG NodeStreamer] FILTERED (internal __): ${nodeId}`)
             return
         }
 
@@ -161,16 +157,33 @@ export class NodeStatusStreamer {
         // ExecuteFlow nodes are filtered at ANY depth (including nested subgraphs)
         // Their content nodes are streamed directly with proper subgraph metadata
         if (this.isExecuteFlowNode(nodeId)) {
-            console.log(`[DEBUG NodeStreamer] FILTERED (ExecuteFlow): ${nodeId}`)
             this.handleExecuteFlowNode(nodeId, namespace)
             return
         }
 
-        console.log(`[DEBUG NodeStreamer] PASSING through: ${nodeId} -> originalId=${stripPrefixes(nodeId)}`)
-
         // Determine if this is a subgraph node and get its context
-        // With "Flatten Before Build", subgraph info is encoded in the prefixed node ID
-        const subgraphInfo = this.getSubgraphInfoSimplified(nodeId)
+        // Try multiple detection strategies in order:
+        // 1. Prefixed node ID parsing (Flatten Before Build approach)
+        // 2. Namespace parameter (LangGraph streaming approach)
+        // 3. Metadata lookup (fallback)
+        let subgraphInfo: {
+            subgraphFlowId: string
+            parentExecuteFlowNodeId: string
+            subgraphDepth: number
+            executeFlowPreviousNodeIds?: string[]  // For first subgraph node correction
+        } | undefined = this.getSubgraphInfoSimplified(nodeId)
+        if (!subgraphInfo) {
+            // Fallback to namespace/metadata-based detection
+            const legacyContext = this.getSubgraphInfo(nodeId, namespace)
+            if (legacyContext) {
+                subgraphInfo = {
+                    subgraphFlowId: legacyContext.subgraphFlowId,
+                    parentExecuteFlowNodeId: legacyContext.executeFlowNodeId,
+                    subgraphDepth: legacyContext.depth,
+                    executeFlowPreviousNodeIds: legacyContext.previousNodeIds
+                }
+            }
+        }
 
         // Get metadata - either from parent map, subgraph map, or extract from ID
         const nodeMeta = this.getNodeMetadata(nodeId, subgraphInfo)
@@ -235,7 +248,6 @@ export class NodeStatusStreamer {
                 })
             }
             this.executedData.push(executedData)
-            console.log(`[DEBUG NodeStreamer] ADDED to executedData: nodeId=${executedData.nodeId}, name=${executedData.data?.name}`)
 
             // Track node for later use
             if (subgraphInfo) {
@@ -274,7 +286,6 @@ export class NodeStatusStreamer {
         // Direct match: nodeId is exactly in the executeFlowNodeIds set
         // This includes both top-level and nested (prefixed) ExecuteFlow IDs
         if (this.executeFlowNodeIds.has(nodeId)) {
-            console.log(`[DEBUG isExecuteFlowNode] ${nodeId} -> TRUE (direct match in set)`)
             return true
         }
 
@@ -282,11 +293,9 @@ export class NodeStatusStreamer {
         // But ONLY if it exactly matches an executeFlow pattern
         const originalId = stripPrefixes(nodeId)
         if (originalId.startsWith('executeFlowAgentflow') && this.executeFlowNodeIds.has(originalId)) {
-            console.log(`[DEBUG isExecuteFlowNode] ${nodeId} -> TRUE (stripped ${originalId} in set)`)
             return true
         }
 
-        console.log(`[DEBUG isExecuteFlowNode] ${nodeId} -> FALSE (not in set: [${Array.from(this.executeFlowNodeIds).join(', ')}])`)
         return false
     }
 
@@ -677,9 +686,31 @@ export class NodeStatusStreamer {
     private getPreviousNodeIds(
         nodeId: string,
         nodeMeta: { previousNodeIds: string[] } | undefined,
-        subgraphInfo?: { subgraphFlowId: string; parentExecuteFlowNodeId: string; subgraphDepth: number }
+        subgraphInfo?: { subgraphFlowId: string; parentExecuteFlowNodeId: string; subgraphDepth: number; executeFlowPreviousNodeIds?: string[] }
     ): string[] {
-        return nodeMeta?.previousNodeIds || []
+        const ownPreviousNodeIds = nodeMeta?.previousNodeIds || []
+
+        // Helper to correct ExecuteFlow references to their last subgraph node
+        const correctExecuteFlowReferences = (nodeIds: string[]): string[] => {
+            return nodeIds.map(prevId => {
+                const lastSubgraphNode = this.executeFlowToLastNode.get(prevId)
+                return lastSubgraphNode || prevId
+            })
+        }
+
+        // For subgraph nodes with empty previousNodeIds (first node in subgraph),
+        // inherit the ExecuteFlow's previousNodeIds (also correcting any ExecuteFlow refs)
+        if (subgraphInfo && ownPreviousNodeIds.length === 0 && subgraphInfo.executeFlowPreviousNodeIds) {
+            return correctExecuteFlowReferences(subgraphInfo.executeFlowPreviousNodeIds)
+        }
+
+        // For parent nodes that come after an ExecuteFlow, check if we should
+        // connect to the last subgraph node instead of the ExecuteFlow
+        if (!subgraphInfo && ownPreviousNodeIds.length > 0) {
+            return correctExecuteFlowReferences(ownPreviousNodeIds)
+        }
+
+        return ownPreviousNodeIds
     }
 
     // =========================================================================

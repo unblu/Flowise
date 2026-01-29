@@ -12,6 +12,13 @@ import { getPageAndLimitParams } from '../../utils/pagination'
 import { WorkspaceUserErrorMessage, WorkspaceUserService } from '../../unblu/services/workspace-user.service'
 import { QueryRunner } from 'typeorm'
 import { GeneralErrorMessage } from '../../utils/constants'
+import {
+    isObservabilityEnabled,
+    getChatflowSessionSummaries,
+    getSessionTraces as getSessionTracesFromStore,
+    clearChatflowTraces as clearChatflowTracesFromStore,
+    clearSessionTraces as clearSessionTracesFromStore
+} from '../../utils/langgraph/observability'
 
 const checkIfChatflowIsValidForStreaming = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -292,6 +299,150 @@ const getFlattenedChatflow = async (req: Request, res: Response, next: NextFunct
     }
 }
 
+// =============================================================================
+// OBSERVABILITY TRACES ENDPOINTS
+// =============================================================================
+
+/**
+ * Get all trace sessions for a chatflow
+ * Returns a list of session summaries (sessionId, executionCount, timestamps)
+ */
+const getChatflowTraces = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        if (typeof req.params === 'undefined' || !req.params.id) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                `Error: chatflowsController.getChatflowTraces - id not provided!`
+            )
+        }
+
+        // Check if observability is enabled
+        if (!isObservabilityEnabled()) {
+            return res.status(StatusCodes.SERVICE_UNAVAILABLE).json({
+                message: 'Observability is not enabled. Set LANGGRAPH_OBSERVABILITY=true to enable trace collection.'
+            })
+        }
+
+        const chatflowId = req.params.id
+        const sessions = await getChatflowSessionSummaries(chatflowId)
+
+        return res.json({
+            chatflowId,
+            sessions,
+            totalSessions: sessions.length
+        })
+    } catch (error) {
+        next(error)
+    }
+}
+
+/**
+ * Get all traces for a specific session
+ * Returns the full SessionTraces object with all execution traces and steps
+ */
+const getSessionTraces = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        if (typeof req.params === 'undefined' || !req.params.id) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                `Error: chatflowsController.getSessionTraces - chatflow id not provided!`
+            )
+        }
+        if (!req.params.sessionId) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                `Error: chatflowsController.getSessionTraces - sessionId not provided!`
+            )
+        }
+
+        // Check if observability is enabled
+        if (!isObservabilityEnabled()) {
+            return res.status(StatusCodes.SERVICE_UNAVAILABLE).json({
+                message: 'Observability is not enabled. Set LANGGRAPH_OBSERVABILITY=true to enable trace collection.'
+            })
+        }
+
+        const sessionId = req.params.sessionId
+        const traces = await getSessionTracesFromStore(sessionId)
+
+        if (!traces) {
+            return res.status(StatusCodes.NOT_FOUND).json({
+                message: `No traces found for session ${sessionId}`
+            })
+        }
+
+        return res.json(traces)
+    } catch (error) {
+        next(error)
+    }
+}
+
+/**
+ * Clear all traces for a chatflow
+ */
+const clearChatflowTraces = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        if (typeof req.params === 'undefined' || !req.params.id) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                `Error: chatflowsController.clearChatflowTraces - id not provided!`
+            )
+        }
+
+        // Check if observability is enabled
+        if (!isObservabilityEnabled()) {
+            return res.status(StatusCodes.SERVICE_UNAVAILABLE).json({
+                message: 'Observability is not enabled. Set LANGGRAPH_OBSERVABILITY=true to enable trace collection.'
+            })
+        }
+
+        const chatflowId = req.params.id
+        await clearChatflowTracesFromStore(chatflowId)
+
+        return res.json({
+            message: `All traces cleared for chatflow ${chatflowId}`
+        })
+    } catch (error) {
+        next(error)
+    }
+}
+
+/**
+ * Clear all traces for a specific session
+ */
+const clearSessionTraces = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        if (typeof req.params === 'undefined' || !req.params.id) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                `Error: chatflowsController.clearSessionTraces - chatflow id not provided!`
+            )
+        }
+        if (!req.params.sessionId) {
+            throw new InternalFlowiseError(
+                StatusCodes.PRECONDITION_FAILED,
+                `Error: chatflowsController.clearSessionTraces - sessionId not provided!`
+            )
+        }
+
+        // Check if observability is enabled
+        if (!isObservabilityEnabled()) {
+            return res.status(StatusCodes.SERVICE_UNAVAILABLE).json({
+                message: 'Observability is not enabled. Set LANGGRAPH_OBSERVABILITY=true to enable trace collection.'
+            })
+        }
+
+        const sessionId = req.params.sessionId
+        await clearSessionTracesFromStore(sessionId)
+
+        return res.json({
+            message: `All traces cleared for session ${sessionId}`
+        })
+    } catch (error) {
+        next(error)
+    }
+}
+
 export default {
     checkIfChatflowIsValidForStreaming,
     checkIfChatflowIsValidForUploads,
@@ -304,5 +455,10 @@ export default {
     getSinglePublicChatflow,
     getSinglePublicChatbotConfig,
     checkIfChatflowHasChanged,
-    getFlattenedChatflow
+    getFlattenedChatflow,
+    // Observability traces
+    getChatflowTraces,
+    getSessionTraces,
+    clearChatflowTraces,
+    clearSessionTraces
 }

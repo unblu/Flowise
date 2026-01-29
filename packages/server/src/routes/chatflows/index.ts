@@ -23,4 +23,14 @@ router.get('/has-changed/:id/:lastUpdatedDateTime', chatflowsController.checkIfC
 // GET FLATTENED FLOW (for debugging ExecuteFlow nodes)
 router.get('/:id/flattened', checkAnyPermission('chatflows:view,chatflows:update,agentflows:view,agentflows:update'), chatflowsController.getFlattenedChatflow)
 
+// OBSERVABILITY TRACES
+// GET traces - list all sessions with traces for a chatflow
+router.get('/:id/traces', checkAnyPermission('chatflows:view,chatflows:update,agentflows:view,agentflows:update'), chatflowsController.getChatflowTraces)
+// GET traces for a specific session
+router.get('/:id/traces/:sessionId', checkAnyPermission('chatflows:view,chatflows:update,agentflows:view,agentflows:update'), chatflowsController.getSessionTraces)
+// DELETE traces - clear all traces for a chatflow
+router.delete('/:id/traces', checkPermission('chatflows:delete'), chatflowsController.clearChatflowTraces)
+// DELETE traces for a specific session
+router.delete('/:id/traces/:sessionId', checkPermission('chatflows:delete'), chatflowsController.clearSessionTraces)
+
 export default router

@@ -11,7 +11,6 @@ import { Variable } from '../../../database/entities/Variable'
 import { getGlobalVariable } from '../../index'
 import { convertChatHistoryToText } from 'flowise-components'
 import { getWorkspaceSearchOptions } from '../../../unblu/utils/ControllerServiceUtils'
-import { parseNodeId } from '../flattening'
 
 /**
  * Converts HTML to plain text/markdown using TurndownService
@@ -660,7 +659,9 @@ export async function createNodeFunction(
                 baseURL: runtimeOptions.baseURL,
                 orgId: runtimeOptions.orgId,
                 workspaceId: runtimeOptions.workspaceId,
-                analyticHandlers: runtimeOptions.analyticHandlers
+                analyticHandlers: runtimeOptions.analyticHandlers,
+                // Effective node ID (may include subgraph prefix for flattened graphs)
+                effectiveNodeId: nodeId
             })
 
             // Build state update
@@ -668,9 +669,10 @@ export async function createNodeFunction(
                 messages: result.messages || [],
                 state: result.state || {},
                 __nodeOutputs: { [nodeId]: result },
-                // Include node metadata for logging in streaming
+                // Include node metadata for logging/tracing (filtered out before API response)
                 __nodeType: nodeName,
                 __nodeName: nodeLabel || nodeId,
+                __nodeMetadata: result.__nodeMetadata, // Observability: timing, tokens, etc.
                 ...result
             }
 

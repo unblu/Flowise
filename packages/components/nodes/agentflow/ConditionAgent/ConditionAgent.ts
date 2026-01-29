@@ -12,6 +12,7 @@ import {
 } from '../utils'
 import { CONDITION_AGENT_SYSTEM_PROMPT, DEFAULT_SUMMARIZER_TEMPLATE } from '../prompt'
 import { BaseChatModel } from '@langchain/core/language_models/chat_models'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class ConditionAgent_Agentflow implements INode {
     label: string
@@ -257,6 +258,8 @@ class ConditionAgent_Agentflow implements INode {
      * - output: Contains conditions array with isFulfilled flags for routing
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         let llmIds: ICommonObject | undefined
         let analyticHandlers = options.analyticHandlers as AnalyticHandler
 
@@ -378,16 +381,15 @@ class ConditionAgent_Agentflow implements INode {
             if (analyticHandlers && options.parentTraceIds) {
                 const llmLabel = options?.componentNodes?.[model]?.label || model
                 llmIds = await analyticHandlers.onLLMStart(llmLabel, messages, options.parentTraceIds)
+                tracker.setModel(llmLabel)
             }
-
-            // Track execution time
-            const startTime = Date.now()
 
             response = await llmNodeInstance.invoke(messages, { signal: abortController?.signal })
 
-            // Calculate execution time
-            const endTime = Date.now()
-            const timeDelta = endTime - startTime
+            // Capture token usage from response
+            if (response.usage_metadata) {
+                tracker.addTokenUsage(response.usage_metadata)
+            }
 
             // End analytics tracking
             if (analyticHandlers && llmIds) {
@@ -443,13 +445,9 @@ class ConditionAgent_Agentflow implements INode {
                 state,
                 output: {
                     conditions,
-                    content: typeof response.content === 'string' ? response.content : JSON.stringify(response.content),
-                    timeMetadata: {
-                        start: startTime,
-                        end: endTime,
-                        delta: timeDelta
-                    }
+                    content: typeof response.content === 'string' ? response.content : JSON.stringify(response.content)
                 },
+                __nodeMetadata: tracker.finish(),
                 // Additional fields for UI Execution display (backwards compatible)
                 input: { messages: messagesWithFileReferences }
             }

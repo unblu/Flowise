@@ -80,7 +80,6 @@ export class NativeLangGraphBuilder {
 
         // Only flatten at the root level (parentFlowStack is empty or undefined)
         if (!parentFlowStack || parentFlowStack.length === 0) {
-            console.log(`[DEBUG nativeBuilder] Starting flattening for flow ${chatflowId}`)
             const flattenResult = await this.flowFlattener!.flatten(
                 flowData,
                 chatflowId,
@@ -88,9 +87,7 @@ export class NativeLangGraphBuilder {
             )
             flattenedFlowData = flattenResult.flowData
             subgraphMetadata = flattenResult.subgraphMetadata
-            console.log(`[DEBUG nativeBuilder] Flattening done. Nodes: ${flattenedFlowData.nodes.length}, Subgraphs: ${subgraphMetadata.length}`)
-        } else {
-            console.log(`[DEBUG nativeBuilder] Skipping flattening (parentFlowStack not empty): ${JSON.stringify(parentFlowStack)}`)
+            logger.debug(`[LangGraph] Flattening done. Nodes: ${flattenedFlowData.nodes.length}, Subgraphs: ${subgraphMetadata.length}`)
         }
 
         const { nodes, edges } = flattenedFlowData
@@ -126,11 +123,6 @@ export class NativeLangGraphBuilder {
 
         // Log graph build complete
         lgLog.graph.buildComplete(chatflowId, 0, logCtx)
-
-        console.log(`\n[DEBUG nativeBuilder] ========== GRAPH BUILD COMPLETE ==========`)
-        console.log(`[DEBUG nativeBuilder] Total nodes in graph: ${nodes.length}`)
-        console.log(`[DEBUG nativeBuilder] Subgraph metadata count: ${subgraphMetadata.length}`)
-        console.log(`[DEBUG nativeBuilder] ==============================================\n`)
 
         return {
             compiledGraph: graph,
@@ -169,28 +161,18 @@ export class NativeLangGraphBuilder {
         nodes: any[],
         context: NativeGraphBuildContext
     ): Promise<void> {
-        console.log(`[DEBUG nativeBuilder] addNodesToGraph: ${nodes.length} nodes to add`)
         for (const node of nodes) {
             const nodeId = node.id
             const nodeName = node.data.name
 
-            try {
-                // Skip ExecuteFlow nodes - they should have been expanded during flattening
-                // If we encounter one here, it means flattening wasn't applied (shouldn't happen)
-                if (nodeName === 'executeFlowAgentflow') {
-                    console.log(`[DEBUG nativeBuilder] SKIPPING ExecuteFlow node: ${nodeId}`)
-                    logger.warn(`[LangGraph] ExecuteFlow node ${nodeId} found after flattening - skipping`)
-                    continue
-                }
-
-                console.log(`[DEBUG nativeBuilder] ADDING node: ${nodeId} (${nodeName})`)
-                // Create and add the node function
-                const nodeFunction = await createNodeFunction(node, context)
-                graph.addNode(nodeId, nodeFunction)
-            } catch (error: any) {
-                logger.error(`[LangGraph] Error adding node ${nodeId} (${nodeName}): ${error.message}`)
-                throw error
+            // Skip ExecuteFlow nodes - they should have been expanded during flattening
+            if (nodeName === 'executeFlowAgentflow') {
+                logger.warn(`[LangGraph] ExecuteFlow node ${nodeId} found after flattening - skipping`)
+                continue
             }
+
+            const nodeFunction = await createNodeFunction(node, context)
+            graph.addNode(nodeId, nodeFunction)
         }
     }
 

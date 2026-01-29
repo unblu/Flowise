@@ -3,6 +3,7 @@ import { AIMessage, BaseMessageLike, HumanMessage } from '@langchain/core/messag
 import { ICommonObject, IHumanInput, INode, INodeData, INodeParams, INodeOutputsValue } from '../../../../src/Interface'
 import { getStateFromInput, getMessagesFromInput } from '../../utils'
 import { UnbluMessageUtils, IQuickReply } from '../UnbluMessageBase'
+import { createNodeMetadataTracker } from '../../nodeMetadata'
 
 /**
  * TextPostMessageData structure following Unblu REST API format
@@ -136,6 +137,8 @@ class UnbluTextMessage_Agentflow implements INode {
      * - If waitForResponse is disabled: returns the text message immediately (Quick Replies are just displayed)
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         // Extract inputs
         const text = (nodeData.inputs?.text as string) || ''
         const textType = (nodeData.inputs?.textType as 'SIMPLE_TEXT' | 'MARKDOWN') || 'SIMPLE_TEXT'
@@ -188,10 +191,11 @@ class UnbluTextMessage_Agentflow implements INode {
         // If waitForResponse is enabled, use interrupt pattern to pause workflow
         if (waitForResponse) {
             // Build the interrupt payload
+            // Use effectiveNodeId if available (includes subgraph prefix for flattened graphs)
             const interruptPayload = {
                 description: text,
                 messageData: messageData,
-                nodeId: nodeData.id,
+                nodeId: options.effectiveNodeId || nodeData.id,
                 // Include quick replies if available (shown as buttons in UI)
                 quickReplies: hasQuickReplies ? quickReplies : undefined,
                 // Enable free-form text input - user can type OR click quick reply
@@ -229,6 +233,7 @@ class UnbluTextMessage_Agentflow implements INode {
                         userResponse: userResponse
                     }
                 },
+                __nodeMetadata: tracker.finish(),
                 input: { ...inputData, messages: allMessages },
                 chatHistory: [
                     { role: 'assistant', content: text },
@@ -250,6 +255,7 @@ class UnbluTextMessage_Agentflow implements INode {
                     ...messageData
                 }
             },
+            __nodeMetadata: tracker.finish(),
             input: inputData,
             chatHistory: [{ role: 'assistant', content: text }]
         }

@@ -1,6 +1,7 @@
 import { ICommonObject, IDatabaseEntity, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
 import { DataSource } from 'typeorm'
 import { getStateFromInput, getMessagesFromInput, getUserInputFromInput } from '../utils'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class ExecuteFlow_Agentflow implements INode {
     label: string
@@ -99,6 +100,8 @@ class ExecuteFlow_Agentflow implements INode {
      * - messages: Current messages (will be passed to subgraph)
      */
     async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const inputQuestion = nodeData.inputs?.executeFlowInput as string
 
         // Get current state and messages from LangGraph input
@@ -129,7 +132,9 @@ class ExecuteFlow_Agentflow implements INode {
         return {
             state: currentState,
             messages: messages,
-            __userInput: updatedInput.__userInput
+            __userInput: updatedInput.__userInput,
+            output: {},
+            __nodeMetadata: tracker.finish()
         }
     }
 }

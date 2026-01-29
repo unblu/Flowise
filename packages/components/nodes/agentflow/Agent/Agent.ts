@@ -14,7 +14,8 @@ import {
 import { AIMessage, AIMessageChunk, BaseMessageLike, MessageContentText } from '@langchain/core/messages'
 import { AnalyticHandler } from '../../../src/handler'
 import { DEFAULT_SUMMARIZER_TEMPLATE } from '../prompt'
-import { ILLMMessage } from '../Interface.Agentflow'
+import { ILLMMessage, INodeExecutionMetadata } from '../Interface.Agentflow'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 import { Tool } from '@langchain/core/tools'
 import { ARTIFACTS_PREFIX, SOURCE_DOCUMENTS_PREFIX, TOOL_ARGS_PREFIX } from '../../../src/agents'
 import { flatten } from 'lodash'
@@ -556,6 +557,9 @@ class Agent_Agentflow implements INode {
      * - output: Agent execution metadata (tools, tokens, etc.)
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        // Initialize metadata tracker at the start of execution
+        const tracker = createNodeMetadataTracker()
+
         let llmIds: ICommonObject | undefined
         let analyticHandlers = options.analyticHandlers as AnalyticHandler
 
@@ -966,8 +970,9 @@ class Agent_Agentflow implements INode {
                 llmIds = await analyticHandlers.onLLMStart(llmLabel, messages, options.parentTraceIds)
             }
 
-            // Track execution time
-            const startTime = Date.now()
+            // Set model info for metadata tracking
+            const llmLabel = options?.componentNodes?.[model]?.label || model
+            tracker.setModel(llmLabel)
 
             // Get initial response from LLM
             const sseStreamer: IServerSideEventStreamer | undefined = options.sseStreamer
@@ -1098,9 +1103,26 @@ class Agent_Agentflow implements INode {
                 sseStreamer.streamTokenEvent(chatId, finalResponse)
             }
 
-            // Calculate execution time
-            const endTime = Date.now()
-            const timeDelta = endTime - startTime
+            // Capture token usage (including accumulated tokens from tool calls)
+            if (response.usage_metadata) {
+                const originalTokens = response.usage_metadata.total_tokens || 0
+                tracker.addTokenUsage({
+                    ...response.usage_metadata,
+                    total_tokens: originalTokens + additionalTokens,
+                    tool_call_tokens: additionalTokens
+                })
+            } else if (additionalTokens > 0) {
+                // If no original usage metadata but we have tool tokens
+                tracker.addTokenUsage({
+                    total_tokens: additionalTokens,
+                    tool_call_tokens: additionalTokens
+                })
+            }
+
+            // Capture tool calls from response
+            if (response.tool_calls && response.tool_calls.length > 0) {
+                tracker.addToolCalls(response.tool_calls)
+            }
 
             // Update flow state if needed
             let newState = { ...state }
@@ -1164,17 +1186,16 @@ class Agent_Agentflow implements INode {
                 finalResponse = await this.processSandboxLinks(finalResponse, options.baseURL, options.chatflowid, chatId)
             }
 
+            // Finish tracking and get all metadata
+            const metadata = tracker.finish()
+
             const output = this.prepareOutputObject(
                 response,
                 availableTools,
                 finalResponse,
-                startTime,
-                endTime,
-                timeDelta,
                 usedTools,
                 sourceDocuments,
                 artifacts,
-                additionalTokens,
                 isWaitingForHumanInput,
                 fileAnnotations
             )
@@ -1237,6 +1258,7 @@ class Agent_Agentflow implements INode {
                 messages: responseMessages,
                 state: newState,
                 output,
+                __nodeMetadata: metadata,
                 // Additional fields for UI Execution display (backwards compatible)
                 input: {
                     messages: messagesWithFileReferences,
@@ -1583,49 +1605,20 @@ class Agent_Agentflow implements INode {
     }
 
     /**
-     * Prepares the output object with response and metadata
+     * Prepares the output object with response (metadata is returned separately as __nodeMetadata)
      */
     private prepareOutputObject(
         response: AIMessageChunk,
         availableTools: ISimpliefiedTool[],
         finalResponse: string,
-        startTime: number,
-        endTime: number,
-        timeDelta: number,
         usedTools: IUsedTool[],
         sourceDocuments: Array<any>,
         artifacts: any[],
-        additionalTokens: number = 0,
         isWaitingForHumanInput: boolean = false,
         fileAnnotations: any[] = []
     ): any {
         const output: any = {
-            content: finalResponse,
-            timeMetadata: {
-                start: startTime,
-                end: endTime,
-                delta: timeDelta
-            }
-        }
-
-        if (response.tool_calls) {
-            output.calledTools = response.tool_calls
-        }
-
-        // Include token usage metadata with accumulated tokens from tool calls
-        if (response.usage_metadata) {
-            const originalTokens = response.usage_metadata.total_tokens || 0
-            output.usageMetadata = {
-                ...response.usage_metadata,
-                total_tokens: originalTokens + additionalTokens,
-                tool_call_tokens: additionalTokens
-            }
-        } else if (additionalTokens > 0) {
-            // If no original usage metadata but we have tool tokens
-            output.usageMetadata = {
-                total_tokens: additionalTokens,
-                tool_call_tokens: additionalTokens
-            }
+            content: finalResponse
         }
 
         if (response.response_metadata) {

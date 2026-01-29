@@ -17,6 +17,7 @@ import VpnLockOutlinedIcon from '@mui/icons-material/VpnLockOutlined'
 import MicNoneOutlinedIcon from '@mui/icons-material/MicNoneOutlined'
 import ExportTemplateOutlinedIcon from '@mui/icons-material/BookmarksOutlined'
 import AccountTreeIcon from '@mui/icons-material/AccountTree'
+import TimelineIcon from '@mui/icons-material/Timeline'
 import Button from '@mui/material/Button'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import { IconX } from '@tabler/icons-react'
@@ -39,6 +40,7 @@ import AllowedDomainsDialog from '../dialog/AllowedDomainsDialog'
 import SpeechToTextDialog from '../dialog/SpeechToTextDialog'
 import ExportAsTemplateDialog from '@/ui-component/dialog/ExportAsTemplateDialog'
 import ViewFlattenedDialog from '@/ui-component/dialog/ViewFlattenedDialog'
+import ViewTracesDialog from '@/ui-component/dialog/ViewTracesDialog'
 
 const StyledMenu = styled((props) => (
     <Menu
@@ -105,6 +107,9 @@ export default function FlowListMenu({ chatflow, isAgentCanvas, isAgentflowV2, s
     const [viewFlattenedDialogOpen, setViewFlattenedDialogOpen] = useState(false)
     const [viewFlattenedDialogProps, setViewFlattenedDialogProps] = useState({})
 
+    const [viewTracesDialogOpen, setViewTracesDialogOpen] = useState(false)
+    const [viewTracesDialogProps, setViewTracesDialogProps] = useState({})
+
     const title = isAgentCanvas ? 'Agents' : 'Chatflow'
 
     const handleClick = (event) => {
@@ -143,6 +148,14 @@ export default function FlowListMenu({ chatflow, isAgentCanvas, isAgentflowV2, s
             chatflow: chatflow
         })
         setViewFlattenedDialogOpen(true)
+    }
+
+    const handleViewTraces = () => {
+        setAnchorEl(null)
+        setViewTracesDialogProps({
+            chatflow: chatflow
+        })
+        setViewTracesDialogOpen(true)
     }
 
     const handleFlowChatFeedback = () => {
@@ -370,6 +383,16 @@ export default function FlowListMenu({ chatflow, isAgentCanvas, isAgentflowV2, s
                         View Flattened
                     </PermissionMenuItem>
                 )}
+                {isAgentflowV2 && (
+                    <PermissionMenuItem
+                        permissionId={isAgentCanvas ? 'agentflows:view' : 'chatflows:view'}
+                        onClick={handleViewTraces}
+                        disableRipple
+                    >
+                        <TimelineIcon />
+                        View Traces
+                    </PermissionMenuItem>
+                )}
                 <PermissionMenuItem permissionId={'templates:flowexport'} onClick={handleExportTemplate} disableRipple>
                     <ExportTemplateOutlinedIcon />
                     Save As Template
@@ -473,6 +496,13 @@ export default function FlowListMenu({ chatflow, isAgentCanvas, isAgentflowV2, s
                     show={viewFlattenedDialogOpen}
                     dialogProps={viewFlattenedDialogProps}
                     onCancel={() => setViewFlattenedDialogOpen(false)}
+                />
+            )}
+            {viewTracesDialogOpen && (
+                <ViewTracesDialog
+                    show={viewTracesDialogOpen}
+                    dialogProps={viewTracesDialogProps}
+                    onCancel={() => setViewTracesDialogOpen(false)}
                 />
             )}
         </div>
