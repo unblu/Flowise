@@ -6,6 +6,8 @@ import { vscodeDark } from '@uiw/codemirror-theme-vscode'
 import { sublime } from '@uiw/codemirror-theme-sublime'
 import { EditorView } from '@codemirror/view'
 import { useTheme } from '@mui/material/styles'
+import { autocompletion } from '@codemirror/autocomplete'
+import { useMemo } from 'react'
 
 export const CodeEditor = ({
     value,
@@ -16,9 +18,40 @@ export const CodeEditor = ({
     disabled = false,
     autoFocus = false,
     basicSetup = {},
+    completions = [],
     onValueChange
 }) => {
     const colorTheme = useTheme()
+
+    // Create autocompletion extension with custom completions
+    const autocompleteExtension = useMemo(() => {
+        if (!completions || completions.length === 0) {
+            return []
+        }
+
+        const customCompletionSource = (context) => {
+            // Match word characters and $ prefix
+            const word = context.matchBefore(/[$\w.]*/)
+            if (!word || (word.from === word.to && !context.explicit)) {
+                return null
+            }
+
+            return {
+                from: word.from,
+                options: completions.map((item) => ({
+                    label: item.label,
+                    type: item.type || 'variable',
+                    info: item.info || undefined,
+                    detail: item.detail || undefined
+                }))
+            }
+        }
+
+        return autocompletion({
+            override: [customCompletionSource],
+            activateOnTyping: true
+        })
+    }, [completions])
 
     const customStyle = EditorView.baseTheme({
         '&': {
@@ -47,7 +80,12 @@ export const CodeEditor = ({
             value={value}
             height={height ?? 'calc(100vh - 220px)'}
             theme={theme === 'dark' ? (lang === 'js' ? vscodeDark : sublime) : 'none'}
-            extensions={[lang === 'js' ? javascript({ jsx: true }) : json(), EditorView.lineWrapping, customStyle]}
+            extensions={[
+                lang === 'js' ? javascript({ jsx: true }) : json(),
+                EditorView.lineWrapping,
+                customStyle,
+                autocompleteExtension
+            ].flat()}
             onChange={onValueChange}
             readOnly={disabled}
             editable={!disabled}
@@ -67,5 +105,13 @@ CodeEditor.propTypes = {
     disabled: PropTypes.bool,
     autoFocus: PropTypes.bool,
     basicSetup: PropTypes.object,
+    completions: PropTypes.arrayOf(
+        PropTypes.shape({
+            label: PropTypes.string.isRequired,
+            type: PropTypes.string,
+            info: PropTypes.string,
+            detail: PropTypes.string
+        })
+    ),
     onValueChange: PropTypes.func
 }
