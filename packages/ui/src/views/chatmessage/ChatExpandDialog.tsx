@@ -1,15 +1,30 @@
 import { createPortal } from 'react-dom'
 import PropTypes from 'prop-types'
-import { useSelector } from 'react-redux'
 
-import { Dialog, DialogContent, DialogTitle, Button } from '@mui/material'
+import { Dialog, DialogContent, DialogTitle, Box, Typography, IconButton } from '@mui/material'
 import ChatMessage from './ChatMessage'
-import { StyledButton } from '@/ui-component/button/StyledButton'
-import { IconEraser } from '@tabler/icons-react'
+import { IconEraser, IconArrowsMinimize, IconX } from '@tabler/icons-react'
 
-const ChatExpandDialog = ({ show, dialogProps, isAgentCanvas, onClear, onCancel, previews, setPreviews }) => {
+const titleStyle = {
+    fontFamily: '"Rubik", sans-serif',
+    fontWeight: 500,
+    fontSize: '14px',
+    lineHeight: '20px',
+    color: '#26337c'
+}
+
+const iconButtonBase = {
+    color: '#5c5f6a',
+    '&:hover': { color: '#26337c', backgroundColor: 'rgba(38, 51, 124, 0.1)' }
+}
+
+const iconButtonDanger = {
+    color: '#5c5f6a',
+    '&:hover': { color: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.1)' }
+}
+
+function ChatExpandDialog({ show, dialogProps, isAgentCanvas, onClear, onCollapse, onCancel, previews, setPreviews }) {
     const portalElement = document.getElementById('portal')
-    const customization = useSelector((state) => state.customization)
 
     const component = show ? (
         <Dialog
@@ -22,26 +37,20 @@ const ChatExpandDialog = ({ show, dialogProps, isAgentCanvas, onClear, onCancel,
             sx={{ overflow: 'visible' }}
         >
             <DialogTitle sx={{ fontSize: '1rem', p: 1.5 }} id='alert-dialog-title'>
-                <div style={{ display: 'flex', flexDirection: 'row' }}>
-                    {dialogProps.title}
-                    <div style={{ flex: 1 }}></div>
-                    {customization.isDarkMode && (
-                        <StyledButton
-                            variant='outlined'
-                            color='error'
-                            title='Clear Conversation'
-                            onClick={onClear}
-                            startIcon={<IconEraser />}
-                        >
-                            Clear Chat
-                        </StyledButton>
-                    )}
-                    {!customization.isDarkMode && (
-                        <Button variant='outlined' color='error' title='Clear Conversation' onClick={onClear} startIcon={<IconEraser />}>
-                            Clear Chat
-                        </Button>
-                    )}
-                </div>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Typography sx={titleStyle}>Preview</Typography>
+                    <Box sx={{ display: 'flex', gap: '4px' }}>
+                        <IconButton size='small' onClick={onClear} title='Clear Chat History' sx={iconButtonDanger}>
+                            <IconEraser size={18} />
+                        </IconButton>
+                        <IconButton size='small' onClick={onCollapse} title='Collapse' sx={iconButtonBase}>
+                            <IconArrowsMinimize size={18} />
+                        </IconButton>
+                        <IconButton size='small' onClick={onCancel} title='Close' sx={iconButtonBase}>
+                            <IconX size={18} />
+                        </IconButton>
+                    </Box>
+                </Box>
             </DialogTitle>
             <DialogContent
                 className='cloud-dialog-wrapper'
@@ -67,6 +76,7 @@ ChatExpandDialog.propTypes = {
     dialogProps: PropTypes.object,
     isAgentCanvas: PropTypes.bool,
     onClear: PropTypes.func,
+    onCollapse: PropTypes.func,
     onCancel: PropTypes.func,
     previews: PropTypes.array,
     setPreviews: PropTypes.func
