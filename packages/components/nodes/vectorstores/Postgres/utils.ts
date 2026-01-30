@@ -13,7 +13,16 @@ export function getPort(nodeData?: INodeData) {
 }
 
 export function getSSL(nodeData?: INodeData) {
-    return defaultChain(nodeData?.inputs?.ssl, process.env.POSTGRES_VECTORSTORE_SSL, false)
+    const sslEnabled = defaultChain(nodeData?.inputs?.ssl, process.env.POSTGRES_VECTORSTORE_SSL, false)
+    const isSsl = sslEnabled === true || sslEnabled === 'true';
+
+    if (!isSsl) {
+        return false;
+    }
+
+    return {
+        rejectUnauthorized: process.env.POSTGRES_VECTORSTORE_SSL_REJECT_UNAUTHORIZED === 'true'
+    };
 }
 
 export function getTableName(nodeData?: INodeData) {
