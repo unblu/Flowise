@@ -30,6 +30,79 @@ export function validateChatflowType(type: ChatflowType | undefined) {
         throw new InternalFlowiseError(StatusCodes.BAD_REQUEST, ChatflowErrorMessage.INVALID_CHATFLOW_TYPE)
 }
 
+/**
+ * Sanitizes edges in flowData to ensure they reference valid output anchors.
+ * This prevents orphaned edges when scenarios are deleted from ConditionAgent nodes.
+ *
+ * For ConditionAgent nodes:
+ * - conditionAgentflow: has N scenarios + 1 ELSE output (total: N+1 outputs)
+ * - conditionAgentAgentflow: has N scenarios (total: N outputs)
+ *
+ * Edges with sourceHandle indices >= max valid index are removed.
+ */
+function sanitizeFlowDataEdges(flowData: string): string {
+    try {
+        const parsedFlowData: IReactFlowObject = JSON.parse(flowData)
+        const nodes = parsedFlowData.nodes || []
+        const edges = parsedFlowData.edges || []
+
+        // Build a map of ConditionAgent nodes to their max valid output index
+        const conditionNodeMaxIndices = new Map<string, number>()
+
+        for (const node of nodes) {
+            const nodeName = node.data?.name
+            if (nodeName !== 'conditionAgentflow' && nodeName !== 'conditionAgentAgentflow') continue
+
+            // conditionAgentflow uses 'conditions', conditionAgentAgentflow uses 'conditionAgentScenarios'
+            const scenariosKey = nodeName === 'conditionAgentflow' ? 'conditions' : 'conditionAgentScenarios'
+            const scenarios = node.data?.inputs?.[scenariosKey] || []
+            const scenarioCount = Array.isArray(scenarios) ? scenarios.length : 0
+
+            // Both node types have N scenarios + 1 Else output
+            // Max valid index = scenarioCount (scenarios are 0..N-1, else is at index N)
+            conditionNodeMaxIndices.set(node.id, scenarioCount)
+        }
+
+        if (conditionNodeMaxIndices.size === 0) {
+            return flowData
+        }
+
+        // Filter out edges that reference invalid output indices
+        const sanitizedEdges = edges.filter((edge) => {
+            if (!edge.sourceHandle) return true
+
+            const maxValidIndex = conditionNodeMaxIndices.get(edge.source)
+            if (maxValidIndex === undefined) return true
+
+            // Extract the output index from sourceHandle (e.g., "nodeId-output-2" -> 2)
+            const match = edge.sourceHandle.match(/-output-(\d+)$/)
+            if (!match) return true
+
+            const outputIndex = parseInt(match[1], 10)
+            if (outputIndex > maxValidIndex) {
+                logger.debug(
+                    `[ChatflowService] Removing orphaned edge: sourceHandle=${edge.sourceHandle}, maxValidIndex=${maxValidIndex}`
+                )
+                return false
+            }
+
+            return true
+        })
+
+        if (sanitizedEdges.length === edges.length) {
+            return flowData
+        }
+
+        logger.info(`[ChatflowService] Sanitized ${edges.length - sanitizedEdges.length} orphaned edge(s) from flowData`)
+        parsedFlowData.edges = sanitizedEdges
+        return JSON.stringify(parsedFlowData)
+    } catch (error) {
+        // If parsing fails, return original flowData to avoid breaking the save
+        logger.warn(`[ChatflowService] Failed to sanitize flowData edges: ${getErrorMessage(error)}`)
+        return flowData
+    }
+}
+
 // Check if chatflow valid for streaming
 const checkIfChatflowIsValidForStreaming = async (chatflowId: string): Promise<any> => {
     try {
@@ -271,6 +344,11 @@ const saveChatflow = async (
     validateChatflowType(newChatFlow.type)
     const appServer = getRunningExpressApp()
 
+    // Sanitize edges to remove orphaned references from deleted scenarios
+    if (newChatFlow.flowData) {
+        newChatFlow.flowData = sanitizeFlowDataEdges(newChatFlow.flowData)
+    }
+
     let dbResponse: ChatFlow
     if (containsBase64File(newChatFlow)) {
         // we need a 2-step process, as we need to save the chatflow first and then update the file paths
@@ -344,6 +422,12 @@ const updateChatflow = async (
     } else {
         updateChatFlow.type = chatflow.type
     }
+
+    // Sanitize edges to remove orphaned references from deleted scenarios
+    if (updateChatFlow.flowData) {
+        updateChatFlow.flowData = sanitizeFlowDataEdges(updateChatFlow.flowData)
+    }
+
     const newDbChatflow = appServer.AppDataSource.getRepository(ChatFlow).merge(chatflow, updateChatFlow)
     await _checkAndUpdateDocumentStoreUsage(newDbChatflow, chatflow.workspaceId)
     const dbResponse = await appServer.AppDataSource.getRepository(ChatFlow).save(newDbChatflow)

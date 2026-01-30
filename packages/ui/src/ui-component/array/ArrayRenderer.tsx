@@ -97,11 +97,10 @@ export const ArrayRenderer = ({ inputParam, data, disabled, isDocStore = false }
         setItemParameters(initialItemParameters)
     }, [data, inputParam])
 
-    const updateOutputAnchors = (items, type, indexToDelete) => {
-        // Skip output anchor updates for DocStore context
-        if (isDocStore || !reactFlowInstance) return
+    const isConditionAgentNode = data.name === 'conditionAgentflow' || data.name === 'conditionAgentAgentflow'
 
-        if (data.name !== 'conditionAgentflow' && data.name !== 'conditionAgentAgentflow') return
+    const updateOutputAnchors = (items, type, indexToDelete) => {
+        if (isDocStore || !reactFlowInstance || !isConditionAgentNode) return
 
         const updatedOutputs = items.map((_, i) => ({
             id: `${data.id}-output-${i}`,
@@ -110,7 +109,7 @@ export const ArrayRenderer = ({ inputParam, data, disabled, isDocStore = false }
             description: `Condition ${i}`
         }))
 
-        // always append additional output anchor for ELSE for condition
+        // Append ELSE output anchor for conditionAgentflow nodes
         if (data.name === 'conditionAgentflow') {
             updatedOutputs.push({
                 id: `${data.id}-output-${items.length}`,
@@ -121,38 +120,42 @@ export const ArrayRenderer = ({ inputParam, data, disabled, isDocStore = false }
         }
         data.outputAnchors = updatedOutputs
 
-        const nodes = reactFlowInstance.getNodes()
-
-        // Update the current node with new output anchors
-        const updatedNodes = nodes.map((node) => {
-            if (node.id === data.id) {
-                return {
-                    ...node,
-                    data: {
-                        ...node.data,
-                        outputAnchors: updatedOutputs
-                    }
+        reactFlowInstance.setNodes((nodes) =>
+            nodes.map((node) => {
+                if (node.id === data.id) {
+                    return { ...node, data: { ...node.data, outputAnchors: updatedOutputs } }
                 }
-            }
-            return node
-        })
-
-        reactFlowInstance.setNodes(updatedNodes)
-
-        // Update edges if an item is deleted
-        if (type === 'DELETE') {
-            const edges = reactFlowInstance.getEdges()
-            const updatedEdges = edges.filter((edge) => {
-                if (edge.sourceHandle && edge.sourceHandle.includes(data.id)) {
-                    const sourceHandleIndex = edge.sourceHandle.split('-').pop()
-                    if (sourceHandleIndex === indexToDelete.toString()) {
-                        return false
-                    }
-                }
-                return true
+                return node
             })
-            reactFlowInstance.setEdges(updatedEdges)
-        }
+        )
+
+        if (type !== 'DELETE') return
+
+        // Remove edges pointing to deleted scenario and reindex remaining edges
+        const edges = reactFlowInstance.getEdges()
+        const nodeIdPrefix = `${data.id}-output-`
+
+        const updatedEdges = edges
+            .filter((edge) => {
+                if (!edge.sourceHandle?.startsWith(nodeIdPrefix)) return true
+                const outputIndex = parseInt(edge.sourceHandle.slice(nodeIdPrefix.length), 10)
+                return outputIndex !== indexToDelete
+            })
+            .map((edge) => {
+                if (!edge.sourceHandle?.startsWith(nodeIdPrefix)) return edge
+
+                const outputIndex = parseInt(edge.sourceHandle.slice(nodeIdPrefix.length), 10)
+                if (outputIndex <= indexToDelete) return edge
+
+                const newIndex = outputIndex - 1
+                return {
+                    ...edge,
+                    sourceHandle: `${nodeIdPrefix}${newIndex}`,
+                    data: { ...edge.data, edgeLabel: newIndex.toString() }
+                }
+            })
+
+        reactFlowInstance.setEdges(updatedEdges)
     }
 
     // Handler for adding new array items
@@ -204,7 +207,7 @@ export const ArrayRenderer = ({ inputParam, data, disabled, isDocStore = false }
         updateOutputAnchors(updatedArrayItems, 'DELETE', indexToDelete)
     }
 
-    const isDeleteButtonVisible = (data.name !== 'conditionAgentflow' && data.name !== 'conditionAgentAgentflow') || arrayItems.length > 1
+    const isDeleteButtonVisible = !isConditionAgentNode || arrayItems.length > 1
 
     return (
         <>
