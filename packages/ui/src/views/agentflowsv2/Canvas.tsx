@@ -64,6 +64,11 @@ import { FLOWISE_CREDENTIAL_ID, AGENTFLOW_ICONS } from '@/store/constant'
 const nodeTypes = { agentFlow: CanvasNode, stickyNote: StickyNote, iteration: IterationNode }
 const edgeTypes = { agentFlow: AgentFlowEdge }
 
+const NODE_TYPE_MAP: Record<string, string> = {
+    Iteration: 'iteration',
+    StickyNote: 'stickyNote'
+}
+
 // ==============================|| CANVAS ||============================== //
 
 const AgentflowCanvas = () => {
@@ -467,6 +472,103 @@ const AgentflowCanvas = () => {
         [reactFlowInstance]
     )
 
+    /**
+     * Handle double-click on a node item in AddNodesPopup to add it to the canvas.
+     * The new node is placed to the right of existing nodes.
+     */
+    const handleDoubleClickToAddNode = useCallback(
+        (nodeData: any) => {
+            if (!reactFlowInstance) return
+
+            const currentNodes = reactFlowInstance.getNodes()
+
+            // 1. Validate: Only one start node is allowed
+            const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
+            if (startNodeNames.includes(nodeData.name) && currentNodes.find((node) => startNodeNames.includes(node.data.name))) {
+                enqueueSnackbar({
+                    message: 'Only one start node is allowed',
+                    options: {
+                        key: new Date().getTime() + Math.random(),
+                        variant: 'error',
+                        persist: true,
+                        action: (key) => (
+                            <Button style={{ color: 'white' }} onClick={() => closeSnackbar(key)}>
+                                <IconX />
+                            </Button>
+                        )
+                    }
+                })
+                return
+            }
+
+            // 2. Calculate position: right of the rightmost node, vertically centered
+            const DEFAULT_NODE_WIDTH = 280
+            const HORIZONTAL_GAP = 100
+
+            let position = { x: 100, y: 200 } // Default for empty canvas
+
+            if (currentNodes.length > 0) {
+                // Find the rightmost edge and average Y of top-level nodes
+                let maxRight = -Infinity
+                let totalY = 0
+                let nodeCount = 0
+
+                for (const node of currentNodes) {
+                    // Skip child nodes (inside iteration nodes)
+                    if (node.parentNode) continue
+
+                    const nodeWidth = node.width || DEFAULT_NODE_WIDTH
+                    const rightEdge = node.position.x + nodeWidth
+                    if (rightEdge > maxRight) {
+                        maxRight = rightEdge
+                    }
+
+                    totalY += node.position.y
+                    nodeCount++
+                }
+
+                const avgY = nodeCount > 0 ? totalY / nodeCount : 200
+                position = {
+                    x: maxRight + HORIZONTAL_GAP,
+                    y: avgY
+                }
+            }
+
+            // 3. Create the new node
+            const newNodeId = getUniqueNodeId(nodeData, currentNodes)
+            const newNodeLabel = getUniqueNodeLabel(nodeData, currentNodes)
+            const nodeType = NODE_TYPE_MAP[nodeData.type] || 'agentFlow'
+
+            const newNode = {
+                id: newNodeId,
+                position,
+                type: nodeType,
+                data: { ...initNode(nodeData, newNodeId, true), label: newNodeLabel }
+            }
+
+            // 4. Update state - add new node and select it
+            setNodes((nds) =>
+                [...(nds ?? []), newNode].map((node) => ({
+                    ...node,
+                    data: {
+                        ...node.data,
+                        selected: node.id === newNodeId
+                    }
+                }))
+            )
+            setSelectedNode(newNode)
+
+            // 5. Fit view with animation to show the new node
+            setTimeout(() => {
+                reactFlowInstance.fitView({ duration: 300, padding: 0.2 })
+            }, 50)
+
+            setDirty()
+        },
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [reactFlowInstance]
+    )
+
     const syncNodes = () => {
         const componentNodes = canvas.componentNodes
 
@@ -719,10 +821,10 @@ const AgentflowCanvas = () => {
                 {/* Add Nodes Popup - anchored to the Add nodes button */}
                 <AddNodesPopup
                     nodesData={getNodesApi.data}
-                    node={selectedNode}
                     anchorEl={toolbarRef.current?.addNodesButton}
                     open={addNodesOpen}
                     onClose={() => setAddNodesOpen(false)}
+                    onNodeDoubleClick={handleDoubleClickToAddNode}
                 />
 
                 {/* Canvas Content */}

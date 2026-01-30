@@ -1,6 +1,5 @@
-import { useState, useEffect, memo, useRef, useMemo } from 'react'
+import { useState, useEffect, memo, useRef } from 'react'
 import { useDispatch } from 'react-redux'
-import PropTypes from 'prop-types'
 
 // material-ui
 import {
@@ -8,12 +7,12 @@ import {
     AccordionSummary,
     AccordionDetails,
     Box,
+    IconButton,
     InputAdornment,
     OutlinedInput,
     Paper,
     Popper,
-    Typography,
-    ClickAwayListener
+    Typography
 } from '@mui/material'
 
 // third-party
@@ -23,7 +22,7 @@ import PerfectScrollbar from 'react-perfect-scrollbar'
 import Transitions from '@/ui-component/extended/Transitions'
 
 // icons
-import { IconSearch, IconChevronDown } from '@tabler/icons-react'
+import { IconSearch, IconChevronDown, IconX } from '@tabler/icons-react'
 
 // const
 import { AGENTFLOW_ICONS } from '@/store/constant'
@@ -45,10 +44,10 @@ interface NodeData {
 
 interface AddNodesPopupProps {
     nodesData: NodeData[]
-    node?: object
     anchorEl: HTMLElement | null
     open: boolean
     onClose: () => void
+    onNodeDoubleClick?: (nodeData: NodeData) => void
 }
 
 // Allowed categories for agentflowv2
@@ -61,7 +60,7 @@ const ALLOWED_CATEGORIES = [
     'Agent Flows' // For remaining core nodes (Agent, LLM, Tool, Condition, etc.)
 ]
 
-const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPopupProps) => {
+const AddNodesPopup = ({ nodesData, anchorEl, open, onClose, onNodeDoubleClick }: AddNodesPopupProps) => {
     const dispatch = useDispatch()
 
     const [searchValue, setSearchValue] = useState('')
@@ -153,23 +152,16 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
         event.dataTransfer.effectAllowed = 'move'
     }
 
+    const handleNodeDoubleClick = (nodeItem: NodeData) => {
+        onNodeDoubleClick?.(nodeItem)
+        // Don't close - let user add multiple nodes
+    }
+
     const renderIcon = (node: NodeData) => {
         const foundIcon = AGENTFLOW_ICONS.find((icon) => icon.name === node.name)
         if (!foundIcon) return null
         return <foundIcon.icon size={20} color='#26337c' />
     }
-
-    // Track previous node ID to detect when a NEW node is dropped
-    const prevNodeIdRef = useRef<string | null>(null)
-    const currentNodeId = (node as { id?: string })?.id ?? null
-
-    // Close popup when a NEW node is dropped (not just when node exists)
-    useEffect(() => {
-        if (currentNodeId && currentNodeId !== prevNodeIdRef.current) {
-            onClose()
-        }
-        prevNodeIdRef.current = currentNodeId
-    }, [currentNodeId, onClose])
 
     // Initialize grouped nodes when nodesData changes
     useEffect(() => {
@@ -190,6 +182,17 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, nodesData])
+
+    // Close on Escape key
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && open) {
+                onClose()
+            }
+        }
+        document.addEventListener('keydown', handleKeyDown)
+        return () => document.removeEventListener('keydown', handleKeyDown)
+    }, [open, onClose])
 
     return (
         <Popper
@@ -224,15 +227,10 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
                             boxShadow: '0px 8px 16px -4px rgba(54,56,62,0.25), 0px 2px 6px -2px rgba(54,56,62,0.25), 0px 0px 1px rgba(54,56,62,0.25)'
                         }}
                     >
-                        <ClickAwayListener
-                            onClickAway={onClose}
-                            mouseEvent={open ? 'onClick' : false}
-                            touchEvent={open ? 'onTouchEnd' : false}
-                        >
-                            <Box>
+                        <Box>
                                 {/* Header with Search */}
-                                <Box sx={{ p: '16px', pb: '16px' }}>
-                                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <Box sx={{ p: '16px' }}>
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: '4px' }}>
                                         <Typography
                                             sx={{
                                                 fontFamily: '"Rubik", sans-serif',
@@ -244,6 +242,20 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
                                         >
                                             Search nodes
                                         </Typography>
+                                        <IconButton
+                                            size='small'
+                                            onClick={onClose}
+                                            title='Close'
+                                            sx={{
+                                                color: '#5c5f6a',
+                                                padding: '4px',
+                                                '&:hover': { color: '#26337c', backgroundColor: 'rgba(38, 51, 124, 0.1)' }
+                                            }}
+                                        >
+                                            <IconX size={16} />
+                                        </IconButton>
+                                    </Box>
+                                    <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                                         <OutlinedInput
                                             autoFocus
                                             fullWidth
@@ -341,6 +353,7 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
                                                     {groupedNodes[category].map((nodeItem, index) => (
                                                         <Box
                                                             key={nodeItem.name}
+                                                            onDoubleClick={() => handleNodeDoubleClick(nodeItem)}
                                                             onDragStart={(event) => onDragStart(event, nodeItem)}
                                                             draggable
                                                             sx={{
@@ -458,20 +471,11 @@ const AddNodesPopup = ({ nodesData, node, anchorEl, open, onClose }: AddNodesPop
                                     </Box>
                                 </PerfectScrollbar>
                             </Box>
-                        </ClickAwayListener>
                     </Paper>
                 </Transitions>
             )}
         </Popper>
     )
-}
-
-AddNodesPopup.propTypes = {
-    nodesData: PropTypes.array,
-    node: PropTypes.object,
-    anchorEl: PropTypes.object,
-    open: PropTypes.bool.isRequired,
-    onClose: PropTypes.func.isRequired
 }
 
 export default memo(AddNodesPopup)
