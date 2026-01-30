@@ -85,6 +85,9 @@ patches:
         path: /data/DATABASE_USER
         value: "postgres"
       - op: replace
+        path: /data/DATABASE_SSL
+        value: "true"
+      - op: replace
         path: /data/GOOGLE_CLOUD_STORAGE_BUCKET_NAME
         value: "flowise-dev-env-data"
       - op: replace

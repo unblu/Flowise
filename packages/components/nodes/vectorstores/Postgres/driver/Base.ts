@@ -24,7 +24,7 @@ export abstract class VectorStoreDriver {
     }
 
     getSSL() {
-        return getSSL(this.nodeData) as boolean
+        return getSSL(this.nodeData) as boolean | { rejectUnauthorized: boolean; ca?: Buffer }
     }
 
     getDatabase() {
