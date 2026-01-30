@@ -340,19 +340,7 @@ const AgentflowCanvas = () => {
 
             const startNodeNames = ['startAgentflow', 'unbluBotStartAgentflow']
             if (startNodeNames.includes(nodeData.name) && nodes.find((node) => startNodeNames.includes(node.data.name))) {
-                enqueueSnackbar({
-                    message: 'Only one start node is allowed',
-                    options: {
-                        key: new Date().getTime() + Math.random(),
-                        variant: 'error',
-                        persist: true,
-                        action: (key) => (
-                            <Button style={{ color: 'white' }} onClick={() => closeSnackbar(key)}>
-                                <IconX />
-                            </Button>
-                        )
-                    }
-                })
+                showValidationError('Only one start node is allowed')
                 return
             }
 
@@ -394,37 +382,13 @@ const AgentflowCanvas = () => {
 
                     // We can't have nested iteration nodes
                     if (nodeData.name === 'iterationAgentflow') {
-                        enqueueSnackbar({
-                            message: 'Nested iteration node is not supported yet',
-                            options: {
-                                key: new Date().getTime() + Math.random(),
-                                variant: 'error',
-                                persist: true,
-                                action: (key) => (
-                                    <Button style={{ color: 'white' }} onClick={() => closeSnackbar(key)}>
-                                        <IconX />
-                                    </Button>
-                                )
-                            }
-                        })
+                        showValidationError('Nested iteration node is not supported yet')
                         return
                     }
 
                     // We can't have human input node inside iteration node
                     if (nodeData.name === 'humanInputAgentflow') {
-                        enqueueSnackbar({
-                            message: 'Human input node is not supported inside Iteration node',
-                            options: {
-                                key: new Date().getTime() + Math.random(),
-                                variant: 'error',
-                                persist: true,
-                                action: (key) => (
-                                    <Button style={{ color: 'white' }} onClick={() => closeSnackbar(key)}>
-                                        <IconX />
-                                    </Button>
-                                )
-                            }
-                        })
+                        showValidationError('Human input node is not supported inside Iteration node')
                         return
                     }
                     break
@@ -513,6 +477,21 @@ const AgentflowCanvas = () => {
             options: {
                 key: new Date().getTime() + Math.random(),
                 variant: 'success',
+                action: (key) => (
+                    <Button style={{ color: 'white' }} onClick={() => closeSnackbar(key)}>
+                        <IconX />
+                    </Button>
+                )
+            }
+        })
+    }
+
+    const showValidationError = (message: string): void => {
+        enqueueSnackbar({
+            message,
+            options: {
+                key: new Date().getTime() + Math.random(),
+                variant: 'error',
                 action: (key) => (
                     <Button style={{ color: 'white' }} onClick={() => closeSnackbar(key)}>
                         <IconX />
