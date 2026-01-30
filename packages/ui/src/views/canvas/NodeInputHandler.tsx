@@ -82,6 +82,76 @@ import { closeSnackbar as closeSnackbarAction, enqueueSnackbar as enqueueSnackba
 
 const EDITABLE_OPTIONS = ['selectedTool', 'selectedAssistant']
 
+// Built-in flow variable completions for code editor
+const FLOW_VARIABLE_COMPLETIONS = [
+    { label: '$flow.sessionId', type: 'variable', detail: 'Current session ID' },
+    { label: '$flow.chatId', type: 'variable', detail: 'Current chat ID' },
+    { label: '$flow.chatflowId', type: 'variable', detail: 'Current chatflow ID' },
+    { label: '$flow.input', type: 'variable', detail: 'User input' },
+    { label: '$flow.state', type: 'variable', detail: 'Current flow state object' },
+    { label: '$vars', type: 'variable', detail: 'Global variables (use $vars.<name>)' },
+    { label: '$input', type: 'variable', detail: 'User input (alias)' },
+    { label: '$form', type: 'variable', detail: 'Form data (use $form.<fieldName>)' }
+]
+
+// Common JavaScript/Node.js utility completions
+const JS_UTILITY_COMPLETIONS = [
+    { label: 'require', type: 'function', detail: 'Import a module' },
+    { label: 'console.log', type: 'function', detail: 'Log to console' },
+    { label: 'JSON.stringify', type: 'function', detail: 'Convert to JSON string' },
+    { label: 'JSON.parse', type: 'function', detail: 'Parse JSON string' }
+]
+
+// Start node names that define flow state
+const START_NODE_NAMES = ['startAgentflow', 'unbluBotStartAgentflow']
+
+/**
+ * Builds completions array for the code editor based on node data and flow context
+ * @param dataInputs - Current node's inputs
+ * @param nodes - All nodes in the ReactFlow canvas
+ */
+function buildCodeEditorCompletions(dataInputs, nodes = []) {
+    const completions = [...FLOW_VARIABLE_COMPLETIONS]
+
+    // Find start node to get flow state variables and form inputs
+    const startNode = nodes.find((node) => START_NODE_NAMES.includes(node.data?.name))
+    if (startNode) {
+        const startState = startNode.data?.inputs?.startState ?? []
+        const stateCompletions = startState
+            .filter((stateVar) => stateVar?.key)
+            .map((stateVar) => ({
+                label: `$flow.state.${stateVar.key}`,
+                type: 'variable',
+                detail: `Flow state: ${stateVar.value || '(empty)'}`
+            }))
+        completions.push(...stateCompletions)
+
+        const formInputTypes = startNode.data?.inputs?.formInputTypes ?? []
+        const formCompletions = formInputTypes
+            .filter((field) => field?.name)
+            .map((field) => ({
+                label: `$form.${field.name}`,
+                type: 'variable',
+                detail: `Form field: ${field.label || field.name} (${field.type || 'string'})`
+            }))
+        completions.push(...formCompletions)
+    }
+
+    // Add user-defined input variables from customFunctionInputVariables
+    const inputVariables = dataInputs?.customFunctionInputVariables ?? []
+    const customVarCompletions = inputVariables
+        .filter((item) => item?.variableName)
+        .map((item) => ({
+            label: `$${item.variableName}`,
+            type: 'variable',
+            detail: `Custom variable${item.variableValue ? `: ${item.variableValue}` : ''}`
+        }))
+    completions.push(...customVarCompletions)
+
+    completions.push(...JS_UTILITY_COMPLETIONS)
+    return completions
+}
+
 const CustomWidthTooltip = styled(({ className, ...props }) => <Tooltip {...props} classes={{ popper: className }} />)({
     [`& .${tooltipClasses.tooltip}`]: {
         maxWidth: 500
@@ -1070,7 +1140,30 @@ const NodeInputHandler = ({
                                         theme={customization.isDarkMode ? 'dark' : 'light'}
                                         lang={'js'}
                                         placeholder={inputParam.placeholder}
-                                        onValueChange={(code) => (data.inputs[inputParam.name] = code)}
+                                        completions={buildCodeEditorCompletions(data.inputs, reactFlowInstance?.getNodes() || [])}
+                                        onValueChange={(code) => {
+                                            data.inputs[inputParam.name] = code
+                                            // Sync to ReactFlow to prevent data loss when other components (e.g. ArrayRenderer) sync
+                                            if (reactFlowInstance) {
+                                                reactFlowInstance.setNodes((nds) =>
+                                                    nds.map((node) => {
+                                                        if (node.id === data.id) {
+                                                            return {
+                                                                ...node,
+                                                                data: {
+                                                                    ...node.data,
+                                                                    inputs: {
+                                                                        ...node.data.inputs,
+                                                                        [inputParam.name]: code
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        return node
+                                                    })
+                                                )
+                                            }
+                                        }}
                                         basicSetup={{ highlightActiveLine: false, highlightActiveLineGutter: false }}
                                     />
                                 </div>
