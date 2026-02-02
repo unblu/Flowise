@@ -8,12 +8,21 @@ import { LogContext } from '../logging/types'
 import { AgentState, AgentStateType, NativeGraphBuildContext, CONDITIONAL_NODE_TYPES } from '../state/annotation'
 import { createRoutingFunction, createLoopRoutingFunction, buildPathMap } from '../routing/conditionalRouting'
 import { createNodeFunction } from '../nodes/nodeFactory'
-import { buildSubgraphForExecuteFlow, setGraphBuilder, SubgraphBuildResult } from '../subgraph/subgraphBuilder'
 import { SubgraphMetadata } from '../execution/types'
+import { FlowFlattener } from '../flattening'
 
 // Re-export types for convenience
 export { AgentStateType, NativeGraphBuildContext } from '../state/annotation'
-export { SubgraphBuildResult } from '../subgraph/subgraphBuilder'
+
+/**
+ * Result of building a subgraph (or main graph)
+ */
+export interface SubgraphBuildResult {
+    /** The compiled subgraph */
+    compiledGraph: any
+    /** Metadata for all subgraphs (including nested ones) */
+    subgraphMetadata: SubgraphMetadata[]
+}
 
 /**
  * Native LangGraph builder - uses LangGraph patterns without wrapping legacy nodes
@@ -27,24 +36,61 @@ export { SubgraphBuildResult } from '../subgraph/subgraphBuilder'
  */
 export class NativeLangGraphBuilder {
     private componentNodes: any
+    private flowFlattener: FlowFlattener | null = null
 
     constructor(componentNodes: any) {
         this.componentNodes = componentNodes
-        // Register this builder's buildGraph method for subgraph building
-        setGraphBuilder(this.buildGraph.bind(this))
+    }
+
+    /**
+     * Initialize the FlowFlattener with data source dependencies
+     * Called lazily when first building a graph that needs flattening
+     */
+    private initFlowFlattener(context: NativeGraphBuildContext): void {
+        if (!this.flowFlattener) {
+            this.flowFlattener = new FlowFlattener(
+                context.appDataSource,
+                context.databaseEntities
+            )
+        }
     }
 
     /**
      * Build a native LangGraph StateGraph from a Flowise flow definition
      *
+     * This method now uses the "Flatten Before Build" architecture:
+     * 1. Flatten all ExecuteFlow nodes into the parent graph
+     * 2. Build a single flat graph with all nodes directly visible
+     *
      * @param context - The build context containing flow data and dependencies
      * @returns SubgraphBuildResult with the StateGraph and collected subgraph metadata
      */
     async buildGraph(context: NativeGraphBuildContext): Promise<SubgraphBuildResult> {
-        const { flowData, chatflowId } = context
-        const { nodes, edges } = flowData
+        const { flowData, chatflowId, parentFlowStack } = context
 
         const logCtx: LogContext = { chatflowId }
+
+        // Initialize FlowFlattener if needed
+        this.initFlowFlattener(context)
+
+        // Step 1: Flatten ExecuteFlow nodes (only at root level, not for recursive builds)
+        // The FlowFlattener handles recursive flattening internally
+        let flattenedFlowData = flowData
+        let subgraphMetadata: SubgraphMetadata[] = []
+
+        // Only flatten at the root level (parentFlowStack is empty or undefined)
+        if (!parentFlowStack || parentFlowStack.length === 0) {
+            const flattenResult = await this.flowFlattener!.flatten(
+                flowData,
+                chatflowId,
+                parentFlowStack || []
+            )
+            flattenedFlowData = flattenResult.flowData
+            subgraphMetadata = flattenResult.subgraphMetadata
+            logger.debug(`[LangGraph] Flattening done. Nodes: ${flattenedFlowData.nodes.length}, Subgraphs: ${subgraphMetadata.length}`)
+        }
+
+        const { nodes, edges } = flattenedFlowData
 
         // Log graph build start
         lgLog.graph.buildStart(chatflowId, nodes.length, edges.length, logCtx)
@@ -63,8 +109,8 @@ export class NativeLangGraphBuilder {
         // Log graph structure
         lgLog.graph.structure(nodes, edges, conditionalNodeIds, terminalNodeIds, logCtx)
 
-        // Add all nodes to the graph and collect subgraph metadata
-        const subgraphMetadata = await this.addNodesToGraph(graph, nodes, context)
+        // Add all nodes to the graph (ExecuteFlow nodes are already expanded, skip them)
+        await this.addNodesToGraph(graph, nodes, context)
 
         // Add edges to the graph
         this.addEdgesToGraph(graph, nodes, edges, logCtx)
@@ -102,41 +148,32 @@ export class NativeLangGraphBuilder {
     }
 
     /**
-     * Add all nodes to the graph and collect subgraph metadata
+     * Add all nodes to the graph
      *
-     * @returns Array of SubgraphMetadata for all ExecuteFlow nodes (including nested)
+     * With the "Flatten Before Build" architecture, ExecuteFlow nodes have already
+     * been expanded into their constituent nodes. This method simply adds all
+     * remaining nodes to the graph.
+     *
+     * Note: Subgraph metadata is collected during flattening, not here.
      */
     private async addNodesToGraph(
         graph: StateGraph<AgentStateType>,
         nodes: any[],
         context: NativeGraphBuildContext
-    ): Promise<SubgraphMetadata[]> {
-        const allSubgraphMetadata: SubgraphMetadata[] = []
-
+    ): Promise<void> {
         for (const node of nodes) {
             const nodeId = node.id
             const nodeName = node.data.name
 
-            try {
-                if (nodeName === 'executeFlowAgentflow') {
-                    // Special handling for ExecuteFlow nodes - embed compiled subgraph
-                    const subgraphResult = await buildSubgraphForExecuteFlow(node, context)
-                    graph.addNode(nodeId, subgraphResult.compiledGraph)
-
-                    // Collect metadata from this subgraph and any nested subgraphs
-                    allSubgraphMetadata.push(...subgraphResult.subgraphMetadata)
-                } else {
-                    // Regular nodes
-                    const nodeFunction = await createNodeFunction(node, context)
-                    graph.addNode(nodeId, nodeFunction)
-                }
-            } catch (error: any) {
-                logger.error(`[LangGraph] Error adding node ${nodeId} (${nodeName}): ${error.message}`)
-                throw error
+            // Skip ExecuteFlow nodes - they should have been expanded during flattening
+            if (nodeName === 'executeFlowAgentflow') {
+                logger.warn(`[LangGraph] ExecuteFlow node ${nodeId} found after flattening - skipping`)
+                continue
             }
-        }
 
-        return allSubgraphMetadata
+            const nodeFunction = await createNodeFunction(node, context)
+            graph.addNode(nodeId, nodeFunction)
+        }
     }
 
     /**

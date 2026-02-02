@@ -1,5 +1,6 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { HumanMessage } from '@langchain/core/messages'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class Start_Agentflow implements INode {
     label: string
@@ -176,6 +177,8 @@ class Start_Agentflow implements INode {
      * - output: Output data including form config, ephemeral memory flag, etc.
      */
     async run(nodeData: INodeData, input: string | Record<string, any>, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const _flowState = nodeData.inputs?.startState as string
         const startInputType = nodeData.inputs?.startInputType as string
         const startEphemeralMemory = nodeData.inputs?.startEphemeralMemory as boolean
@@ -269,7 +272,10 @@ class Start_Agentflow implements INode {
         return {
             messages,
             state: flowState,
-            output: outputData,
+            output: {
+                ...outputData
+            },
+            __nodeMetadata: tracker.finish(),
             // Form data for LangGraph state persistence (enables $form.xxx on resume)
             __formData: formDataForState,
             // Additional fields for UI Execution display (backwards compatible)

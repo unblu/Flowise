@@ -1,6 +1,7 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { parseJsonBody } from '../../../src/utils'
 import { getStateFromInput } from '../utils'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class Iteration_Agentflow implements INode {
     label: string
@@ -45,6 +46,8 @@ class Iteration_Agentflow implements INode {
      * - output: Iteration input array for processing
      */
     async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const iterationInput = nodeData.inputs?.iterationInput
 
         // Helper function to clean JSON strings with redundant backslashes
@@ -73,6 +76,7 @@ class Iteration_Agentflow implements INode {
             output: {
                 iterationInput: iterationInputArray
             },
+            __nodeMetadata: tracker.finish(),
             // Additional fields for UI Execution display (backwards compatible)
             input: {
                 iterationInput: iterationInputArray

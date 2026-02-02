@@ -5,6 +5,7 @@ import * as querystring from 'querystring'
 import { getCredentialData, getCredentialParam, parseJsonBody } from '../../../src/utils'
 import { secureAxiosRequest } from '../../../src/httpSecurity'
 import { getStateFromInput } from '../utils'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class HTTP_Agentflow implements INode {
     label: string
@@ -210,6 +211,9 @@ class HTTP_Agentflow implements INode {
      * - output: HTTP response data
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        // Initialize metadata tracker at the start of execution
+        const tracker = createNodeMetadataTracker()
+
         const method = nodeData.inputs?.method as 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
         const url = nodeData.inputs?.url as string
         const headers = nodeData.inputs?.headers as ICommonObject
@@ -319,6 +323,17 @@ class HTTP_Agentflow implements INode {
                 responseData = response.data
             }
 
+            // Capture HTTP-specific metadata
+            tracker.setHttpMetadata({
+                method,
+                url: finalUrl,
+                statusCode: response.status,
+                statusText: response.statusText
+            })
+
+            // Finish tracking and get all metadata (timing + HTTP details)
+            const metadata = tracker.finish()
+
             // Return LangGraph-compatible state update with additional fields for UI display
             return {
                 state,
@@ -330,6 +345,8 @@ class HTTP_Agentflow implements INode {
                         headers: response.headers
                     }
                 },
+                // Include execution metadata for observability (NOT in output)
+                __nodeMetadata: metadata,
                 // Additional fields for UI Execution display (backwards compatible)
                 input: {
                     http: {

@@ -9,6 +9,7 @@ import {
 } from '../../../src/Interface'
 import { getVars, executeJavaScriptCode, createCodeExecutionSandbox, processTemplateVariables } from '../../../src/utils'
 import { updateFlowState, getStateFromInput, getUserInputFromInput } from '../utils'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 interface ICustomFunctionInputVariables {
     variableName: string
@@ -139,6 +140,8 @@ class CustomFunction_Agentflow implements INode {
      * - output: Function execution result
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const javascriptFunction = nodeData.inputs?.customFunctionJavascriptFunction as string
         const functionInputVariables = nodeData.inputs?.customFunctionInputVariables as ICustomFunctionInputVariables[]
         const _customFunctionUpdateState = nodeData.inputs?.customFunctionUpdateState
@@ -193,6 +196,7 @@ class CustomFunction_Agentflow implements INode {
                 output: {
                     content: finalOutput
                 },
+                __nodeMetadata: tracker.finish(),
                 // Additional fields for UI Execution display (backwards compatible)
                 input: {
                     inputVariables: functionInputVariables,

@@ -12,6 +12,7 @@ import { processTemplateVariables } from '../../../src/utils'
 import { DataSource } from 'typeorm'
 import { BaseRetriever } from '@langchain/core/retrievers'
 import { Document } from '@langchain/core/documents'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 interface IKnowledgeBase {
     documentStore: string
@@ -144,6 +145,8 @@ class Retriever_Agentflow implements INode {
      * - output: Retrieved documents content
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const retrieverQuery = nodeData.inputs?.retrieverQuery as string
         const outputFormat = nodeData.inputs?.outputFormat as string
         const _retrieverUpdateState = nodeData.inputs?.retrieverUpdateState
@@ -215,6 +218,7 @@ class Retriever_Agentflow implements INode {
                 output: {
                     content: finalOutput
                 },
+                __nodeMetadata: tracker.finish(),
                 // Additional fields for UI Execution display (backwards compatible)
                 input: {
                     question: retrieverQuery || userInput

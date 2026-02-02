@@ -89,6 +89,130 @@ export function createStartNode(id: string, position: Position): object {
 }
 
 /**
+ * Creates a DialogBotStart (Unblu Bot) node definition.
+ */
+export function createDialogBotStartNode(
+    id: string,
+    position: Position,
+    options: { label?: string; startState?: Array<{ key: string; value: string }> } = {}
+): object {
+    const { label = 'Unblu Bot', startState = [] } = options
+    return {
+        id,
+        type: 'agentFlow',
+        position,
+        data: {
+            id,
+            label,
+            name: 'unbluBotStartAgentflow',
+            version: 1,
+            type: 'Start',
+            color: '#00A3E0',
+            hideInput: true,
+            baseClasses: ['Start'],
+            category: 'Unblu',
+            inputs: {
+                startInputType: 'chatInput',
+                startState
+            },
+            outputAnchors: [{ id: `${id}-output-unbluBotStartAgentflow`, label, name: 'unbluBotStartAgentflow' }]
+        }
+    }
+}
+
+/**
+ * Creates a FinishDialog node definition.
+ */
+export function createFinishDialogNode(
+    id: string,
+    position: Position,
+    options: { reason?: 'HAND_OFF' | 'SOLVED' | 'ABORTED'; label?: string } = {}
+): object {
+    const { reason = 'SOLVED', label = 'Finish Dialog' } = options
+    return {
+        id,
+        type: 'agentFlow',
+        position,
+        data: {
+            id,
+            label,
+            name: 'finishDialogAgentflow',
+            version: 1,
+            type: 'FinishDialog',
+            color: '#d32f2f',
+            hideOutput: true,
+            baseClasses: ['FinishDialog'],
+            category: 'Flow Control',
+            inputs: { reason },
+            outputAnchors: []
+        }
+    }
+}
+
+/**
+ * Creates a TextMessage node definition.
+ */
+export function createTextMessageNode(
+    id: string,
+    position: Position,
+    options: { text: string; label?: string; textType?: 'SIMPLE_TEXT' | 'MARKDOWN'; waitForResponse?: boolean } = { text: '' }
+): object {
+    const { text, label = 'Text Message', textType = 'SIMPLE_TEXT', waitForResponse = false } = options
+    return {
+        id,
+        type: 'agentFlow',
+        position,
+        data: {
+            id,
+            label,
+            name: 'unbluTextMessageAgentflow',
+            version: 1,
+            type: 'UnbluTextMessage',
+            color: '#00A6B4',
+            baseClasses: ['UnbluTextMessage'],
+            category: 'Chat Messages',
+            inputs: {
+                text,
+                textType,
+                waitForResponse
+            },
+            outputAnchors: [{ id: `${id}-output-0`, label: 'Text Message', name: 'unbluTextMessageAgentflow' }]
+        }
+    }
+}
+
+/**
+ * Creates a CustomFunction node definition.
+ */
+export function createCustomFunctionNode(
+    id: string,
+    position: Position,
+    options: { label?: string; javascriptFunction?: string; inputVariables?: Array<{ variableName: string; variableValue: string }> } = {}
+): object {
+    const { label = 'Custom Function', javascriptFunction = 'return "result"', inputVariables = [] } = options
+    return {
+        id,
+        type: 'agentFlow',
+        position,
+        data: {
+            id,
+            label,
+            name: 'customFunctionAgentflow',
+            version: 1,
+            type: 'CustomFunction',
+            color: '#E4B7FF',
+            baseClasses: ['CustomFunction'],
+            category: 'Agent Flows',
+            inputs: {
+                customFunctionJavascriptFunction: javascriptFunction,
+                customFunctionInputVariables: inputVariables
+            },
+            outputAnchors: [{ id: `${id}-output-customFunctionAgentflow`, label: 'Custom Function', name: 'customFunctionAgentflow' }]
+        }
+    }
+}
+
+/**
  * Creates a DirectReply node definition.
  */
 export function createDirectReplyNode(
@@ -129,15 +253,16 @@ export function createExecuteFlowNode(
     id: string,
     position: Position,
     subflowId: string,
-    input: string = '{{question}}'
+    options: { label?: string; input?: string } = {}
 ): object {
+    const { label = 'Execute Subflow', input = '{{question}}' } = options
     return {
         id,
         type: 'agentFlow',
         position,
         data: {
             id,
-            label: 'Execute Subflow',
+            label,
             name: 'executeFlowAgentflow',
             version: 2.0,
             type: 'ExecuteFlow',
@@ -200,15 +325,33 @@ export function createLLMNode(
 
 /**
  * Creates a Condition node definition.
+ * Supports two calling conventions for backward compatibility:
+ *   - createConditionNode(id, position, conditions, { label })  // old
+ *   - createConditionNode(id, position, { conditions, label })  // new
  */
 export function createConditionNode(
     id: string,
     position: Position,
-    conditions: Array<{ type: string; value1: string; operation: string; value2?: string }>,
-    options: { label?: string } = {}
+    conditionsOrOptions?:
+        | Array<{ type: string; value1: string; operation: string; value2?: string }>
+        | { label?: string; conditions?: Array<{ type: string; value1: string; operation: string; value2?: string }> },
+    legacyOptions?: { label?: string }
 ): object {
-    const { label = 'Condition' } = options
-    const numOutputs = conditions.length + 1 // conditions + else branch
+    // Handle both calling conventions
+    let conditions: Array<{ type: string; value1: string; operation: string; value2?: string }> = []
+    let label = 'Condition'
+
+    if (Array.isArray(conditionsOrOptions)) {
+        // Old calling convention: createConditionNode(id, position, conditions, { label })
+        conditions = conditionsOrOptions
+        label = legacyOptions?.label || 'Condition'
+    } else if (conditionsOrOptions) {
+        // New calling convention: createConditionNode(id, position, { conditions, label })
+        conditions = conditionsOrOptions.conditions || []
+        label = conditionsOrOptions.label || 'Condition'
+    }
+
+    const numOutputs = Math.max(conditions.length + 1, 2) // conditions + else branch, minimum 2
     const outputAnchors = Array.from({ length: numOutputs }, (_, i) => ({
         id: `${id}-output-${i}`,
         label: `${i}`,
@@ -236,16 +379,59 @@ export function createConditionNode(
 
 /**
  * Creates a ConditionAgent node definition (LLM-based routing).
+ * Supports two calling conventions for backward compatibility:
+ *   - createConditionAgentNode(id, position, llmConfig, scenarios, { instructions, label })  // old
+ *   - createConditionAgentNode(id, position, { config, scenarios, instructions, label })     // new
  */
 export function createConditionAgentNode(
     id: string,
     position: Position,
-    config: LLMModelConfig,
-    scenarios: Array<{ scenario: string }>,
-    options: { instructions?: string; input?: string; label?: string } = {}
+    configOrOptions?:
+        | LLMModelConfig
+        | {
+              config?: LLMModelConfig
+              scenarios?: Array<{ scenario: string }>
+              instructions?: string
+              input?: string
+              label?: string
+          },
+    legacyScenarios?: Array<{ scenario: string }>,
+    legacyOptions?: { instructions?: string; input?: string; label?: string }
 ): object {
-    const { instructions = 'Classify the user intent.', input = '{{question}}', label = 'Condition Agent' } = options
-    const numOutputs = scenarios.length + 1 // scenarios + else branch
+    // Handle both calling conventions
+    let config: LLMModelConfig
+    let scenarios: Array<{ scenario: string }> = []
+    let instructions = 'Classify the user intent.'
+    let input = '{{question}}'
+    let label = 'Condition Agent'
+
+    if (configOrOptions && 'model' in configOrOptions && 'modelConfig' in configOrOptions) {
+        // Old calling convention: createConditionAgentNode(id, position, llmConfig, scenarios, { instructions, label })
+        config = configOrOptions as LLMModelConfig
+        scenarios = legacyScenarios || []
+        instructions = legacyOptions?.instructions || 'Classify the user intent.'
+        input = legacyOptions?.input || '{{question}}'
+        label = legacyOptions?.label || 'Condition Agent'
+    } else if (configOrOptions && !('model' in configOrOptions)) {
+        // New calling convention: createConditionAgentNode(id, position, { config, scenarios, instructions, label })
+        const opts = configOrOptions as {
+            config?: LLMModelConfig
+            scenarios?: Array<{ scenario: string }>
+            instructions?: string
+            input?: string
+            label?: string
+        }
+        config = opts.config || getLLMConfig()
+        scenarios = opts.scenarios || []
+        instructions = opts.instructions || 'Classify the user intent.'
+        input = opts.input || '{{question}}'
+        label = opts.label || 'Condition Agent'
+    } else {
+        // Default (no options provided)
+        config = getLLMConfig()
+    }
+
+    const numOutputs = Math.max(scenarios.length + 1, 2) // scenarios + else branch, minimum 2
     const outputAnchors = Array.from({ length: numOutputs }, (_, i) => ({
         id: `${id}-output-${i}`,
         label: `${i}`,
@@ -315,7 +501,8 @@ export function createEdge(
     sourceId: string,
     sourceHandle: string,
     targetId: string,
-    edgeId: string
+    edgeId: string,
+    data?: { edgeLabel?: string; sourceColor?: string; targetColor?: string }
 ): object {
     return {
         source: sourceId,
@@ -323,7 +510,8 @@ export function createEdge(
         target: targetId,
         targetHandle: targetId,
         type: 'agentFlow',
-        id: edgeId
+        id: edgeId,
+        ...(data && { data })
     }
 }
 

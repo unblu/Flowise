@@ -1,5 +1,6 @@
 import { ICommonObject, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
 import { updateFlowState, getStateFromInput } from '../utils'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class Loop_Agentflow implements INode {
     label: string
@@ -110,6 +111,8 @@ class Loop_Agentflow implements INode {
      * - output: Loop control information for routing
      */
     async run(nodeData: INodeData, input: string | ICommonObject, _options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const loopBackToNode = nodeData.inputs?.loopBackToNode as string
         const _maxLoopCount = nodeData.inputs?.maxLoopCount as string
         const fallbackMessage = nodeData.inputs?.fallbackMessage as string
@@ -162,6 +165,7 @@ class Loop_Agentflow implements INode {
                 fallbackMessage,
                 currentLoopCount: currentCount + 1
             },
+            __nodeMetadata: tracker.finish(),
             // Additional fields for UI Execution display (backwards compatible)
             input: {
                 nodeID: loopBackToNodeId,

@@ -1,6 +1,7 @@
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { AIMessage, BaseMessageLike } from '@langchain/core/messages'
 import { getStateFromInput } from '../utils'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 class FinishDialog_Agentflow implements INode {
     label: string
@@ -58,6 +59,8 @@ class FinishDialog_Agentflow implements INode {
      * LangGraph-compatible execution
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         // Ensure resultCode has a valid default value
         const resultCode = (nodeData.inputs?.reason as string) || 'SOLVED'
 
@@ -94,6 +97,7 @@ class FinishDialog_Agentflow implements INode {
                 isFinished: true,
                 content
             },
+            __nodeMetadata: tracker.finish(),
             // Additional fields for UI Execution display (backwards compatible)
             input: {
                 resultCode

@@ -5,6 +5,7 @@ import { Tool } from '@langchain/core/tools'
 import { ToolMessage } from '@langchain/core/messages'
 import { ARTIFACTS_PREFIX, TOOL_ARGS_PREFIX } from '../../../src/agents'
 import zodToJsonSchema from 'zod-to-json-schema'
+import { createNodeMetadataTracker } from '../nodeMetadata'
 
 interface IToolInputArgs {
     inputArgName: string
@@ -194,6 +195,8 @@ class Tool_Agentflow implements INode {
      * - output: Tool execution result
      */
     async run(nodeData: INodeData, input: string | ICommonObject, options: ICommonObject): Promise<any> {
+        const tracker = createNodeMetadataTracker()
+
         const selectedTool = (nodeData.inputs?.selectedTool as string) || (nodeData.inputs?.toolAgentflowSelectedTool as string)
         const selectedToolConfig =
             (nodeData?.inputs?.selectedToolConfig as ICommonObject) ||
@@ -345,6 +348,7 @@ class Tool_Agentflow implements INode {
                     content: toolOutput,
                     artifacts: parsedArtifacts
                 },
+                __nodeMetadata: tracker.finish(),
                 // Additional fields for UI Execution display (backwards compatible)
                 input: {
                     toolInputArgs: toolInput ?? toolInputArgs,

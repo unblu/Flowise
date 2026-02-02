@@ -28,6 +28,7 @@ import {
     buildInitialState,
     StartNodeConfig
 } from '../state/statePersistence'
+import { isObservabilityEnabled, startTrace, completeTrace, createNodeTracer, NodeTracer } from '../observability'
 
 // Re-export types for convenience
 export { ExecuteNativeFlowOptions, NativeFlowExecutionResult } from '../execution/types'
@@ -79,6 +80,21 @@ export class NativeLangGraphExecutor {
         // Create log context for correlation
         const logCtx: LogContext = { threadId: actualThreadId, chatflowId }
 
+        // Start observability trace if enabled
+        if (isObservabilityEnabled()) {
+            startTrace(
+                executionId,
+                actualChatId,
+                actualSessionId,
+                actualThreadId,
+                chatflowId,
+                !!humanInput,  // isResume
+                question,
+                context.chatflowName,
+                overrideConfig?.startState
+            )
+        }
+
         // Log flow start
         lgLog.exec.flowStart(question || '', !!humanInput, !!streaming, logCtx)
 
@@ -101,6 +117,9 @@ export class NativeLangGraphExecutor {
             // ALWAYS create streamer to collect executedData (even without SSE)
             // The streamer will only stream to SSE if sseStreamer is provided
             const streamer = new NodeStatusStreamer(sseStreamer, actualChatId, nodeMetadataMap, subgraphMetadata)
+
+            // Create tracer for observability (separate from UI streaming)
+            const tracer = createNodeTracer(executionId, nodeMetadataMap, subgraphMetadata)
 
             // Build runtime options to pass to nodes
             const runtimeOptions = {
@@ -127,13 +146,14 @@ export class NativeLangGraphExecutor {
 
             // Execute the graph
             const executionResult = humanInput
-                ? await this.executeResume(compiledGraph, config, humanInput, streaming, streamer, runtimeOptions, terminalNodeIds, logCtx)
+                ? await this.executeResume(compiledGraph, config, humanInput, streaming, streamer, tracer, runtimeOptions, terminalNodeIds, logCtx)
                 : await this.executeInitial(
                       compiledGraph,
                       config,
                       question,
                       streaming,
                       streamer,
+                      tracer,
                       runtimeOptions,
                       terminalNodeIds,
                       logCtx,
@@ -179,12 +199,25 @@ export class NativeLangGraphExecutor {
             }
 
             if (isInterrupted) {
+                // Complete observability trace with INTERRUPTED status
+                if (isObservabilityEnabled()) {
+                    completeTrace(executionId, 'INTERRUPTED', finalState?.output, finalState?.state)
+                }
                 return handleInterrupt(interruptPayload, finalState, executionId, actualSessionId, actualChatId, actualThreadId, streamer)
             }
 
+            // Complete observability trace with FINISHED status
+            if (isObservabilityEnabled()) {
+                completeTrace(executionId, 'FINISHED', finalState?.output, finalState?.state)
+            }
             return handleSuccess(finalState, executionId, actualSessionId, actualChatId, actualThreadId, streamer)
         } catch (error: any) {
             logger.error(`[LangGraph] Execution failed: ${error.message}`)
+
+            // Complete observability trace with ERROR status
+            if (isObservabilityEnabled()) {
+                completeTrace(executionId, 'ERROR', undefined, undefined)
+            }
 
             if (sseStreamer) {
                 sseStreamer.streamAgentFlowEvent(actualChatId, 'ERROR')
@@ -218,6 +251,7 @@ export class NativeLangGraphExecutor {
         question: string,
         streaming: boolean | undefined,
         streamer?: NodeStatusStreamer,
+        tracer?: NodeTracer,
         runtimeOptions?: Record<string, any>,
         terminalNodeIds?: Set<string>,
         logCtx?: LogContext,
@@ -265,7 +299,7 @@ export class NativeLangGraphExecutor {
             if (streaming) {
                 streamer.streamStart()
             }
-            return this.executeWithStreaming(compiledGraph, initialState, configWithRuntime, streamer, terminalNodeIds || new Set(), logCtx)
+            return this.executeWithStreaming(compiledGraph, initialState, configWithRuntime, streamer, tracer, terminalNodeIds || new Set(), logCtx)
         }
 
         // Fallback if no streamer (shouldn't happen in practice)
@@ -287,6 +321,7 @@ export class NativeLangGraphExecutor {
         humanInput: any,
         streaming: boolean | undefined,
         streamer?: NodeStatusStreamer,
+        tracer?: NodeTracer,
         runtimeOptions?: Record<string, any>,
         terminalNodeIds?: Set<string>,
         logCtx?: LogContext
@@ -328,7 +363,7 @@ export class NativeLangGraphExecutor {
                 streamer.streamStart()
             }
             await streamer.restoreFromCheckpoint(compiledGraph, configWithRuntime)
-            return this.executeWithStreaming(compiledGraph, resumeCommand, configWithRuntime, streamer, terminalNodeIds || new Set(), logCtx)
+            return this.executeWithStreaming(compiledGraph, resumeCommand, configWithRuntime, streamer, tracer, terminalNodeIds || new Set(), logCtx)
         }
 
         // Fallback if no streamer (shouldn't happen in practice)
@@ -352,6 +387,7 @@ export class NativeLangGraphExecutor {
         input: any,
         config: RunnableConfig,
         streamer: NodeStatusStreamer,
+        tracer: NodeTracer | undefined,
         terminalNodeIds: Set<string>,
         logCtx?: LogContext
     ): Promise<{ state: any; interruptData?: any; nodeTimings?: Array<{ nodeId: string; nodeType: string; durationMs: number }> }> {
@@ -409,7 +445,8 @@ export class NativeLangGraphExecutor {
                 for (const [nodeId, nodeResult] of Object.entries(chunk)) {
                     // Stop previous node timer and start new one
                     if (currentNodeTimer && nodeTimings.length > 0) {
-                        nodeTimings[nodeTimings.length - 1].durationMs = currentNodeTimer.stop()
+                        const prevTiming = nodeTimings[nodeTimings.length - 1]
+                        prevTiming.durationMs = currentNodeTimer.stop()
                     }
                     currentNodeTimer = lgTimer.start(nodeId)
 
@@ -433,8 +470,16 @@ export class NativeLangGraphExecutor {
                     // Add timing entry (duration will be updated when next node starts or stream ends)
                     nodeTimings.push({ nodeId, nodeType, durationMs: 0 })
 
-                    // Pass namespace to streamer so it can properly identify subgraph nodes
+                    // Capture stateBefore for observability (the workflow state BEFORE this node's result is merged)
+                    // For subgraph nodes, we capture the parent graph's state for context
+                    // Note: Subgraph internal state is managed by LangGraph and merged automatically
+                    const stateBefore = { ...finalState.state }
+
+                    // Stream node status to UI (separate from tracing)
                     streamer.streamNodeStatus(nodeId, 'FINISHED', result, undefined, subgraphNamespace)
+
+                    // Trace node execution for observability (separate from UI streaming)
+                    tracer?.traceNodeExecution(nodeId, 'FINISHED', result, nodeName, stateBefore)
 
                     // Merge state - only merge from non-subgraph nodes to avoid duplicates
                     // Subgraph state is already merged into the parent's state by LangGraph
@@ -463,7 +508,8 @@ export class NativeLangGraphExecutor {
 
             // Stop final node timer
             if (currentNodeTimer && nodeTimings.length > 0) {
-                nodeTimings[nodeTimings.length - 1].durationMs = currentNodeTimer.stop()
+                const finalTiming = nodeTimings[nodeTimings.length - 1]
+                finalTiming.durationMs = currentNodeTimer.stop()
             }
 
             // Log stream completion
