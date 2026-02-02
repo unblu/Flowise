@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest'
 import { createUnbluConversationTools } from './core'
-import { initOpenApiValidator, validateToolRequest } from '../test-utils/openapi-validator'
+import { initOpenApiValidator, validateToolRequest, validateEndpointUrl } from '../test-utils/openapi-validator'
 
 // Mock secureFetch
 vi.mock('../../../src/httpSecurity', () => ({
@@ -522,13 +522,17 @@ describe('UnbluConversation Tools', () => {
             })
             await tools[0]._call({ conversationId: 'conv-123', topic: 'Test topic' })
 
-            // Extract the body that was actually sent
+            // Extract the URL and body that was actually sent
+            const calledUrl = mockSecureFetch.mock.calls[0][0]
             const sentBody = JSON.parse(mockSecureFetch.mock.calls[0][1].body)
 
-            // Validate against OpenAPI schema
-            const result = await validateToolRequest('setTopic', sentBody)
-            expect(result.errors).toEqual([])
-            expect(result.valid).toBe(true)
+            // Validate endpoint URL and body against OpenAPI schema
+            const urlResult = validateEndpointUrl('setTopic', calledUrl)
+            const bodyResult = await validateToolRequest('setTopic', sentBody)
+            expect(urlResult.errors).toEqual([])
+            expect(urlResult.valid).toBe(true)
+            expect(bodyResult.errors).toEqual([])
+            expect(bodyResult.valid).toBe(true)
 
             // Also verify the structure directly
             expect(sentBody).toEqual({ topic: 'Test topic' })
@@ -543,11 +547,15 @@ describe('UnbluConversation Tools', () => {
             })
             await tools[0]._call({ conversationId: 'conv-123', personId: 'person-456' })
 
+            const calledUrl = mockSecureFetch.mock.calls[0][0]
             const sentBody = JSON.parse(mockSecureFetch.mock.calls[0][1].body)
-            const result = await validateToolRequest('setAssignedAgent', sentBody)
+            const urlResult = validateEndpointUrl('setAssignedAgent', calledUrl)
+            const bodyResult = await validateToolRequest('setAssignedAgent', sentBody)
 
-            expect(result.errors).toEqual([])
-            expect(result.valid).toBe(true)
+            expect(urlResult.errors).toEqual([])
+            expect(urlResult.valid).toBe(true)
+            expect(bodyResult.errors).toEqual([])
+            expect(bodyResult.valid).toBe(true)
             expect(sentBody).toEqual({ personId: 'person-456' })
         })
 
@@ -560,11 +568,15 @@ describe('UnbluConversation Tools', () => {
             })
             await tools[0]._call({ conversationId: 'conv-123', personId: 'person-456', hidden: true })
 
+            const calledUrl = mockSecureFetch.mock.calls[0][0]
             const sentBody = JSON.parse(mockSecureFetch.mock.calls[0][1].body)
-            const result = await validateToolRequest('addParticipant', sentBody)
+            const urlResult = validateEndpointUrl('addParticipant', calledUrl)
+            const bodyResult = await validateToolRequest('addParticipant', sentBody)
 
-            expect(result.errors).toEqual([])
-            expect(result.valid).toBe(true)
+            expect(urlResult.errors).toEqual([])
+            expect(urlResult.valid).toBe(true)
+            expect(bodyResult.errors).toEqual([])
+            expect(bodyResult.valid).toBe(true)
             expect(sentBody).toHaveProperty('personId', 'person-456')
             expect(sentBody).toHaveProperty('hidden', true)
         })
@@ -578,11 +590,15 @@ describe('UnbluConversation Tools', () => {
             })
             await tools[0]._call({ conversationTemplateId: 'template-123' })
 
+            const calledUrl = mockSecureFetch.mock.calls[0][0]
             const sentBody = JSON.parse(mockSecureFetch.mock.calls[0][1].body)
-            const result = await validateToolRequest('createConversation', sentBody)
+            const urlResult = validateEndpointUrl('createConversation', calledUrl)
+            const bodyResult = await validateToolRequest('createConversation', sentBody)
 
-            expect(result.errors).toEqual([])
-            expect(result.valid).toBe(true)
+            expect(urlResult.errors).toEqual([])
+            expect(urlResult.valid).toBe(true)
+            expect(bodyResult.errors).toEqual([])
+            expect(bodyResult.valid).toBe(true)
             expect(sentBody).toHaveProperty('$_type', 'ConversationCreationData')
         })
 
@@ -595,11 +611,15 @@ describe('UnbluConversation Tools', () => {
             })
             await tools[0]._call({ maxResults: 25, stateFilter: 'ACTIVE' })
 
+            const calledUrl = mockSecureFetch.mock.calls[0][0]
             const sentBody = JSON.parse(mockSecureFetch.mock.calls[0][1].body)
-            const result = await validateToolRequest('listConversations', sentBody)
+            const urlResult = validateEndpointUrl('listConversations', calledUrl)
+            const bodyResult = await validateToolRequest('listConversations', sentBody)
 
-            expect(result.errors).toEqual([])
-            expect(result.valid).toBe(true)
+            expect(urlResult.errors).toEqual([])
+            expect(urlResult.valid).toBe(true)
+            expect(bodyResult.errors).toEqual([])
+            expect(bodyResult.valid).toBe(true)
             expect(sentBody).toHaveProperty('$_type', 'ConversationQuery')
         })
 
@@ -616,11 +636,15 @@ describe('UnbluConversation Tools', () => {
                 recipientId: 'person-456'
             })
 
+            const calledUrl = mockSecureFetch.mock.calls[0][0]
             const sentBody = JSON.parse(mockSecureFetch.mock.calls[0][1].body)
-            const result = await validateToolRequest('setRecipient', sentBody)
+            const urlResult = validateEndpointUrl('setRecipient', calledUrl)
+            const bodyResult = await validateToolRequest('setRecipient', sentBody)
 
-            expect(result.errors).toEqual([])
-            expect(result.valid).toBe(true)
+            expect(urlResult.errors).toEqual([])
+            expect(urlResult.valid).toBe(true)
+            expect(bodyResult.errors).toEqual([])
+            expect(bodyResult.valid).toBe(true)
             expect(sentBody).toHaveProperty('$_type', 'PersonData')
             expect(sentBody).toHaveProperty('id', 'person-456')
         })
@@ -638,11 +662,15 @@ describe('UnbluConversation Tools', () => {
                 text: 'Hello from bot'
             })
 
+            const calledUrl = mockSecureFetch.mock.calls[0][0]
             const sentBody = JSON.parse(mockSecureFetch.mock.calls[0][1].body)
-            const result = await validateToolRequest('sendBotMessage', sentBody)
+            const bodyResult = await validateToolRequest('sendBotMessage', sentBody)
+            const urlResult = validateEndpointUrl('sendBotMessage', calledUrl)
 
-            expect(result.errors).toEqual([])
-            expect(result.valid).toBe(true)
+            expect(bodyResult.errors).toEqual([])
+            expect(bodyResult.valid).toBe(true)
+            expect(urlResult.errors).toEqual([])
+            expect(urlResult.valid).toBe(true)
             expect(sentBody).toHaveProperty('$_type', 'BotPostMessage')
         })
     })
