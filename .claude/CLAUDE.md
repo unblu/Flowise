@@ -10,6 +10,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | **Project Path** | `unblu/main/software-components/public-components/aria-orchestrator` |
 | **Web URL** | https://gitlab.uops.cloud/unblu/main/software-components/public-components/aria-orchestrator |
 | **Default Branch** | `main` |
+| **Required Issue Label** | `Aria` |
+
+**Important:** When creating GitLab issues, always add the `Aria` label.
 
 ## Project Overview
 
