@@ -186,3 +186,64 @@ export async function validateToolRequest(action: string, body: any): Promise<Va
     }
     return validateRequest(pathInfo.method, pathInfo.path, body)
 }
+
+/**
+ * Validate that the actual URL called matches the expected OpenAPI path for an action.
+ * This catches bugs where the wrong endpoint is used (e.g., /bots/sendBotMessage vs /bots/sendMessage).
+ *
+ * @param action The action name (e.g., 'sendBotMessage')
+ * @param actualUrl The actual URL that was called (from mock.calls[0][0])
+ * @param pathParams Optional map of path parameter values to match against
+ */
+export function validateEndpointUrl(
+    action: string,
+    actualUrl: string,
+    pathParams?: Record<string, string>
+): ValidationResult {
+    const pathInfo = ACTION_TO_PATH[action]
+    if (!pathInfo) {
+        return {
+            valid: false,
+            errors: [`Unknown action: ${action}. Available: ${Object.keys(ACTION_TO_PATH).join(', ')}`]
+        }
+    }
+
+    // Build expected path pattern as regex
+    let expectedPathPattern = pathInfo.path
+    if (pathParams) {
+        for (const [key, value] of Object.entries(pathParams)) {
+            expectedPathPattern = expectedPathPattern.replace(`{${key}}`, value)
+        }
+    }
+    // Convert remaining path params to regex pattern that matches any value
+    expectedPathPattern = expectedPathPattern.replace(/\{[^}]+\}/g, '[^/]+')
+
+    // The URL should contain /rest/v4/ followed by the expected path (without leading slash)
+    const pathWithoutLeadingSlash = pathInfo.path.replace(/^\//, '')
+    let regexPattern = pathWithoutLeadingSlash
+    if (pathParams) {
+        for (const [key, value] of Object.entries(pathParams)) {
+            regexPattern = regexPattern.replace(`{${key}}`, value)
+        }
+    }
+    regexPattern = regexPattern.replace(/\{[^}]+\}/g, '[^/]+')
+
+    const regex = new RegExp(`/rest/v4/${regexPattern}(\\?|$)`)
+
+    if (!regex.test(actualUrl)) {
+        return {
+            valid: false,
+            errors: [
+                `Endpoint URL mismatch for action '${action}':`,
+                `  Expected path: ${pathInfo.path}`,
+                `  Actual URL: ${actualUrl}`,
+                `  Expected URL to match: /rest/v4/${pathWithoutLeadingSlash}`
+            ]
+        }
+    }
+
+    return {
+        valid: true,
+        errors: []
+    }
+}

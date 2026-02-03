@@ -529,7 +529,7 @@ class SendBotMessageTool extends BaseUnbluTool {
             }
 
             return await this.makeUnbluRequest({
-                endpoint: 'bots/sendBotMessage',
+                endpoint: 'bots/sendMessage',
                 method: 'POST',
                 body,
                 params
