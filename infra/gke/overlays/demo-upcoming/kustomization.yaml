@@ -95,7 +95,7 @@ patches:
         value: "unblu-demo-environments"
       - op: replace
         path: /data/UNBLU_AUTH_ENABLED
-        value: "false"
+        value: "true"
   - target:
       group: apps
       version: v1
