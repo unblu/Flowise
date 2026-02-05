@@ -23,7 +23,7 @@ class UnbluAgent_Tools extends BaseUnbluToolNode {
         this.type = 'UnbluAgent'
         this.icon = 'unblu.svg'
         this.category = 'Spark Tools'
-        this.description = 'Check agent availability and manage agent operations'
+        this.description = 'Get user details and add labels to persons'
         this.baseClasses = [this.type, 'Tool']
         this.credential = {
             label: 'Connect Credential',
